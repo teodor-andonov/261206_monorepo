@@ -4,7 +4,7 @@ Independent browser projects with a shared npm install. [Projects](projects/) co
 
 ## Development
 
-Use a supported Node.js LTS release with npm. Run these commands from the repository root.
+Use Node.js 26 with npm to match the Pages workflow. Run these commands from the repository root.
 
 | Command | Purpose |
 | --- | --- |
@@ -21,6 +21,16 @@ Use `npm run build -- --force` to rerun preparation for every selected project. 
 
 Open http://127.0.0.1:4173/ after starting the preview. Set `TESTLAB_PORT` to choose another port. The assembled site includes release metadata, legacy route redirects, and the gallery and standalone workers. Separate working-tree changes are marked in the release metadata and app badges. Static projects publish files tracked by Git.
 
-The [migration specification](https://github.com/teodor-andonov/261206_monorepo/issues/1) tracks GitHub Pages deployment.
+## Add or migrate a project
+
+Create `projects/YYMMDD_slug/` using the project's original start date. Keep its source, scripts and dependencies in that workspace. Run dependency installation at the root and commit the updated root lockfile. Keep generated output and local data out of Git.
+
+For a migration, copy the agreed source snapshot without Git history and record its provenance. Register the project in the [launcher catalog](projects/261114_testlab/README.md), set `publish` explicitly, and retain any established route, manifest identity and service-worker scope. Run the workspace checks, then build and preview the assembled site.
+
+## Publication
+
+GitHub Actions runs the root pipeline and deploys `dist/` directly to [GitHub Pages](https://teodor-andonov.github.io/261206_monorepo/). The workflow accepts pushes to `main` and the Stage A migration branch. The [release metadata](https://teodor-andonov.github.io/261206_monorepo/release.json) records the deployment SHA and each app's version, source SHA and build SHA. Publication selection comes from the launcher catalog.
+
+The [migration specification](https://github.com/teodor-andonov/261206_monorepo/issues/1) tracks delivery. See the [Testlab migration notes](docs/261220_testlab-migration.md) for the source snapshot, issue tracker relationship and Stage A verification.
 
 See [Architecture](docs/ARCHITECTURE.md) for the repository layout and publication design.
