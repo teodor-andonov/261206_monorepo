@@ -19,3 +19,7 @@ Use the dated Testlab workspace as the launcher. Its catalog explicitly selects 
 ## D005 - Assemble releases from tested workspace builds
 
 Keep raw workspace builds and their test receipts in the local cache. Reassemble the selected site from source and raw builds on every release so route changes, shared navigation and offline asset inventories are applied consistently. Record the current deployment commit separately from each app's source and build commits.
+
+## D006 - Verify Pages from the migration branch
+
+Allow the migration branch and `main` to deploy the monorepo site through the `github-pages` environment. The migration branch provides a live verification target before the draft PR is merged. GitHub Actions restores workspace builds and test receipts across runs, and the Node pipeline assembles a fresh `dist/` for each deployment.
