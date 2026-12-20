@@ -4,12 +4,37 @@ import { extname } from 'node:path';
 import { loadCatalog, readProjectCatalog } from './catalog.mjs';
 
 const projectsRoot = new URL('../', import.meta.url);
+const dist = process.argv.includes('--dist') ? new URL('../../dist/', import.meta.url) : null;
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.mjs': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
 };
+
+function serve(request, response, file, body) {
+  response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' })
+    .end(request.method === 'HEAD' ? undefined : body);
+}
+
+function assetUrl(path, base) {
+  return new URL('./' + path.split('/').map(encodeURIComponent).join('/'), base);
+}
+
+async function preview(request, response, path, search) {
+  const resource = assetUrl(path.slice(1), dist);
+  const directory = path.endsWith('/') || (await stat(resource)).isDirectory();
+  if (directory && !path.endsWith('/')) {
+    response.writeHead(302, { Location: path + '/' + search }).end();
+    return;
+  }
+  const file = directory ? new URL('index.html', resource) : resource;
+  serve(request, response, file.pathname, await readFile(file));
+}
+
+if (dist && !(await stat(new URL('index.html', dist)).catch(() => null))?.isFile()) {
+  throw new Error('Run npm run build to assemble dist/ before starting preview.');
+}
 
 const server = createServer(async (request, response) => {
   try {
@@ -19,8 +44,12 @@ const server = createServer(async (request, response) => {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    if (path.split('/').some(segment => segment.startsWith('.') || /[\\:%?#]/.test(segment))) {
+    if (path.includes('//') || path.split('/').some(segment => segment.startsWith('.') || /[\\:%?#]/.test(segment))) {
       response.writeHead(400).end();
+      return;
+    }
+    if (dist) {
+      await preview(request, response, path, url.search);
       return;
     }
     if (path === '/') {
@@ -58,7 +87,7 @@ const server = createServer(async (request, response) => {
     const previewShell = project.type !== 'launcher' && project.publish && extname(file) === '.html'
       && !file.split('/').includes('assets') && (!project.shellPages || project.shellPages.includes(file));
     const assetRoot = file === 'testlab-theme.css' ? source : output;
-    const body = await readFile(new URL('./' + file.split('/').map(encodeURIComponent).join('/'), assetRoot));
+    const body = await readFile(assetUrl(file, assetRoot));
     let content = body;
     if (previewShell) {
       const hasTheme = await stat(new URL('testlab-theme.css', source)).then(info => info.isFile(), () => false);
@@ -67,8 +96,7 @@ const server = createServer(async (request, response) => {
       content = body.toString().replace('</head>', styles + '</head>')
         .replace('</body>', '<script defer src="/apps/prototype-shell.js"></script></body>');
     }
-    response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' })
-      .end(request.method === 'HEAD' ? undefined : content);
+    serve(request, response, file, content);
   } catch (error) {
     const status = error instanceof URIError ? 400 : ['ENOENT', 'EISDIR', 'ENOTDIR'].includes(error.code) ? 404 : 500;
     if (status === 500) console.error(error);
@@ -77,5 +105,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(Number(process.env.TESTLAB_PORT ?? 4173), '127.0.0.1', () => {
-  console.log('Testlab preview at http://127.0.0.1:' + server.address().port + '/apps/');
+  console.log('Testlab preview at http://127.0.0.1:' + server.address().port + (dist ? '/' : '/apps/'));
 });

@@ -367,7 +367,16 @@ fetchPagesRepositories(url => fetch(url, { headers: { Accept: 'application/vnd.g
 
 // Install the root gallery as its own PWA; each dated prototype remains independent.
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+  window.addEventListener('load', async () => {
+    const root = new URL('../', location.href);
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      const legacy = registrations.find(record =>
+        record.scope === root.href && record.active?.scriptURL === new URL('sw.js', root).href);
+      if (legacy) await legacy.unregister();
+    } catch (error) {
+      console.warn('Legacy Testlab worker update:', error);
+    }
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(error => {
       console.warn('Testlab offline shell could not be registered:', error);
     });

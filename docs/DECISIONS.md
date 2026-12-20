@@ -15,3 +15,7 @@ Migrate the agreed source files while retaining the original repositories and de
 ## D004 - Keep the Testlab routes in the unified launcher
 
 Use the dated Testlab workspace as the launcher. Its catalog explicitly selects the imported Testlab apps for publication, preserving the gallery at `apps/`, the prototype routes under it and Docx Editor as a sibling. The original monorepo publishing demos stay available in local preview. Keep original dates in the catalog and imported source commits in the source inventory so build and deployment provenance can be recorded independently at assembly.
+
+## D005 - Assemble releases from tested workspace builds
+
+Keep raw workspace builds and their test receipts in the local cache. Reassemble the selected site from source and raw builds on every release so route changes, shared navigation and offline asset inventories are applied consistently. Record the current deployment commit separately from each app's source and build commits.
