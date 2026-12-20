@@ -23,3 +23,11 @@ Keep raw workspace builds and their test receipts in the local cache. Reassemble
 ## D006 - Verify Pages from the migration branch
 
 Allow the migration branch and `main` to deploy the monorepo site through the `github-pages` environment. The migration branch provides a live verification target before the draft PR is merged. GitHub Actions restores workspace builds and test receipts across runs, and the Node pipeline assembles a fresh `dist/` for each deployment.
+
+## D007 - Store issue import provenance on the imported issue
+
+Each imported issue records its original repository, URL, author and dates. A marker at the end of the body is the durable mapping key. On rerun, the importer finds the destination issue through this marker, including issues created before an interrupted run. Run one import at a time per source and destination pair.
+
+Run `node scripts/import-issues.mjs SOURCE DESTINATION --plan` for counts, `--apply` to copy or resume, and `--verify` to check metadata and print the mapping. Replace `SOURCE` and `DESTINATION` with GitHub `owner/repo` names. The command prints issue numbers and failure summaries. Issue titles and bodies stay in the GitHub API payloads.
+
+The importer resolves explicit source issue URLs, qualified references and bare references in established relationship and checklist lines. Other bare references are left verbatim where a mechanical rewrite could change their meaning.
