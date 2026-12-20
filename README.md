@@ -1,9 +1,19 @@
-# Apps monorepo — publishing test
+# Development monorepo
 
-Private source. This proof of concept publishes only the two explicitly allowed HTML files to the public `apps-home` repository. No source history, documentation, workflow files or private data are copied.
+Independent browser projects with a shared npm install. The existing static demos live in [projects/](projects/). Open [the demo launcher](projects/261206_home/index.html) locally to try them.
 
-## One-time setup
+## Development
 
-Create a fine-grained personal access token limited to `apps-home` with Contents: Read and write. Store it in this repository's Actions secrets as `PUBLISH_TOKEN`. In `apps-home`, enable Pages from branch `main`, folder `/ (root)`. Run the Publish demo workflow from main, or push a change to main. The token must not be committed or shared.
+Use a supported Node.js LTS release with npm. Run these commands from the repository root.
 
-Source apps live under `apps/`; the launcher is published at the destination root and the test app under `apps/261206_test-app/`. The static HTML files require no compilation. The workflow stages only allowlisted runtime files.
+| Command | Purpose |
+| --- | --- |
+| `npm install` | Install workspace dependencies and update the root lockfile. |
+| `npm ci` | Install exactly what the root lockfile records. |
+| `npm test` | Run workspace test scripts where defined. |
+| `npm run build` | Run workspace build scripts where defined. |
+| `npm run dev --workspace <name>` | Start a project's development server if it defines a `dev` script. |
+
+The static demos open directly from disk and need no build. The workspace build command runs project builds. Site assembly and GitHub Pages deployment are tracked in [the migration specification](https://github.com/teodor-andonov/261206_monorepo/issues/1).
+
+See [Architecture](docs/ARCHITECTURE.md) for the repository layout and publication design.
