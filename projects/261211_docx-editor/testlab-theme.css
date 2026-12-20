@@ -1,0 +1,3 @@
+:root[data-theme="dark"]{color-scheme:dark;--bg:#191919;--ink:#e9e9e9;--muted:#929292;--line:#353535;--hover:#292929;--panel:#222;--shadow:0 8px 30px #0005;--select:#424242}
+:root[data-theme="light"]{color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#191919;--ink:#e9e9e9;--muted:#929292;--line:#353535;--hover:#292929;--panel:#222;--shadow:0 8px 30px #0005;--select:#424242}}

@@ -1,0 +1,16 @@
+{
+  "title": "JSON Visual Editor",
+  "description": "Schema-free native JSON editor with raw code mode, local files and linked Archbook examples.",
+  "version": "0.2.0",
+  "icon": "panels-top-left",
+  "tags": [
+    "Test",
+    "JSON",
+    "Archbook"
+  ],
+  "shellPages": [
+    "index.html"
+  ],
+  "status": "Test",
+  "category": "UI experiment"
+}

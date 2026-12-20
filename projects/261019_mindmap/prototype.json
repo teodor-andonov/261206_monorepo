@@ -1,0 +1,13 @@
+{
+  "title": "Mindmap",
+  "description": "Local-first mind mapping, with independent diagrams in .mindmap files.",
+  "category": "Design",
+  "tags": [
+    "Diagram",
+    "PWA"
+  ],
+  "status": "Prototype",
+  "version": "0.1.1",
+  "createdAt": "2026-10-19T16:41:20Z",
+  "icon": "git-fork"
+}

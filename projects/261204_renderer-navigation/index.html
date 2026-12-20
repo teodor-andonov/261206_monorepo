@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three.js Navigation Lab</title></head>
+<body><header><div><h1>Three.js Navigation Lab</h1><p>One Three.js scene. WebGL, WebGPU, or CPU preview.</p></div><button id="commands" aria-haspopup="dialog">Commands <kbd>K</kbd></button></header>
+<main><aside class="controls" aria-label="Experiment controls">
+<div id="rendererPicker" role="group" aria-label="Renderer preference">
+<span>Renderer</span><div class="backend-buttons"><button type="button" data-renderer="webgpu" aria-pressed="true" title="Prefer WebGPU, then WebGL 2">WebGPU</button><button type="button" data-renderer="webgl" aria-pressed="false" title="Try WebGL 2 directly">WebGL</button><button type="button" data-renderer="cpu" aria-pressed="false" title="Force software rendering">CPU</button></div>
+<small id="rendererStatus" role="status">Starting…</small></div>
+<label>Scene<select id="scene"><option value="pavilion">Pavilion</option><option value="stress">Panel array · 2,000</option><option value="rhino-demo">Rhino pavilion</option></select></label>
+<label>Navigation<select id="navigation"><option value="orbit">Orbit</option><option value="walk">Walk</option><option value="fly">Fly</option></select></label>
+<label>Mouse controls<select id="preset"><option value="cad">CAD · left-drag to orbit</option><option value="rhino">Rhino-style · right-drag to orbit</option></select></label>
+<label>Projection<select id="projection"><option value="perspective">Perspective</option><option value="orthographic">Orthographic</option></select></label>
+<label>View<select id="view"><option value="">Custom</option><option value="iso">Isometric</option><option value="top">Top</option><option value="front">Front</option><option value="right">Right</option></select></label>
+<label id="speedControl" hidden>Movement speed <output id="speedValue">1.0×</output><input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"></label>
+<div id="hints"></div><div id="metrics" aria-label="Rendering metrics"></div>
+</aside><section class="viewport" id="viewport" aria-label="3D viewport" tabindex="0"><div id="renderSurface"></div><div id="notice" role="status"></div><div id="pivot" hidden></div><div id="reticle" hidden>+</div><div id="motion" hidden aria-label="First person movement"><button data-key="KeyW" aria-label="Forward">↑</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Back">↓</button><button data-key="KeyD" aria-label="Right">→</button><button data-key="KeyE" aria-label="Up">+</button><button data-key="KeyQ" aria-label="Down">−</button><button data-key="Space" aria-label="Jump">↥</button><button data-key="KeyC" aria-label="Crouch">⤓</button></div></section>
+<aside class="inspect" aria-label="Project and selection"><section><h2>Project</h2><div id="tree"></div></section><section><h2>Inspector</h2><div id="inspector">Select an object.</div></section></aside></main>
+<dialog id="palette"><input id="search" placeholder="Find a command…" aria-label="Find a command"><div id="actions"></div></dialog><input type="file" id="file" accept=".3dm" hidden>
+<script type="module" src="/src/main.js"></script></body></html>

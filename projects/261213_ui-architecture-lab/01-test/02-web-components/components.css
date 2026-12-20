@@ -1,0 +1,11 @@
+/* C uses the same ordinary CSS design reference as A. These are the extra custom-element layout rules. */
+@import url("./reference.css");
+lab-button,lab-inputs,lab-select,lab-search,lab-tabs,lab-tooltip,
+lab-menu,lab-dialog,lab-accordion,lab-resize,lab-tree-example,
+lab-tree,lab-ide,lab-canvas,lab-properties,lab-splitter {
+  display: contents;
+}
+lab-action {
+  display: block;
+  min-width: 0;
+}

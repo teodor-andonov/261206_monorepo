@@ -1,0 +1,53 @@
+// Normalized rules from the supplied Revit 2026 import mapping.
+const groups=`Air Terminals|AirTerminal,AirTerminalType
+Mechanical Equipment|AirToAirHeatRecovery,AirToAirHeatRecoveryType,Boiler,BoilerType,Coil,DistributionFlowElement,EnergyConversionDevice,Fan,FanType,Filter,FilterType,FlowMovingDevice,HeatExchangerType,Humidifier,HumidifierType,Pump,PumpType,SpaceHeater,SpaceHeaterType,UnitaryEquipment
+Generic Models|AlarmType,Alignment,AlignmentHorizontal,AlignmentSegment,AlignmentVertical,Annotation,Building,BuildingElement,BuildingElementProxy,BuildingElementProxyType,BuildingElementType,BuiltElement,BuiltElementType,Chimney,ChimneyType,Covering,CoveringType,DistributionControlElement,DistributionElement,DistributionElementType,DistributionPort,Element,ElementAssembly,ElementType,FacilityPart,FlowController,FlowControllerType,FlowFitting,FlowSegment,FlowTerminal,OpeningElement,Proxy,Referent,Slab,SlabType,Space,SpaceType,SpatialZone,SpatialZoneType,VirtualElement,VoidingFeature
+Audio Visual Devices|AudioVisualAppliance,AudioVisualApplianceType
+Structural Framing|Beam,BeamType,Member,MemberType,Plate,PlateType
+Parts|BuildingElementPart,BuildingElementPartType
+Levels|BuildingStorey
+Cable Tray Fittings|CableCarrierFitting,CableCarrierFittingType
+Cable Trays|CableCarrierSegment,CableCarrierSegmentType
+Conduits|CableSegment,CableSegmentType
+Columns|Column,Column:COLUMN,Column:NOTDEFINED,Column:USERDEFINED,ColumnType,ColumnType:COLUMN,ColumnType:NOTDEFINED,ColumnType:USERDEFINED
+Structural Columns|Column:[LoadBearing],ColumnType:[LoadBearing]
+Data Devices|CommunicationsAppliance,CommunicationsApplianceType
+Specialty Equipment|Controller,ControllerType,DiscreteAccessory,DiscreteAccessoryType,ElectricAppliance,ElectricAppliance:FRIDGE_FREEZER,ElectricApplianceType,ElectricApplianceType:FRIDGE_FREEZER,FlowStorageDevice,MechanicalFastener,MechanicalFastenerType,Sensor,SensorType,Tank,TankType,TransportElement,TransportElementType
+Ceilings|Covering:CEILING,CoveringType:CEILING
+Floors|Covering:FLOORING,CoveringType:FLOORING,Slab:FLOOR,SlabType:FLOOR
+Roofs|Covering:ROOFING,CoveringType:ROOFING,Roof,RoofType,Slab:ROOF,SlabType:ROOF
+Walls|CurtainWall,CurtainWallType,Wall,WallStandardCase,WallType
+Duct Accessories|Damper,DamperType,DuctSilencer,DuctSilencerType
+Pipes|DistributionSystem,DistributionSystem:Chemical,DistributionSystem:ChilledWater,DistributionSystem:Compressedair,DistributionSystem:CondenserWater,DistributionSystem:Conveying,DistributionSystem:Disposal,DistributionSystem:DomesticcoldWater,DistributionSystem:DomestichotWater,DistributionSystem:Drainage,DistributionSystem:Fireprotection,DistributionSystem:Fuel,DistributionSystem:Gas,DistributionSystem:Hazardous,DistributionSystem:Heating,DistributionSystem:MunicipalSolidWaste,DistributionSystem:NotDefined,DistributionSystem:Oil,DistributionSystem:Operational,DistributionSystem:RainWater,DistributionSystem:Refrigeration,DistributionSystem:Sewage,DistributionSystem:Stormwater,DistributionSystem:UserDefined,DistributionSystem:Vacuum,DistributionSystem:Vent,DistributionSystem:WasteWater,DistributionSystem:WaterSupply,PipeSegment,PipeSegmentType
+Ducts|DistributionSystem:AirConditioning,DistributionSystem:Exhaust,DistributionSystem:Ventilation,DuctSegment,DuctSegmentType
+Electrical Equipment|DistributionSystem:Audiovisual,DistributionSystem:Communication,DistributionSystem:Control,DistributionSystem:Data,DistributionSystem:Earthing,DistributionSystem:Electrical,DistributionSystem:Electroacoustic,DistributionSystem:Lighting,DistributionSystem:LightningProtection,DistributionSystem:PowerGeneration,DistributionSystem:Security,DistributionSystem:Signal,DistributionSystem:Telephone,DistributionSystem:Tv,ElectricDistributionBoard,ElectricDistributionBoardType,Transformer,TransformerType
+Doors|Door,DoorStyle,DoorType
+Duct Fittings|DuctFitting,DuctFittingType
+Plumbing Fixtures|ElectricAppliance:DISHWASHER,ElectricApplianceType:DISHWASHER,SanitaryTerminal,SanitaryTerminalType,Valve:DRAWOFFCOCK,Valve:FAUCET,ValveType:DRAWOFFCOCK,ValveType:FAUCET
+Electrical Fixtures|ElectricAppliance:ELECTRICCOOKER,ElectricAppliance:TUMBLEDRYER,ElectricAppliance:USERDEFINED,ElectricAppliance:WASHINGMACHINE,ElectricApplianceType:ELECTRICCOOKER,ElectricApplianceType:TUMBLEDRYER,ElectricApplianceType:USERDEFINED,ElectricApplianceType:WASHINGMACHINE,JunctionBox,JunctionBoxType,OutletType,ProtectiveDeviceType,SwitchingDevice,SwitchingDeviceType
+Structural Connections|Fastener,FastenerType
+Sprinklers|FireSuppressionTerminal,FireSuppressionTerminal:SPRINKLER,FireSuppressionTerminalType,FireSuppressionTerminalType:SPRINKLER
+Pipe Accessories|FlowMeter,FlowMeterType,Valve,ValveType
+Plumbing Equipment|FlowTreatmentDevice,Interceptor,InterceptorType,WasteTerminal,WasteTerminalType
+Structural Foundations|Footing,FootingType,Pile,PileType,Slab:BASESLAB,SlabType:BASESLAB
+Furniture|FurnishingElement,FurnishingElementType,Furniture,FurnitureType,SystemFurnitureElement,SystemFurnitureElementType
+Site|GeographicElement,GeographicElementType,Site
+Topography|GeotechnicalStratum,SolidStratum
+Grids|Grid
+Lighting Devices|Lamp,LampType
+Lighting Fixtures|LightFixture,LightFixtureType
+Curtain Wall Mullions|Member:MULLION,MemberType:MULLION
+Pipe Fittings|PipeFitting,PipeFittingType
+Curtain Panels|Plate:CURTAIN_PANEL,PlateType:CURTAIN_PANEL
+Railings|Railing,RailingType
+Ramps|Ramp,RampFlight,RampFlightType,RampType
+Structural Rebar|ReinforcingBar,ReinforcingBarType
+Structural Fabric Areas|ReinforcingMesh,ReinforcingMeshType
+Roads|Road
+Stairs/Landings|Slab:LANDING,SlabType:LANDING
+Stairs|Stair,StairFlight,StairFlightType,StairType
+Analytical Members|StructuralCurveAction,StructuralCurveMember,StructuralCurveReaction
+Analytical Nodes|StructuralPointConnection,StructuralPointReaction
+Mechanical Control Devices|UnitaryControlElement,UnitaryControlElementType
+Windows|Window,WindowStyle,WindowType`;
+export const STANDARD_REVIT_MAP="# IFC Class Name and Type to Revit Category/Sub-Category Table\n"+groups.split("\n").flatMap(row=>{const [cat,entries]=row.split("|"),[category,sub=""]=cat.split("/");return entries.split(",").map(e=>{const [cls,pre=""]=e.split(":");return [cls==="DistributionSystem"?"IFC"+cls:"Ifc"+cls,pre,category,sub].join("\t");});}).sort((a,b)=>a.localeCompare(b)).join("\n")+"\n";

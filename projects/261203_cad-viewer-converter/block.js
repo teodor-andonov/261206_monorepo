@@ -1,0 +1,17 @@
+// Expand nested block occurrences to exact transformed leaf geometry.
+// Original 3DM stays untouched; definition-only geometry is never exported as an occurrence.
+const del=o=>o?.delete?.();
+const strings=o=>Object.fromEntries(o.getUserStrings?.()||[]);
+async function derivedId(path){const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(path.join("/"))));bytes[6]=(bytes[6]&15)|80;bytes[8]=(bytes[8]&63)|128;const h=Array.from(bytes.slice(0,16),v=>v.toString(16).padStart(2,"0")).join("");return h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,"$1-$2-$3-$4-$5");}
+export async function expandBlocks(rhino,bytes){const d=rhino.File3dm.fromByteArray(bytes);if(!d)throw Error("Cannot open 3DM for block expansion");const objects=d.objects,definitions=d.instanceDefinitions,roots=[],leaves=[],definitionInfo=new Map();try{
+for(const item of objects){const a=item.attributes,g=item.geometry;try{if(!a.isInstanceDefinitionObject&&g instanceof rhino.InstanceReferenceGeometry)roots.push({id:a.objectId,name:a.name||"Block",strings:strings(a),definitionId:g.parentIdefId});}finally{del(a);del(g);del(item);}}
+if(!roots.length)return {bytes,count:0};
+async function visit(id,xform,path,active,root){const item=objects.findId(id);if(!item)throw Error("Missing block member "+id);const g=item.geometry,a=item.attributes;try{if(g instanceof rhino.InstanceReferenceGeometry){const defId=g.parentIdefId;if(active.has(defId))throw Error("Cyclic block definition "+defId);const def=definitions.findId(defId);if(!def)throw Error("Unresolved block definition "+defId);try{const ids=Array.from(def.getObjectIds());if(!ids.length)throw Error("Empty block definition "+defId);if(!definitionInfo.has(defId))definitionInfo.set(defId,{id:defId,name:def.name||"Block definition",memberIds:ids});const transform=xform?rhino.Transform.multiply(xform,g.xform):g.xform,next=new Set([...active,defId]);for(const child of ids)await visit(child,transform,[...path,child],next,root);}finally{del(def);}return;}
+const copy=g.duplicate(),attrs=a.duplicate();try{if(!copy?.transform(xform)||!copy.isValid)throw Error("Could not transform exact block member "+id);attrs.mode=rhino.ObjectMode.Normal;attrs.objectId=await derivedId(path);attrs.name=(root.name||"Block")+" / "+(a.name||g.constructor.name);attrs.setUserString("Block.InstanceId",root.id);attrs.setUserString("Block.DefinitionObjectId",id);attrs.setUserString("Block.InstancePath",path.join("/"));attrs.setUserString("Block.InstanceAttributes",JSON.stringify(root.strings));const entry={g:copy,a:attrs,root};leaves.push(entry);}catch(e){del(copy);del(attrs);throw e;}
+}finally{del(g);del(a);del(item);}}
+for(const root of roots)await visit(root.id,null,[root.id],new Set(),root);
+const counts=new Map();for(const leaf of leaves)counts.set(leaf.root.id,(counts.get(leaf.root.id)||0)+1);
+for(const leaf of leaves){if(counts.get(leaf.root.id)===1)for(const [k,v] of Object.entries(leaf.root.strings))leaf.a.setUserString(k,v);const id=objects.add(leaf.g,leaf.a);if(!id||id==="00000000-0000-0000-0000-000000000000")throw Error("Cannot add expanded block geometry");}
+for(const root of roots)if(!objects.delete(root.id))throw Error("Cannot remove expanded block reference");
+const options=new rhino.File3dmWriteOptions();try{options.version=8;return {bytes:d.toByteArray(options),count:leaves.length,instances:roots.length,roots,definitions:[...definitionInfo.values()]};}finally{del(options);}
+}finally{for(const leaf of leaves){del(leaf.g);del(leaf.a);}del(definitions);del(objects);del(d);}}

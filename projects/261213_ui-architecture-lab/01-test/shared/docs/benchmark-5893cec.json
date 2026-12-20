@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "sourceCommit": "5893cec6dbd3fdb8c9cb06e44ba8f1c7b8c887f8",
+  "workflow": "https://github.com/teodor-andonov/261114_testlab/actions/runs/49181063837",
+  "artifact": "https://github.com/teodor-andonov/261114_testlab/actions/runs/49181063837/artifacts/16704297396",
+  "environment": "Chrome 158.0.8127.88, Linux 7.0.0-1018-aws, Intel Xeon 6975P-C, headless, 800×440, light, local HTTP, cache disabled.",
+  "method": "Three navigations per fixture; 5 button clicks per navigation. Median decoded resource bytes include the document and requested runtime resources. Readiness includes CDP polling and an 80 ms settling interval; click duration is time to observed state and next animation frame, not CPU or input-to-photon latency. Values rounded to 0.1 ms. Timing here cannot distinguish the stacks reliably.",
+  "stacks": {
+    "A": {
+      "buttonBytes": 31972,
+      "ideBytes": 31972,
+      "buttonReadyMs": 206.2,
+      "ideReadyMs": 197.3,
+      "clickMs": 16.5,
+      "buttonDiff": 0,
+      "desktopDiff": 0,
+      "mobileDiff": 0
+    },
+    "C": {
+      "buttonBytes": 41446,
+      "ideBytes": 41446,
+      "buttonReadyMs": 198.5,
+      "ideReadyMs": 196.1,
+      "clickMs": 16.5,
+      "buttonDiff": 0,
+      "desktopDiff": 0,
+      "mobileDiff": 0
+    },
+    "D": {
+      "buttonBytes": 447922,
+      "ideBytes": 447922,
+      "buttonReadyMs": 197.3,
+      "ideReadyMs": 198.3,
+      "clickMs": 16.6,
+      "buttonDiff": 0.1298,
+      "desktopDiff": 1.2358,
+      "mobileDiff": 2.0268
+    },
+    "E": {
+      "buttonBytes": 103956,
+      "ideBytes": 103956,
+      "buttonReadyMs": 204.9,
+      "ideReadyMs": 201.7,
+      "clickMs": 16.6,
+      "buttonDiff": 0,
+      "desktopDiff": 1.2685,
+      "mobileDiff": 1.8141
+    },
+    "F": {
+      "buttonBytes": 469280,
+      "ideBytes": 469280,
+      "buttonReadyMs": 198.2,
+      "ideReadyMs": 199.1,
+      "clickMs": 16.5,
+      "buttonDiff": 0.1298,
+      "desktopDiff": 1.271,
+      "mobileDiff": 1.8467
+    },
+    "G": {
+      "buttonBytes": 32307,
+      "ideBytes": 330839,
+      "buttonReadyMs": 195.7,
+      "ideReadyMs": 197.4,
+      "clickMs": 16.6,
+      "buttonDiff": 0,
+      "desktopDiff": 1.3631,
+      "mobileDiff": 1.7966
+    },
+    "H": {
+      "buttonBytes": 217459,
+      "ideBytes": 217459,
+      "buttonReadyMs": 195.2,
+      "ideReadyMs": 195.4,
+      "clickMs": 16.6,
+      "buttonDiff": 0,
+      "desktopDiff": 0.3974,
+      "mobileDiff": 0.0198
+    },
+    "I": {
+      "buttonBytes": 605096,
+      "ideBytes": 605096,
+      "buttonReadyMs": 195.1,
+      "ideReadyMs": 195.6,
+      "clickMs": 16.6,
+      "buttonDiff": 0,
+      "desktopDiff": 0.3974,
+      "mobileDiff": 1.8042
+    },
+    "J": {
+      "buttonBytes": 628667,
+      "ideBytes": 628667,
+      "buttonReadyMs": 194.9,
+      "ideReadyMs": 196.8,
+      "clickMs": 16.6,
+      "buttonDiff": 0,
+      "desktopDiff": 1.7605,
+      "mobileDiff": 1.8188
+    }
+  }
+}

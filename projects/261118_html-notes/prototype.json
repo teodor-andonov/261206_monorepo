@@ -1,0 +1,14 @@
+{
+  "title": "HTML Notes",
+  "description": "File-first HTML notes with rich editing, embedded assets and sandboxed custom HTML, SVG and JavaScript blocks.",
+  "category": "Local-first / Writing",
+  "status": "Prototype",
+  "version": "0.5.0",
+  "tags": [
+    "HTML",
+    "PWA",
+    "File-first",
+    "Offline"
+  ],
+  "icon": "notebook-pen"
+}

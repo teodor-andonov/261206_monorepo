@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penbook 01</title>
+<link rel="stylesheet" href="./testlab-theme.css">
+</head><body>
+<div id="shell">
+<header class="app-header"><strong>Penbook 01</strong><span id="document-title"></span><button id="open-presets">Presets</button><label>Mode <select id="mode"><option value="composition">Composition</option><option value="content">Content</option></select></label><label>View <select id="view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option><option value="paged">Paged</option></select></label><span id="page-controls" hidden><button id="prev" aria-label="Previous page">‹</button><span id="page-number"></span><button id="next" aria-label="Next page">›</button></span><button id="commands">Commands <kbd>Ctrl K</kbd></button></header>
+<div id="context"><span id="context-label"></span><div id="context-actions"></div></div>
+<div class="workspace">
+<aside class="left-panel"><div class="panel-title">Documents</div><div class="file-actions"><button id="open-new">New…</button><button id="open-file">Open…</button><button id="save-file">Save</button></div><input id="file-input" type="file" accept=".html,.htm,.json,text/html,application/json" hidden><button id="open-demos" class="new-button">Demo documents…</button><label class="sample-picker">Engine samples<select id="fixture"><option value="note">Text note</option><option value="board">Freeform board</option><option value="sheet">Architectural sheet</option><option value="pages">Paged composition</option><option value="blank">Blank document</option><option value="new" disabled>New document</option><option value="file" disabled>Opened file</option></select></label><div class="folder-header"><span id="folder-label">No folder selected</span><button id="open-folder">Open folder…</button></div><div id="folder-list"></div><div class="panel-title">Hierarchy</div><div id="hierarchy"></div></aside>
+<main id="viewport" aria-label="Document surface"><div id="stage"></div></main>
+<aside class="right-panel"><div class="panel-title properties-title">Properties</div><div id="properties"></div><div class="panel-title tools-title">Module tools</div><div id="tools"></div></aside>
+</div>
+<footer><span id="status" role="status"></span><span id="preset-status" class="muted"></span><span id="file-label" class="muted">No saved file</span><span id="offline-status" class="muted"></span><output id="result" aria-live="polite"></output></footer>
+<button id="exit-preview">Exit preview · Esc</button>
+</div>
+<dialog id="palette" aria-label="Command palette"><form method="dialog" class="palette-top"><input id="search" placeholder="Search commands…" aria-label="Search commands" autocomplete="off"><button>Esc</button></form><div id="command-list"></div></dialog>
+<dialog id="source" aria-label="Source editor"><form method="dialog" class="palette-top"><strong id="source-title"></strong><button>Close</button></form><textarea id="source-input" aria-label="JSON source" spellcheck="false"></textarea><output id="source-error" aria-live="polite"></output><button id="apply-source" type="button">Apply source</button></dialog>
+<dialog id="new-dialog" aria-label="New document">
+<form method="dialog" class="palette-top"><strong>New document</strong><button>Close</button></form>
+<label class="preset-field">Create from <select id="new-choice"></select></label>
+<p class="muted">Creates an independent composition and saves a copy of the chosen preset in the new document.</p>
+<output id="new-error" class="preset-error"></output><button id="new-document" type="button">Create</button>
+</dialog>
+<dialog id="presets" aria-label="Presets">
+<form method="dialog" class="palette-top"><strong>Presets · active configuration</strong><button>Close</button></form>
+<div class="preset-field"><select id="preset-choice" aria-label="Application preset"></select><button id="preset-load">Activate</button><button id="preset-restore">Restore document preset</button></div>
+<p class="muted">Edit the active configuration, then Apply. Existing authored geometry does not change. Save explicitly to the document or app library.</p>
+<textarea id="preset-json" aria-label="Active preset JSON" spellcheck="false"></textarea>
+<div class="preset-actions"><button id="preset-apply">Apply active JSON</button><button id="preset-save-doc">Save to document</button><button id="preset-capture-root">Capture document template</button><button id="preset-capture-page">Capture selected page</button></div>
+<div class="preset-field"><input id="preset-name" placeholder="App preset name" aria-label="App preset name"><button id="preset-save-app">Save new app preset</button></div>
+<div class="preset-actions"><button id="preset-update-app">Update selected user preset</button><button id="preset-remove-app">Remove selected user preset</button></div>
+<output id="preset-error" class="preset-error" aria-live="polite"></output>
+</dialog>
+<dialog id="demo-dialog" aria-label="Demonstration documents">
+<form method="dialog" class="palette-top"><strong>Penbook 01 · demonstration files</strong><button>Close</button></form>
+<p class="muted">Open a copy in Penbook, or download the actual editable file. HTML also opens directly in an ordinary browser. Save your edits to your own file.</p>
+<div id="demo-list"></div><output id="demo-error" class="preset-error" aria-live="polite"></output>
+</dialog>
+<script type="module" src="./src/ui/app.js"></script>
+</body></html>

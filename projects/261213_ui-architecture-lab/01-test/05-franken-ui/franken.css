@@ -1,0 +1,30 @@
+/* Reference-specific overrides layered above the real Franken UI bundle. */
+#demo .uk-btn,#demo .uk-input,#demo .uk-select{font:inherit;line-height:1.45;min-height:0;height:auto;padding:6px 9px;border-radius:5px;box-shadow:none}
+#demo .uk-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+#demo .uk-tab{display:flex;gap:6px;margin:0;padding:0;list-style:none}
+#demo .uk-tab li{padding:0;margin:0}#demo .uk-tab li a{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:5px;color:var(--ink);display:block}
+#demo .uk-tab .uk-active a{background:var(--active)}
+#demo .uk-switcher{padding:0;margin:0;list-style:none}#demo .uk-switcher>li:not(.uk-active){display:none}
+#demo .uk-accordion{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+#demo .uk-accordion-title{font:inherit;color:var(--ink)}#demo .uk-accordion-content{margin:0}
+#demo .uk-btn:hover{background:var(--muted)}
+#demo .uk-drop{background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:6px;border-radius:6px}
+.uk-modal-dialog{background:var(--surface);color:var(--ink)}
+#demo .tree .child{width:100%;text-align:left;justify-content:flex-start;border:0;background:transparent;padding-left:22px}
+#demo .tree .child[aria-selected=true]{background:var(--active)}
+#demo .tree [role=group]{list-style:none;margin:0;padding:0}
+#demo .ide .uk-btn,#demo .ide .uk-tab li a{font-size:12px;padding:4px 7px}
+#demo .ide .uk-tab{padding:6px;border-bottom:1px solid var(--line)}
+#demo .ide .uk-tab:before,#demo .uk-tab:before{display:none}
+#demo .ide .uk-input{width:100%;min-width:0}
+
+/* Reference tree rows and headings; UIkit still controls the underlying widgets. */
+#demo .ide h3{font:700 13px/1.45 system-ui,sans-serif;margin:0 0 8px}
+#demo .ide .tree{display:grid;gap:2px}
+#demo .ide .tree [role=group]{display:grid;gap:2px}
+#demo .ide .tree button{display:block;width:100%;text-align:left;justify-content:flex-start;line-height:1.45;font-weight:400;border:0;background:transparent;border-radius:5px;padding:4px 7px}
+#demo .ide .tree button.child{padding-left:22px}
+#demo .ide .tree .child[aria-selected=true]{background:var(--active)}
+#demo .ide .properties label{display:grid;gap:4px;margin-bottom:5px;font-size:12px;line-height:1.45}
+#demo .ide .properties input{font:inherit;padding:6px 9px;line-height:1.45}
+@media(max-width:480px){#demo .ide .ide-toolbar .uk-btn{padding:3px 5px}}

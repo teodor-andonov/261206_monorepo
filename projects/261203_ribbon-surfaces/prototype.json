@@ -1,0 +1,11 @@
+{
+  "title": "Ribbon Surfaces",
+  "description": "Approximating polygon cages, analytic subdivision experiments and editable vertex, edge and face topology.",
+  "version": "0.5.2",
+  "icon": "box",
+  "category": "Geometry",
+  "tags": [
+    "CAD",
+    "Research"
+  ]
+}

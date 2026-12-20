@@ -1,0 +1,16 @@
+[
+  "src/project.json",
+  "src/boundaries.js",
+  "src/grid.js",
+  "src/area.js",
+  "src/classify.js",
+  "src/boundary-curves.3dm",
+  "src/planarity.js",
+  "src/panels.js",
+  "src/gradient.js",
+  "src/assign.js",
+  "src/draw-boundaries.js",
+  "src/elevation.js",
+  "src/schedule.js",
+  "src/sheet.js"
+]

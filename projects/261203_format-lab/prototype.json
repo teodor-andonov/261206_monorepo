@@ -1,0 +1,15 @@
+{
+  "title": "Format Lab",
+  "description": "Compare JSON, property-ID JSON, tabular JSON, Hjson, YAML and TOON on real and synthetic documents.",
+  "category": "Research",
+  "status": "Prototype",
+  "icon": "box",
+  "version": "0.5.0",
+  "tags": [
+    "JSON",
+    "References",
+    "Tables",
+    "YAML",
+    "Serialization"
+  ]
+}

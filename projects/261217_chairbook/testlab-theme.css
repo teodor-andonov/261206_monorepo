@@ -1,0 +1,8 @@
+/* Testlab shared theme */
+:root[data-theme="light"],html[data-theme="light"]{--bg:#f4f4f2;--panel:#fafaf9;--edge:#d5d5d1;--fg:#242424;--mut:#666;--accent:#8a603a}
+html[data-theme="light"] header,html[data-theme="light"] .status,html[data-theme="light"] .codepane,html[data-theme="light"] .code{background:#fafaf9;color:#242424}
+html[data-theme="light"] button,html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#fff;border-color:#ccc;color:#242424}
+html[data-theme="light"] .nav,html[data-theme="light"] .param label{color:#444}
+html[data-theme="light"] .nav.active,html[data-theme="light"] header .tabs button.active{background:#ddd;color:#222}
+html[data-theme="light"] .workspace{background:#e8e8e5}
+html[data-theme="light"] .console{color:#426044}

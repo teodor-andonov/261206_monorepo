@@ -1,0 +1,14 @@
+{
+  "title": "Graph Layout Lab",
+  "description": "Compare automatic graph layouts for Archbook-style computational definitions.",
+  "category": "CAD",
+  "tags": [
+    "Graph",
+    "Computational design",
+    "Layout"
+  ],
+  "status": "Prototype",
+  "version": "0.1.0",
+  "createdAt": "2026-12-11T15:49:00Z",
+  "icon": "network"
+}

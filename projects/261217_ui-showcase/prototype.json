@@ -1,0 +1,14 @@
+{
+  "title": "UI Showcase",
+  "description": "Three implementations of five interactive interfaces: native JavaScript, native TypeScript and React with shadcn/ui.",
+  "category": "UI experiments",
+  "status": "Prototype",
+  "tags": [
+    "Vanilla JS",
+    "Vanilla TS",
+    "React",
+    "Tailwind",
+    "shadcn/ui"
+  ],
+  "icon": "drafting-compass"
+}

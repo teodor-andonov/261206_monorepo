@@ -1,0 +1,35 @@
+{
+  "name": "archbook-ui-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && node scripts/licenses.mjs",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/domain.test.ts",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.6.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.3.1",
+    "lucide-react": "0.474.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.13",
+    "tailwindcss": "4.1.13",
+    "@vitejs/plugin-react": "5.0.4",
+    "vite": "7.2.2",
+    "typescript": "5.9.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.180.0",
+    "@types/node": "22.18.6",
+    "playwright": "1.55.1"
+  }
+}

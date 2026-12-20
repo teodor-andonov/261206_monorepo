@@ -1,6 +1,9 @@
 node_modules/
-dist/
-build/
+/dist/
+/build/
+/projects/*/dist/
+/projects/*/build/
+.test01-work/
 coverage/
 .vite/
 .npm/

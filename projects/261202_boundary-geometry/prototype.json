@@ -1,0 +1,11 @@
+{
+  "title": "Boundary Geometry",
+  "description": "Point-only curves and boundary-defined surface algorithms, with independent split and segmentation tests.",
+  "version": "0.6.1",
+  "icon": "box",
+  "category": "Geometry",
+  "tags": [
+    "CAD",
+    "Research"
+  ]
+}

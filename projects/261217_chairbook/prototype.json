@@ -1,0 +1,15 @@
+{
+  "title": "Chairbook",
+  "description": "Script-driven parametric chair family with linked 3D views, editable pages and live parameter annotations.",
+  "category": "CAD / Design",
+  "status": "Prototype",
+  "tags": [
+    "Vanilla JS",
+    "Parametric modelling",
+    "WebGL",
+    "Canvas"
+  ],
+  "icon": "drafting-compass",
+  "version": "0.1.0",
+  "createdAt": "2026-12-17"
+}

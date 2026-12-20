@@ -1,0 +1,9 @@
+{
+  "title": "Calendar",
+  "description": "A local-first calendar with file-based storage and offline access.",
+  "category": "Web app",
+  "status": "Active",
+  "icon": "layout-grid",
+  "version": "0.1.0",
+  "createdAt": "2026-05-07T12:34:00Z"
+}

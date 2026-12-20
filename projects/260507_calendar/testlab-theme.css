@@ -1,0 +1,28 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1c1c;
+  --panel: #292929;
+  --panel-strong: #393939;
+  --border: #414141;
+  --text: #eee;
+  --muted: #aaa;
+}
+
+:root[data-theme="dark"] .icon-btn {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .year-label,
+:root[data-theme="dark"] .modal-actions button.secondary {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] :is(.cell.blank, .action-sheet, .settings-panel),
+:root[data-theme="dark"] .modal > div {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root[data-theme="dark"] .modal-actions button {
+  box-shadow: inset 0 0 0 1px var(--border);
+}

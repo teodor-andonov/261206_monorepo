@@ -1,0 +1,1 @@
+html[data-theme="light"] body,body[data-theme="light"]{--bg:#f4f4f4;--panel:#fff;--text:#242424;--muted:#666;--border:#ddd;--canvas:#ebebeb}html[data-theme="dark"] body,body[data-theme="dark"]{--bg:#141414;--panel:#1c1c1c;--text:#e6e6e6;--muted:#999;--border:#363636;--canvas:#181818}

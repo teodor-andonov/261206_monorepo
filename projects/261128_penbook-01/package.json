@@ -1,0 +1,14 @@
+{
+  "name": "penbook-01",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/spatial.test.js tests/presets.test.js tests/formats.test.js tests/cache.test.js",
+    "check": "node --check src/index.js && node --test tests/core.test.js tests/spatial.test.js tests/presets.test.js tests/formats.test.js tests/cache.test.js",
+    "serve:tests": "python3 -m http.server 8080"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

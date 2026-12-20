@@ -1,0 +1,15 @@
+{
+  "title": "Archbook UI",
+  "description": "A clean-room architectural design workspace experiment in React, TypeScript and shadcn/ui with Base UI.",
+  "category": "CAD / Design",
+  "status": "Prototype",
+  "tags": [
+    "React",
+    "TypeScript",
+    "Base UI",
+    "shadcn/ui",
+    "Three.js"
+  ],
+  "icon": "drafting-compass",
+  "createdAt": "2026-12-18"
+}

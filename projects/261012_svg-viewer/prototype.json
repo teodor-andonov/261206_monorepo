@@ -1,0 +1,13 @@
+{
+  "title": "SVG Viewer",
+  "description": "Private SVG viewer with touch navigation, local files and share support.",
+  "category": "Graphics",
+  "tags": [
+    "SVG",
+    "PWA"
+  ],
+  "status": "Prototype",
+  "version": "0.1.1",
+  "createdAt": "2026-10-12T21:50:39Z",
+  "icon": "file-image"
+}

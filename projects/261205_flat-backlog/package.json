@@ -1,0 +1,1 @@
+{"name":"testlab-flat-backlog","private":true,"type":"module","version":"0.4.1","scripts":{"test":"node --test model.test.js storage.test.js","build":"node build.js"}}

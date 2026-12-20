@@ -1,0 +1,494 @@
+{
+  "models/canopy/model.json": {
+    "schemaVersion": 1,
+    "id": "canopy",
+    "name": "Canopy study",
+    "engine": "smlib",
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "parameters": {
+      "depth": 24
+    },
+    "buildScope": null,
+    "previewTolerance": 0.5,
+    "assignments": {
+      "$ref": "file:./assignments.json"
+    },
+    "inputs": {
+      "reference": {
+        "$ref": "model:reference"
+      }
+    },
+    "inputGeometry": {
+      "reference": [
+        {
+          "$ref": "reference/7c934feb-f033-8949-82e7-1a034f7df8e6"
+        }
+      ]
+    },
+    "scopes": [
+      {
+        "id": "supports",
+        "label": "Supports only"
+      }
+    ]
+  },
+  "models/frame/model.json": {
+    "schemaVersion": 1,
+    "id": "frame",
+    "name": "Edge frame",
+    "engine": "replicad",
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "parameters": {
+      "width": 6
+    },
+    "buildScope": null,
+    "previewTolerance": 0.5
+  },
+  "models/reference/model.json": {
+    "schemaVersion": 1,
+    "id": "reference",
+    "name": "Canopy reference",
+    "engine": "rhino",
+    "file": {
+      "$ref": "file:./canopy.3dm"
+    }
+  },
+  "canvases/view-overview/canvas.json": {
+    "schemaVersion": 1,
+    "id": "view:overview",
+    "name": "Canopy overview",
+    "views": [
+      {
+        "id": "overview",
+        "name": "Canopy overview",
+        "scene": {
+          "$ref": "scene:overview"
+        },
+        "camera": {
+          "projection": "perspective",
+          "position": [
+            396.2214770710725,
+            -258.78113075753004,
+            325.8254059490891
+          ],
+          "target": [
+            103.37987524106208,
+            71.56305661418664,
+            -19.73360151748797
+          ],
+          "verticalSize": 235,
+          "up": [
+            0,
+            0,
+            1
+          ]
+        },
+        "models": [
+          {
+            "$ref": "model:frame"
+          },
+          {
+            "$ref": "model:canopy"
+          }
+        ],
+        "annotations": [
+          {
+            "type": "label",
+            "object": {
+              "$ref": "canopy/support-2"
+            },
+            "text": "Support 2"
+          },
+          {
+            "type": "line",
+            "from": [
+              5,
+              0,
+              0
+            ],
+            "to": [
+              5,
+              150,
+              0
+            ],
+            "color": "#ad5a38"
+          }
+        ],
+        "annotationUnits": "viewport"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "overview",
+        "name": "Canopy overview",
+        "rules": [
+          {
+            "set": {
+              "background": {
+                "color": "#f3f4f0",
+                "opacity": 1,
+                "show": true
+              }
+            }
+          },
+          {
+            "set": {
+              "surfaces": {
+                "color": "#bfc8bd",
+                "opacity": 1,
+                "show": true
+              },
+              "surfaceEdges": {
+                "color": "#34443c",
+                "opacity": 0.65,
+                "show": true
+              },
+              "curves": {
+                "color": "#34443c",
+                "opacity": 1,
+                "show": true,
+                "thickness": 2
+              }
+            }
+          },
+          {
+            "query": {
+              "groupBy": [
+                "finish"
+              ]
+            },
+            "set": {
+              "surfaces": {
+                "color": {
+                  "mode": "palette"
+                }
+              }
+            }
+          },
+          {
+            "query": {
+              "groupBy": [
+                "finish"
+              ]
+            },
+            "set": {
+              "surfaces": {
+                "color": {
+                  "mode": "categories",
+                  "values": {
+                    "anodised": "#8faaa0",
+                    "painted": "#cf7755"
+                  }
+                }
+              },
+              "curves": {
+                "color": {
+                  "mode": "palette"
+                }
+              }
+            }
+          },
+          {
+            "query": {
+              "groupBy": [
+                "finish"
+              ]
+            },
+            "set": {
+              "curves": {
+                "color": {
+                  "mode": "categories",
+                  "values": {
+                    "anodised": "#8faaa0",
+                    "painted": "#cf7755"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "set": {
+              "object": {
+                "visible": true,
+                "locked": false
+              }
+            }
+          },
+          {
+            "query": {
+              "filter": [
+                {
+                  "path": [
+                    "locked"
+                  ],
+                  "operator": "strictEq",
+                  "value": true
+                }
+              ]
+            },
+            "set": {
+              "object": {
+                "locked": true
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "elements": [
+      {
+        "id": "finish-legend",
+        "name": "Finish legend",
+        "type": "group",
+        "x": 3,
+        "y": 147.33333333333334,
+        "width": 54,
+        "height": 19,
+        "zIndex": 1,
+        "children": [
+          {
+            "id": "finish-legend-title",
+            "name": "Legend title",
+            "type": "text",
+            "x": 0,
+            "y": 0,
+            "width": 54,
+            "height": 5,
+            "size": 3.5,
+            "text": "finish",
+            "bold": true
+          },
+          {
+            "id": "finish-legend-swatch-0",
+            "name": "anodised swatch",
+            "type": "rectangle",
+            "x": 0,
+            "y": 6,
+            "width": 3.5,
+            "height": 3.5,
+            "color": "#8faaa0"
+          },
+          {
+            "id": "finish-legend-label-0",
+            "name": "anodised",
+            "type": "text",
+            "x": 5,
+            "y": 5,
+            "width": 49,
+            "height": 5,
+            "size": 3.5,
+            "text": "anodised"
+          },
+          {
+            "id": "finish-legend-swatch-1",
+            "name": "painted swatch",
+            "type": "rectangle",
+            "x": 0,
+            "y": 11,
+            "width": 3.5,
+            "height": 3.5,
+            "color": "#cf7755"
+          },
+          {
+            "id": "finish-legend-label-1",
+            "name": "painted",
+            "type": "text",
+            "x": 5,
+            "y": 10,
+            "width": 49,
+            "height": 5,
+            "size": 3.5,
+            "text": "painted"
+          }
+        ]
+      }
+    ],
+    "bounds": {
+      "width": 237.06666666666666,
+      "height": 169.33333333333334
+    },
+    "background": "transparent"
+  },
+  "canvases/view-plan/canvas.json": {
+    "schemaVersion": 1,
+    "id": "view:plan",
+    "name": "Canopy plan",
+    "views": [
+      {
+        "id": "plan",
+        "name": "Canopy plan",
+        "scene": {
+          "$ref": "scene:plan"
+        },
+        "camera": {
+          "projection": "perspective",
+          "position": [
+            -67.40160592675358,
+            5.28742078684877,
+            126.80801874650034
+          ],
+          "target": [
+            260.7492167732117,
+            120.56866285431339,
+            -108.62195553188117
+          ],
+          "verticalSize": 264.99999999999767,
+          "up": [
+            0,
+            1,
+            0
+          ]
+        },
+        "models": [
+          {
+            "$ref": "model:canopy"
+          },
+          {
+            "$ref": "model:frame"
+          }
+        ],
+        "annotations": [
+          {
+            "type": "label",
+            "at": [
+              100,
+              75,
+              10
+            ],
+            "text": "Roof opening"
+          }
+        ],
+        "annotationUnits": "viewport"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "plan",
+        "name": "Canopy plan",
+        "rules": [
+          {
+            "set": {
+              "background": {
+                "color": "#8d9c5e",
+                "opacity": 1,
+                "show": true
+              }
+            }
+          },
+          {
+            "set": {
+              "surfaces": {
+                "color": "#bfc8bd",
+                "opacity": 0.5,
+                "show": true
+              },
+              "surfaceEdges": {
+                "color": "#34443c",
+                "opacity": 0.65,
+                "show": true
+              },
+              "curves": {
+                "color": "#34443c",
+                "opacity": 1,
+                "show": true,
+                "thickness": 2
+              }
+            }
+          },
+          {
+            "set": {
+              "surfaces": {
+                "color": {
+                  "mode": "property",
+                  "paths": [
+                    [
+                      "material",
+                      "color"
+                    ],
+                    [
+                      "material",
+                      "color"
+                    ],
+                    [
+                      "color"
+                    ]
+                  ]
+                }
+              },
+              "curves": {
+                "color": {
+                  "mode": "property",
+                  "paths": [
+                    [
+                      "material",
+                      "color"
+                    ],
+                    [
+                      "material",
+                      "color"
+                    ],
+                    [
+                      "color"
+                    ]
+                  ]
+                }
+              },
+              "object": {
+                "visible": true,
+                "locked": false
+              }
+            }
+          },
+          {
+            "query": {
+              "filter": [
+                {
+                  "path": [
+                    "locked"
+                  ],
+                  "operator": "strictEq",
+                  "value": true
+                }
+              ]
+            },
+            "set": {
+              "object": {
+                "locked": true
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "elements": [],
+    "bounds": {
+      "width": 237.06666666666666,
+      "height": 169.33333333333334
+    },
+    "background": "transparent"
+  },
+  "models/canopy/assignments.json": [
+    {
+      "property": "finish",
+      "value": "anodised",
+      "refs": [
+        {
+          "$ref": "canopy/support-2"
+        }
+      ]
+    },
+    {
+      "property": "finish",
+      "value": "painted",
+      "refs": [
+        {
+          "$ref": "canopy/canopy"
+        }
+      ]
+    }
+  ]
+}

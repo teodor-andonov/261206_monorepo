@@ -1,0 +1,373 @@
+<!doctype html>
+<!-- Penbook editable HTML · format 1. The JSON source is authoritative; generated presentation is refreshed on save. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;unsafe-inline&#39;; script-src &#39;sha256-UG2NK5FlNHmET2YYw/Yg8pN9mWUxO0BqwOcit1q6O6g=&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courtyard — architectural study sheet</title>
+<script type="application/json" id="document-source">
+{
+  "format": "penbook",
+  "schemaVersion": 1,
+  "id": "demo-03-architectural-sheet",
+  "title": "Courtyard — architectural study sheet",
+  "metadata": {
+    "tags": [
+      "prototype-01",
+      "courtyard-study",
+      "03-architectural-sheet"
+    ]
+  },
+  "root": {
+    "id": "root",
+    "kind": "container",
+    "common": {},
+    "placement": null,
+    "layout": {
+      "type": "grid",
+      "columns": 6,
+      "rows": 6,
+      "gap": 12,
+      "padding": 24
+    },
+    "extent": {
+      "x": {
+        "mode": "fixed",
+        "value": 1080
+      },
+      "y": {
+        "mode": "fixed",
+        "value": 720
+      }
+    },
+    "appearance": {
+      "background": "#ffffff"
+    },
+    "children": [
+      {
+        "id": "heading",
+        "kind": "content",
+        "type": "text",
+        "common": {
+          "name": "Sheet title"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 1,
+              "row": 1,
+              "columnSpan": 4,
+              "rowSpan": 1
+            }
+          }
+        },
+        "properties": {
+          "fontSize": 20,
+          "color": "#25323b"
+        },
+        "data": {
+          "markdown": "# COURTYARD / 03\n**Concept design — spatial study**"
+        }
+      },
+      {
+        "id": "sheet-index",
+        "kind": "content",
+        "type": "text",
+        "common": {
+          "name": "Sheet number"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 5,
+              "row": 1,
+              "columnSpan": 2,
+              "rowSpan": 1
+            }
+          }
+        },
+        "properties": {
+          "color": "#66737b"
+        },
+        "data": {
+          "markdown": "## A–03\nStudy issue\nNot to scale"
+        }
+      },
+      {
+        "id": "plan",
+        "kind": "content",
+        "type": "svg",
+        "common": {
+          "name": "Main plan"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 1,
+              "row": 2,
+              "columnSpan": 4,
+              "rowSpan": 4
+            }
+          }
+        },
+        "properties": {},
+        "data": {
+          "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 360\"\u003e\u003crect x=\"18\" y=\"18\" width=\"564\" height=\"324\" fill=\"#f5f2ec\"/\u003e\u003cpath d=\"M65 270 L65 92 L202 92 L202 62 L506 62 L506 275 L385 275 L385 300 L65 300 Z\" fill=\"#dce1df\" stroke=\"#25323b\" stroke-width=\"3\"/\u003e\u003cpath d=\"M65 170 H506 M202 92 V300 M385 62 V275\" stroke=\"#25323b\" stroke-width=\"2\" fill=\"none\"/\u003e\u003crect x=\"230\" y=\"108\" width=\"128\" height=\"120\" fill=\"#ffffff\" stroke=\"#25323b\" stroke-width=\"2\"/\u003e\u003cpath d=\"M244 122 H344 M244 145 H344 M244 168 H344 M244 191 H344 M244 214 H344\" stroke=\"#92a4ac\" stroke-width=\"2\"/\u003e\u003cpath d=\"M45 325 H555 M45 317 V333 M555 317 V333\" fill=\"none\" stroke=\"#66737b\"/\u003e\u003ctext x=\"250\" y=\"339\" font-size=\"12\" fill=\"#66737b\"\u003eCOURTYARD PLAN\u003c/text\u003e\u003cpath d=\"M544 52 V24 L537 35 M544 24 L551 35\" stroke=\"#25323b\" fill=\"none\" stroke-width=\"2\"/\u003e\u003ctext x=\"540\" y=\"18\" font-size=\"10\"\u003eN\u003c/text\u003e\u003c/svg\u003e"
+        }
+      },
+      {
+        "id": "image",
+        "kind": "content",
+        "type": "image",
+        "common": {
+          "name": "Massing reference"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 5,
+              "row": 2,
+              "columnSpan": 2,
+              "rowSpan": 2
+            }
+          }
+        },
+        "properties": {
+          "fit": "contain"
+        },
+        "data": {
+          "resourceId": "courtyard-raster",
+          "alt": "Massing reference",
+          "caption": "Original concept raster"
+        }
+      },
+      {
+        "id": "section",
+        "kind": "content",
+        "type": "svg",
+        "common": {
+          "name": "Section"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 5,
+              "row": 4,
+              "columnSpan": 2,
+              "rowSpan": 2
+            }
+          }
+        },
+        "properties": {},
+        "data": {
+          "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\"\u003e\u003crect x=\"12\" y=\"12\" width=\"456\" height=\"196\" fill=\"#f5f2ec\"/\u003e\u003cpath d=\"M30 175 H450 M55 175 V58 H190 V102 H290 V58 H425 V175\" fill=\"none\" stroke=\"#25323b\" stroke-width=\"4\"/\u003e\u003cpath d=\"M55 102 H190 M55 139 H190 M290 102 H425 M290 139 H425\" stroke=\"#92a4ac\" stroke-width=\"3\"/\u003e\u003cpath d=\"M190 175 V102 H290 V175\" fill=\"#dce1df\" stroke=\"#25323b\" stroke-width=\"2\"/\u003e\u003ccircle cx=\"240\" cy=\"46\" r=\"20\" fill=\"#d7aa71\"/\u003e\u003cpath d=\"M240 67 V100\" stroke=\"#a9503a\" stroke-width=\"2\" stroke-dasharray=\"4 4\"/\u003e\u003ctext x=\"196\" y=\"198\" font-size=\"12\"\u003eSECTION AA\u003c/text\u003e\u003c/svg\u003e"
+        }
+      },
+      {
+        "id": "notes",
+        "kind": "content",
+        "type": "text",
+        "common": {
+          "name": "Sheet notes"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 1,
+              "row": 6,
+              "columnSpan": 6,
+              "rowSpan": 1
+            }
+          }
+        },
+        "properties": {
+          "fontSize": 13
+        },
+        "data": {
+          "markdown": "**Design intent** — central courtyard, perimeter circulation and two stepped wings. Select the transparent annotation in the hierarchy to change its stacking."
+        }
+      },
+      {
+        "id": "annotation",
+        "kind": "content",
+        "type": "svg",
+        "common": {
+          "name": "Transparent full-sheet annotation"
+        },
+        "placement": {
+          "drawOrder": 10,
+          "size": {
+            "x": {
+              "mode": "fill"
+            },
+            "y": {
+              "mode": "fill"
+            }
+          },
+          "byLayout": {
+            "grid": {
+              "column": 1,
+              "row": 1,
+              "columnSpan": 6,
+              "rowSpan": 6
+            }
+          }
+        },
+        "properties": {},
+        "data": {
+          "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1080 720\"\u003e\u003cpath d=\"M35 470 L365 386 L705 270\" fill=\"none\" stroke=\"#a9503a\" stroke-width=\"3\" stroke-dasharray=\"8 5\"/\u003e\u003ccircle cx=\"365\" cy=\"386\" r=\"12\" stroke=\"#a9503a\" stroke-width=\"3\" fill=\"none\"/\u003e\u003cpath d=\"M705 270 L810 237 H1038\" fill=\"none\" stroke=\"#a9503a\" stroke-width=\"2\"/\u003e\u003ctext x=\"818\" y=\"225\" font-size=\"17\" fill=\"#a9503a\" font-weight=\"bold\"\u003e01 / COURTYARD AXIS\u003c/text\u003e\u003c/svg\u003e"
+        }
+      }
+    ]
+  },
+  "preset": {
+    "view": "canvas",
+    "mode": "composition",
+    "panels": {
+      "hierarchy": true,
+      "properties": true,
+      "tools": true
+    },
+    "defaults": {
+      "container": {
+        "layout": {
+          "type": "flow",
+          "direction": "vertical",
+          "padding": 12,
+          "gap": 8
+        },
+        "extent": {
+          "x": {
+            "mode": "fixed",
+            "value": 240
+          },
+          "y": {
+            "mode": "fixed",
+            "value": 160
+          }
+        },
+        "appearance": {
+          "background": "#ffffff",
+          "border": "1px solid #cccccc"
+        }
+      },
+      "content": {}
+    },
+    "templates": {
+      "document": {
+        "id": "standard-root",
+        "kind": "container",
+        "common": {},
+        "placement": null,
+        "layout": {
+          "type": "flow",
+          "direction": "vertical",
+          "padding": 20,
+          "gap": 12
+        },
+        "extent": {
+          "x": {
+            "mode": "fixed",
+            "value": 800
+          },
+          "y": {
+            "mode": "auto"
+          }
+        },
+        "appearance": {
+          "background": "#ffffff"
+        },
+        "children": []
+      },
+      "page": null
+    }
+  },
+  "resources": {
+    "courtyard-raster": {
+      "mime": "image/png",
+      "byteLength": 7108
+    }
+  }
+}
+</script>
+<script type="application/json" id="document-resources">
+{
+  "courtyard-raster": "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"
+}
+</script>
+<style>html,body{margin:0;min-height:100%;font:13px system-ui,sans-serif;color:#252525;background:#fff}main{position:relative;width:100%;height:100vh;box-sizing:border-box}.pb-stage,.pb-block,.pb-content,.pb-container{box-sizing:border-box}
+.pb-block[hidden]{display:none!important}
+.pb-block{position:relative;isolation:isolate;min-width:0;min-height:0}
+.pb-container{position:relative;isolation:isolate;box-sizing:border-box;min-width:0;min-height:0}
+.pb-content{min-width:0;min-height:0;max-width:100%;overflow-wrap:anywhere}
+.pb-text{font:15px/1.5 system-ui,sans-serif;color:#252525}
+.pb-text h1,.pb-text h2,.pb-text h3,.pb-text h4,.pb-text h5,.pb-text h6{line-height:1.15;margin:.5em 0}
+.pb-text p,.pb-text ul,.pb-text ol,.pb-text blockquote,.pb-text pre{margin:.5em 0}
+.pb-text>:first-child{margin-top:0}.pb-text>:last-child{margin-bottom:0}
+.pb-text ul,.pb-text ol{padding-left:1.5em}.pb-text pre{white-space:pre-wrap}
+.pb-text code{font-family:monospace;background:#eeeeee;padding:.08em .2em}
+.pb-text a{color:#315b94;text-decoration:underline}
+.pb-image{display:flex;flex-direction:column;margin:0;min-width:0;min-height:0;width:100%;height:100%}
+.pb-image img{display:block;min-width:0;min-height:0;width:100%;max-width:100%;max-height:100%;flex:1 1 auto}
+.pb-image figcaption{flex:none;font:12px/1.4 system-ui,sans-serif;margin-top:4px}
+.pb-svg{width:100%;height:100%;min-width:0;min-height:0;display:block}
+.pb-svg svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden}
+.pb-placeholder{font:12px/1.4 system-ui,sans-serif;color:#666;border:1px dashed #aaa;padding:8px;box-sizing:border-box}</style>
+</head><body><main id="document-presentation">
+<div class="pb-block" data-block-id="root" data-kind="container" style="position: relative; width: max-content; height: max-content; min-width: 0px; min-height: 0px; display: block;"><div class="pb-container" style="width: 1080px; height: 720px; min-width: 0px; min-height: 0px; box-sizing: border-box; position: relative; isolation: isolate; background-color: rgb(255, 255, 255); overflow: visible; display: grid; gap: 12px; padding: 24px; grid-template-columns: repeat(6, minmax(0px, 1fr)); grid-template-rows: repeat(6, minmax(0px, 1fr)); place-items: start;"><div class="pb-block" data-block-id="heading" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 1 / 1 / span 1 / span 4; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 20px; color: rgb(37, 50, 59);"><h1>COURTYARD / 03</h1><p><strong>Concept design — spatial study</strong></p></div></div></div><div class="pb-block" data-block-id="sheet-index" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 1 / 5 / span 1 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 15px; color: rgb(102, 115, 123);"><h2>A–03</h2><p>Study issue Not to scale</p></div></div></div><div class="pb-block" data-block-id="plan" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 2 / 1 / span 4 / span 4; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-svg"><svg viewBox="0 0 600 360" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><rect x="18" y="18" width="564" height="324" fill="#f5f2ec"></rect><path d="M65 270 L65 92 L202 92 L202 62 L506 62 L506 275 L385 275 L385 300 L65 300 Z" fill="#dce1df" stroke="#25323b" stroke-width="3"></path><path d="M65 170 H506 M202 92 V300 M385 62 V275" stroke="#25323b" stroke-width="2" fill="none"></path><rect x="230" y="108" width="128" height="120" fill="#ffffff" stroke="#25323b" stroke-width="2"></rect><path d="M244 122 H344 M244 145 H344 M244 168 H344 M244 191 H344 M244 214 H344" stroke="#92a4ac" stroke-width="2"></path><path d="M45 325 H555 M45 317 V333 M555 317 V333" fill="none" stroke="#66737b"></path><text x="250" y="339" font-size="12" fill="#66737b">COURTYARD PLAN</text><path d="M544 52 V24 L537 35 M544 24 L551 35" stroke="#25323b" fill="none" stroke-width="2"></path><text x="540" y="18" font-size="10">N</text></svg></div></div></div><div class="pb-block" data-block-id="image" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 2 / 5 / span 2 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><figure class="pb-image" aria-label="Massing reference"><img alt="Massing reference" style="object-fit: contain;" data-pb-resource="courtyard-raster"><figcaption>Original concept raster</figcaption></figure></div></div><div class="pb-block" data-block-id="section" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 4 / 5 / span 2 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-svg"><svg viewBox="0 0 480 220" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><rect x="12" y="12" width="456" height="196" fill="#f5f2ec"></rect><path d="M30 175 H450 M55 175 V58 H190 V102 H290 V58 H425 V175" fill="none" stroke="#25323b" stroke-width="4"></path><path d="M55 102 H190 M55 139 H190 M290 102 H425 M290 139 H425" stroke="#92a4ac" stroke-width="3"></path><path d="M190 175 V102 H290 V175" fill="#dce1df" stroke="#25323b" stroke-width="2"></path><circle cx="240" cy="46" r="20" fill="#d7aa71"></circle><path d="M240 67 V100" stroke="#a9503a" stroke-width="2" stroke-dasharray="4 4"></path><text x="196" y="198" font-size="12">SECTION AA</text></svg></div></div></div><div class="pb-block" data-block-id="notes" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 6 / 1 / span 1 / span 6; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 13px; color: rgb(37, 37, 37);"><p><strong>Design intent</strong> — central courtyard, perimeter circulation and two stepped wings. Select the transparent annotation in the hierarchy to change its stacking.</p></div></div></div><div class="pb-block" data-block-id="annotation" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 10; max-width: none; display: block; grid-area: 1 / 1 / span 6 / span 6; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-svg"><svg viewBox="0 0 1080 720" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><path d="M35 470 L365 386 L705 270" fill="none" stroke="#a9503a" stroke-width="3" stroke-dasharray="8 5"></path><circle cx="365" cy="386" r="12" stroke="#a9503a" stroke-width="3" fill="none"></circle><path d="M705 270 L810 237 H1038" fill="none" stroke="#a9503a" stroke-width="2"></path><text x="818" y="225" font-size="17" fill="#a9503a" font-weight="bold">01 / COURTYARD AXIS</text></svg></div></div></div></div></div>
+</main>
+<script>(()=>{const source=JSON.parse(document.getElementById("document-source").textContent);const payloads=JSON.parse(document.getElementById("document-resources").textContent);const urls=new Map();for(const image of document.querySelectorAll("img[data-pb-resource]")){const id=image.dataset.pbResource;const meta=Object.hasOwn(source.resources,id)?source.resources[id]:null;if(!meta||!Object.hasOwn(payloads,id)||!/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(meta.mime))continue;if(!urls.has(id))urls.set(id,"data:"+meta.mime+";base64,"+payloads[id]);image.addEventListener("load",()=>image.dataset.pbLoaded="true",{once:true});image.src=urls.get(id);}})();</script>
+</body></html>

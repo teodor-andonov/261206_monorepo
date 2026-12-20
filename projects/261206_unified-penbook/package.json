@@ -1,0 +1,9 @@
+{
+  "name": "unified-penbook-prototype",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --check app.mjs && node --check model.mjs && node --check storage.mjs && node tests.mjs"
+  }
+}

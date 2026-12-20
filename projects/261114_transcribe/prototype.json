@@ -1,0 +1,13 @@
+{
+  "title": "Audio → Text",
+  "description": "English speech-to-text in your browser with Whisper Base or Small, editable transcripts and timestamps.",
+  "category": "Speech recognition",
+  "status": "Prototype",
+  "tags": [
+    "Audio",
+    "Whisper",
+    "English",
+    "On-device"
+  ],
+  "icon": "mic"
+}

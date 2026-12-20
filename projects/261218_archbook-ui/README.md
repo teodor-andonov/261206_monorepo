@@ -1,0 +1,9 @@
+# Archbook UI
+A clean-room frontend experiment. Run npm install, npm run dev, npm run build and npm test. Browser checks: npm run test:browser (requires Playwright Chromium). The UI uses TypeScript, React, copied official shadcn/ui Base UI registry components, Tailwind, Lucide and Three.js. No backend; data is an in-memory architectural facade fixture, not a CAD model. Parameters do not regenerate geometry. Use the project tree and viewport to select and edit panels; Ctrl/Cmd+K opens commands.
+
+Upstream shadcn components: https://github.com/shadcn-ui/ui/tree/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/base/ui. Copied button, input, tabs, dialog; adapted cn import and Lucide icon placeholder. The cn-* recipe placeholders are styled by local CSS rather than a paid theme. MIT licence in licenses/shadcn-ui.txt. Direct package licences can be inspected with npm view or installed package metadata.
+
+
+The Objects tab filters/sorts/paginates typed records and supports inline edits. Module edits its draft without executing code. Composition provides an SVG sheet with referenced schematic views, editable text/shape elements and independent element selection. Use commands to add/delete elements; drag or use arrow keys to reposition. Open a referenced view from its inspector. Data persists only while this app is open.
+
+Use the `Open large fixture (1,440 objects) in new tab` command (or `?fixture=large`) for a larger dataset without losing the current session. Narrow screens start with panels collapsed; open one drawer using the rail. Command search supports arrow keys and Enter. The source editor preserves normal Tab focus traversal. The browser test includes viewport/table/source/composition interactions, responsive panel toggles and repeatable stress-fixture measurements. See [evaluation](docs/EVALUATION.md) for measured observations and limitations.

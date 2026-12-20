@@ -1,0 +1,4380 @@
+{
+  "version": 2,
+  "site": {
+    "name": "TA / Design & Research",
+    "description": "Architecture, computation and research.",
+    "navigation": [
+      {
+        "label": "Home",
+        "href": "/"
+      },
+      {
+        "label": "Work",
+        "href": "/work/"
+      },
+      {
+        "label": "Journal",
+        "href": "/posts/"
+      },
+      {
+        "label": "Studio",
+        "href": "/studio/"
+      }
+    ],
+    "design": {
+      "unitDivisor": 100,
+      "palette": {
+        "paper": "#ffffff",
+        "ink": "#141414",
+        "grey100": "#f2f2f2",
+        "grey200": "#e3e3e3",
+        "grey300": "#bcbcbc",
+        "grey600": "#666666",
+        "black": "#111111"
+      },
+      "cardBorders": true,
+      "frame": {
+        "header": {
+          "constrainHeight": true,
+          "heightFactor": 0.06
+        },
+        "footer": {
+          "constrainHeight": true,
+          "heightFactor": 0.05
+        }
+      },
+      "pad": 1,
+      "gap": 1,
+      "tokens": {
+        "fontFamily": "mono",
+        "radius": 1.15,
+        "outlineOpacity": 0.2
+      },
+      "styles": [
+        {
+          "id": "index-root",
+          "name": "Index · neutral",
+          "target": "card",
+          "properties": {
+            "background": "transparent",
+            "padding": "x1",
+            "gap": "x1",
+            "border": false
+          }
+        },
+        {
+          "id": "soft-card",
+          "name": "Card · soft surface",
+          "target": "card",
+          "properties": {
+            "background": "grey-100",
+            "padding": "x2",
+            "gap": "x2",
+            "border": false
+          }
+        },
+        {
+          "id": "eyebrow-label",
+          "name": "Label · eyebrow",
+          "target": "item",
+          "properties": {
+            "role": "eyebrow",
+            "tone": "inherit",
+            "weight": "inherit"
+          }
+        },
+        {
+          "id": "quiet-caption",
+          "name": "Text · quiet caption",
+          "target": "item",
+          "properties": {
+            "role": "caption",
+            "tone": "muted",
+            "weight": "regular"
+          }
+        }
+      ]
+    },
+    "publishing": {
+      "indexing": false
+    },
+    "contact": {
+      "email": "",
+      "bookingUrl": ""
+    },
+    "chrome": {
+      "navigation": "site-navbar",
+      "footer": "site-footer"
+    }
+  },
+  "collections": [
+    {
+      "id": "projects",
+      "name": "Projects",
+      "base": "/work",
+      "defaultTemplate": "project-detail",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "options": ""
+        },
+        {
+          "key": "slug",
+          "label": "Slug",
+          "type": "text",
+          "options": ""
+        },
+        {
+          "key": "projectCode",
+          "label": "Project code (stable)",
+          "type": "text",
+          "options": ""
+        },
+        {
+          "key": "year",
+          "label": "Year",
+          "type": "number",
+          "options": ""
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "type": "text",
+          "options": ""
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "select",
+          "options": "Draft,In progress,Complete,Research,Concept"
+        },
+        {
+          "key": "summary",
+          "label": "Summary",
+          "type": "textarea",
+          "options": ""
+        },
+        {
+          "key": "cover",
+          "label": "Cover image",
+          "type": "asset",
+          "options": ""
+        },
+        {
+          "key": "featured",
+          "label": "Featured",
+          "type": "boolean",
+          "options": ""
+        },
+        {
+          "key": "tags",
+          "label": "Tags",
+          "type": "tags",
+          "options": ""
+        },
+        {
+          "key": "body",
+          "label": "Body",
+          "type": "textarea",
+          "options": ""
+        }
+      ],
+      "records": [
+        {
+          "id": "p-balkan",
+          "title": "Balkan House",
+          "slug": "balkan-house",
+          "year": 2026,
+          "category": "Architecture",
+          "status": "In progress",
+          "summary": "A configurable residential system exploring precise components and adaptable arrangements.",
+          "cover": "house",
+          "featured": true,
+          "tags": [
+            "Architecture",
+            "Systems"
+          ],
+          "body": "## A repeatable housing system\n\nA design investigation into adaptable residential typologies, parametric rules and efficient construction.",
+          "projectCode": "4424",
+          "placeholder": true,
+          "approvedForPublication": false,
+          "template": "record-project-layout",
+          "composition": {
+            "id": "balkan-composition-root",
+            "type": "card",
+            "label": "Balkan House · unique composition",
+            "columns": 1,
+            "rows": 8,
+            "padding": "x1",
+            "gap": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "balkan-m7_project-detail_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "balkan-b_qbnj5k",
+                    "type": "text",
+                    "text": "{{category}} / {{year}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "balkan-m7_project-detail_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "balkan-b_upm545",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "balkan-m7_project-detail_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "balkan-b_gxh01p",
+                    "type": "image",
+                    "source": "{{cover}}",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "balkan-b_2b58cu",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "balkan-b_sp80n4",
+                    "type": "text",
+                    "text": "OVERVIEW",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "balkan-b_z0pg4y",
+                    "type": "text",
+                    "text": "{{summary}}",
+                    "style": "body",
+                    "area": {
+                      "x1": 2,
+                      "y1": 1,
+                      "x2": 3,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "columns": 2,
+                "rows": 1,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              },
+              {
+                "id": "balkan-m7_project-detail_4",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "balkan-b_yspl5b",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 5,
+                  "x2": 2,
+                  "y2": 6
+                }
+              },
+              {
+                "id": "balkan-m7_project-detail_5",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "balkan-b_acon1s",
+                    "type": "card",
+                    "variant": "reusable",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    },
+                    "columns": 1,
+                    "rows": 1,
+                    "gap": "x1",
+                    "padding": "x1",
+                    "background": "transparent",
+                    "border": false,
+                    "constrainHeight": false,
+                    "heightFactor": 0.5,
+                    "reference": "contact-cta",
+                    "children": []
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 6,
+                  "x2": 2,
+                  "y2": 7
+                }
+              },
+              {
+                "id": "balkan-highlights-heading",
+                "type": "text",
+                "text": "HIGHLIGHTED ASSETS · {{projectCode}}",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 7,
+                  "x2": 2,
+                  "y2": 8
+                }
+              },
+              {
+                "id": "balkan-highlights-query",
+                "type": "card",
+                "label": "Project gallery · matched image assets",
+                "columns": 2,
+                "rows": 1,
+                "padding": "x1",
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [],
+                "source": {
+                  "kind": "assets",
+                  "where": [
+                    {
+                      "field": "projectCode",
+                      "op": "eq",
+                      "value": "{{projectCode}}"
+                    },
+                    {
+                      "field": "tags",
+                      "op": "contains",
+                      "value": "Architecture"
+                    }
+                  ],
+                  "sort": "original",
+                  "count": 12,
+                  "layout": "grid",
+                  "caption": true
+                },
+                "area": {
+                  "x1": 1,
+                  "y1": 8,
+                  "x2": 2,
+                  "y2": 9
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "p-facade",
+          "title": "Responsive Envelope",
+          "slug": "responsive-envelope",
+          "year": 2025,
+          "category": "Façade / Research",
+          "status": "Research",
+          "summary": "Exploring aperture, environmental performance and geometric expression.",
+          "cover": "facade",
+          "featured": true,
+          "tags": [
+            "Façades",
+            "Research"
+          ],
+          "body": "## The envelope as an active system\n\nAn ongoing study of performative architectural skins.",
+          "projectCode": "4430",
+          "placeholder": true,
+          "approvedForPublication": false,
+          "composition": {
+            "id": "v2-p-facade-composition",
+            "type": "card",
+            "label": "Responsive Envelope composition",
+            "columns": 1,
+            "rows": 6,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "v2-p-facade-m7_project-detail_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-facade-b_qbnj5k",
+                    "type": "text",
+                    "text": "{{category}} / {{year}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "v2-p-facade-m7_project-detail_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-facade-b_upm545",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "v2-p-facade-m7_project-detail_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-facade-b_gxh01p",
+                    "type": "image",
+                    "source": "{{cover}}",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "v2-p-facade-b_2b58cu",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "v2-p-facade-b_sp80n4",
+                    "type": "text",
+                    "text": "OVERVIEW",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "v2-p-facade-b_z0pg4y",
+                    "type": "text",
+                    "text": "{{summary}}",
+                    "style": "body",
+                    "area": {
+                      "x1": 2,
+                      "y1": 1,
+                      "x2": 3,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "columns": 2,
+                "rows": 1,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              },
+              {
+                "id": "v2-p-facade-m7_project-detail_4",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-facade-b_yspl5b",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 5,
+                  "x2": 2,
+                  "y2": 6
+                }
+              },
+              {
+                "id": "v2-p-facade-m7_project-detail_5",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-facade-b_acon1s",
+                    "type": "card",
+                    "variant": "reusable",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    },
+                    "columns": 1,
+                    "rows": 1,
+                    "gap": "x1",
+                    "padding": "x1",
+                    "background": "transparent",
+                    "border": false,
+                    "constrainHeight": false,
+                    "heightFactor": 0.5,
+                    "reference": "contact-cta",
+                    "children": []
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 6,
+                  "x2": 2,
+                  "y2": 7
+                }
+              }
+            ]
+          },
+          "template": "record-project-layout"
+        },
+        {
+          "id": "p-typology",
+          "title": "Typology Studies",
+          "slug": "typology-studies",
+          "year": 2026,
+          "category": "Computation",
+          "status": "Concept",
+          "summary": "A growing collection of spatial and computational patterns.",
+          "cover": "glyph",
+          "featured": true,
+          "tags": [
+            "Computation",
+            "Research"
+          ],
+          "body": "A library of repeatable geometric ideas.",
+          "projectCode": "",
+          "placeholder": true,
+          "approvedForPublication": false,
+          "composition": {
+            "id": "v2-p-typology-composition",
+            "type": "card",
+            "label": "Typology Studies composition",
+            "columns": 1,
+            "rows": 6,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "v2-p-typology-m7_project-detail_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-typology-b_qbnj5k",
+                    "type": "text",
+                    "text": "{{category}} / {{year}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "v2-p-typology-m7_project-detail_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-typology-b_upm545",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "v2-p-typology-m7_project-detail_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-typology-b_gxh01p",
+                    "type": "image",
+                    "source": "{{cover}}",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "v2-p-typology-b_2b58cu",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "v2-p-typology-b_sp80n4",
+                    "type": "text",
+                    "text": "OVERVIEW",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "v2-p-typology-b_z0pg4y",
+                    "type": "text",
+                    "text": "{{summary}}",
+                    "style": "body",
+                    "area": {
+                      "x1": 2,
+                      "y1": 1,
+                      "x2": 3,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "columns": 2,
+                "rows": 1,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              },
+              {
+                "id": "v2-p-typology-m7_project-detail_4",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-typology-b_yspl5b",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 5,
+                  "x2": 2,
+                  "y2": 6
+                }
+              },
+              {
+                "id": "v2-p-typology-m7_project-detail_5",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-typology-b_acon1s",
+                    "type": "card",
+                    "variant": "reusable",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    },
+                    "columns": 1,
+                    "rows": 1,
+                    "gap": "x1",
+                    "padding": "x1",
+                    "background": "transparent",
+                    "border": false,
+                    "constrainHeight": false,
+                    "heightFactor": 0.5,
+                    "reference": "contact-cta",
+                    "children": []
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 6,
+                  "x2": 2,
+                  "y2": 7
+                }
+              }
+            ]
+          },
+          "template": "record-project-layout"
+        },
+        {
+          "id": "p-fields",
+          "title": "Field Conditions",
+          "slug": "field-conditions",
+          "year": 2026,
+          "category": "Visual Research",
+          "status": "Research",
+          "summary": "Iterative studies in local density, diffusion and modular fields.",
+          "cover": "field",
+          "featured": true,
+          "tags": [
+            "Graphics",
+            "Research"
+          ],
+          "body": "From discrete modules to a continuous visual field.",
+          "projectCode": "",
+          "placeholder": true,
+          "approvedForPublication": false,
+          "composition": {
+            "id": "v2-p-fields-composition",
+            "type": "card",
+            "label": "Field Conditions composition",
+            "columns": 1,
+            "rows": 6,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "v2-p-fields-m7_project-detail_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-fields-b_qbnj5k",
+                    "type": "text",
+                    "text": "{{category}} / {{year}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "v2-p-fields-m7_project-detail_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-fields-b_upm545",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "v2-p-fields-m7_project-detail_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-fields-b_gxh01p",
+                    "type": "image",
+                    "source": "{{cover}}",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "v2-p-fields-b_2b58cu",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "v2-p-fields-b_sp80n4",
+                    "type": "text",
+                    "text": "OVERVIEW",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "v2-p-fields-b_z0pg4y",
+                    "type": "text",
+                    "text": "{{summary}}",
+                    "style": "body",
+                    "area": {
+                      "x1": 2,
+                      "y1": 1,
+                      "x2": 3,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "columns": 2,
+                "rows": 1,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              },
+              {
+                "id": "v2-p-fields-m7_project-detail_4",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-fields-b_yspl5b",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 5,
+                  "x2": 2,
+                  "y2": 6
+                }
+              },
+              {
+                "id": "v2-p-fields-m7_project-detail_5",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-p-fields-b_acon1s",
+                    "type": "card",
+                    "variant": "reusable",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    },
+                    "columns": 1,
+                    "rows": 1,
+                    "gap": "x1",
+                    "padding": "x1",
+                    "background": "transparent",
+                    "border": false,
+                    "constrainHeight": false,
+                    "heightFactor": 0.5,
+                    "reference": "contact-cta",
+                    "children": []
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 6,
+                  "x2": 2,
+                  "y2": 7
+                }
+              }
+            ]
+          },
+          "template": "record-project-layout"
+        }
+      ],
+      "compositionTemplate": "record-project-layout"
+    },
+    {
+      "id": "posts",
+      "name": "Posts",
+      "base": "/posts",
+      "defaultTemplate": "post-article",
+      "formatField": "format",
+      "formatTemplates": {
+        "Note": "post-note",
+        "News": "post-news",
+        "Article": "post-article"
+      },
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "options": ""
+        },
+        {
+          "key": "slug",
+          "label": "Slug",
+          "type": "text",
+          "options": ""
+        },
+        {
+          "key": "format",
+          "label": "Format",
+          "type": "select",
+          "options": "Note,News,Article"
+        },
+        {
+          "key": "date",
+          "label": "Date",
+          "type": "date",
+          "options": ""
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "select",
+          "options": "Draft,Published"
+        },
+        {
+          "key": "summary",
+          "label": "Summary",
+          "type": "textarea",
+          "options": ""
+        },
+        {
+          "key": "body",
+          "label": "Body",
+          "type": "textarea",
+          "options": ""
+        },
+        {
+          "key": "cover",
+          "label": "Cover image",
+          "type": "asset",
+          "options": ""
+        },
+        {
+          "key": "tags",
+          "label": "Tags",
+          "type": "tags",
+          "options": ""
+        },
+        {
+          "key": "featured",
+          "label": "Featured",
+          "type": "boolean",
+          "options": ""
+        }
+      ],
+      "records": [
+        {
+          "id": "post-one",
+          "title": "On designing with code",
+          "slug": "designing-with-code",
+          "format": "Note",
+          "date": "2026-10-10",
+          "status": "Published",
+          "summary": "A small observation on computational workflows.",
+          "body": "A model is more useful when its logic is as legible as its geometry. The interesting part is not just automating shapes—it is making design decisions inspectable.",
+          "cover": "",
+          "tags": [
+            "Computation",
+            "Process"
+          ],
+          "featured": true,
+          "placeholder": true,
+          "approvedForPublication": false,
+          "composition": {
+            "id": "v2-post-one-composition",
+            "type": "card",
+            "label": "On designing with code composition",
+            "columns": 1,
+            "rows": 4,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "v2-post-one-m7_post-note_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-one-b_wn05nk",
+                    "type": "text",
+                    "text": "NOTE / {{date}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "v2-post-one-m7_post-note_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-one-b_ny315d",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "heading",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    },
+                    "headingLevel": 1
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "v2-post-one-m7_post-note_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-one-b_bx35j2",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "v2-post-one-m7_post-note_3",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-one-b_20sthq",
+                    "type": "text",
+                    "text": "{{tags}}",
+                    "style": "caption",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              }
+            ]
+          },
+          "template": "record-post-layout"
+        },
+        {
+          "id": "post-two",
+          "title": "Introducing our visual research archive",
+          "slug": "visual-research-archive",
+          "format": "News",
+          "date": "2026-10-06",
+          "status": "Published",
+          "summary": "A home for ongoing studies, experiments and fragments.",
+          "body": "We are assembling a growing archive of geometric experiments, tools and material research. More soon.",
+          "cover": "glyph",
+          "tags": [
+            "Studio",
+            "News"
+          ],
+          "featured": true,
+          "placeholder": true,
+          "approvedForPublication": false,
+          "composition": {
+            "id": "v2-post-two-composition",
+            "type": "card",
+            "label": "Introducing our visual research archive composition",
+            "columns": 1,
+            "rows": 5,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "v2-post-two-m7_post-news_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-two-b_519luw",
+                    "type": "text",
+                    "text": "NEWS / {{date}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "v2-post-two-m7_post-news_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-two-b_5yzsw2",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "v2-post-two-m7_post-news_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-two-b_iiu8fp",
+                    "type": "text",
+                    "text": "{{summary}}",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "v2-post-two-m7_post-news_3",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-two-b_s0rn9z",
+                    "type": "image",
+                    "source": "{{cover}}",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              },
+              {
+                "id": "v2-post-two-m7_post-news_4",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-two-b_x59tme",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 5,
+                  "x2": 2,
+                  "y2": 6
+                }
+              }
+            ]
+          },
+          "template": "record-post-layout"
+        },
+        {
+          "id": "post-three",
+          "title": "Geometry as a design language",
+          "slug": "geometry-as-language",
+          "format": "Article",
+          "date": "2026-09-28",
+          "status": "Published",
+          "summary": "Why computational systems matter beyond form-making.",
+          "body": "## Beyond the image\n\nComputational design is not simply a way to produce complex shapes. It is a way to describe relationships, dependencies and constraints.\n\n## A readable design process\n\nWhen the model can explain itself, we gain a new kind of design material: one that can be interrogated, adapted and shared.\n\n- Geometry\n- Metadata\n- Relationships\n- Operations\n\nEach becomes part of a continuous working system.",
+          "cover": "facade",
+          "tags": [
+            "Research",
+            "Computation"
+          ],
+          "featured": true,
+          "placeholder": true,
+          "approvedForPublication": false,
+          "composition": {
+            "id": "v2-post-three-composition",
+            "type": "card",
+            "label": "Geometry as a design language composition",
+            "columns": 1,
+            "rows": 6,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "v2-post-three-m7_post-article_0",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-three-b_nwqf9l",
+                    "type": "text",
+                    "text": "ARTICLE / {{date}}",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "v2-post-three-m7_post-article_1",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-three-b_fzbbp0",
+                    "type": "text",
+                    "text": "{{title}}",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "v2-post-three-m7_post-article_2",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-three-b_jgpli0",
+                    "type": "text",
+                    "text": "{{summary}}",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "v2-post-three-m7_post-article_3",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-three-b_2d5h29",
+                    "type": "image",
+                    "source": "{{cover}}",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              },
+              {
+                "id": "v2-post-three-m7_post-article_4",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-three-b_3ddoqh",
+                    "type": "rich",
+                    "source": "{{body}}",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 5,
+                  "x2": 2,
+                  "y2": 6
+                }
+              },
+              {
+                "id": "v2-post-three-m7_post-article_5",
+                "type": "card",
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "v2-post-three-b_9khlww",
+                    "type": "text",
+                    "text": "{{tags}}",
+                    "style": "caption",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ],
+                "area": {
+                  "x1": 1,
+                  "y1": 6,
+                  "x2": 2,
+                  "y2": 7
+                }
+              }
+            ]
+          },
+          "template": "record-post-layout"
+        },
+        {
+          "id": "post-four",
+          "title": "A field of soft modules",
+          "slug": "soft-modules",
+          "format": "Note",
+          "date": "2026-09-21",
+          "status": "Draft",
+          "summary": "An experiment with diffusion and repetition.",
+          "body": "Can softness emerge from the proximity of hard-edged modular objects?",
+          "cover": "field",
+          "tags": [
+            "Visual",
+            "Brand"
+          ],
+          "featured": false,
+          "placeholder": true,
+          "approvedForPublication": false,
+          "template": "record-post-layout",
+          "composition": {
+            "id": "record-post-four-root",
+            "type": "card",
+            "columns": 1,
+            "rows": 4,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "record-post-four-kicker",
+                "type": "text",
+                "style": "eyebrow",
+                "text": "NOTE / {{date}}",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "record-post-four-title",
+                "type": "text",
+                "style": "heading",
+                "text": "{{title}}",
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "record-post-four-body",
+                "type": "rich",
+                "source": "{{body}}",
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "record-post-four-tags",
+                "type": "text",
+                "style": "caption",
+                "text": "{{tags}}",
+                "area": {
+                  "x1": 1,
+                  "y1": 4,
+                  "x2": 2,
+                  "y2": 5
+                }
+              }
+            ],
+            "label": "Draft post composition"
+          }
+        }
+      ],
+      "compositionTemplate": "record-post-layout"
+    }
+  ],
+  "templates": [
+    {
+      "id": "project-detail",
+      "name": "Project detail",
+      "collection": "projects",
+      "description": "One generated page per project",
+      "blocks": [
+        {
+          "id": "m7_project-detail_0",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_qbnj5k",
+              "type": "text",
+              "text": "{{category}} / {{year}}",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_project-detail_1",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_upm545",
+              "type": "text",
+              "text": "{{title}}",
+              "style": "display",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_project-detail_2",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_gxh01p",
+              "type": "image",
+              "source": "{{cover}}",
+              "fit": "cover",
+              "caption": false,
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "b_2b58cu",
+          "type": "card",
+          "children": [
+            {
+              "id": "b_sp80n4",
+              "type": "text",
+              "text": "OVERVIEW",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            },
+            {
+              "id": "b_z0pg4y",
+              "type": "text",
+              "text": "{{summary}}",
+              "style": "body",
+              "area": {
+                "x1": 2,
+                "y1": 1,
+                "x2": 3,
+                "y2": 2
+              }
+            }
+          ],
+          "padding": "x1",
+          "columns": 2,
+          "rows": 1,
+          "gap": "x1",
+          "background": "grey-100",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5
+        },
+        {
+          "id": "m7_project-detail_4",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_yspl5b",
+              "type": "rich",
+              "source": "{{body}}",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_project-detail_5",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_acon1s",
+              "type": "card",
+              "variant": "reusable",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              },
+              "columns": 1,
+              "rows": 1,
+              "gap": "x1",
+              "padding": "x1",
+              "background": "transparent",
+              "border": false,
+              "constrainHeight": false,
+              "heightFactor": 0.5,
+              "reference": "contact-cta",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-note",
+      "name": "Short note",
+      "collection": "posts",
+      "description": "Compact text-first notes",
+      "blocks": [
+        {
+          "id": "m7_post-note_0",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_wn05nk",
+              "type": "text",
+              "text": "NOTE / {{date}}",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-note_1",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_ny315d",
+              "type": "text",
+              "text": "{{title}}",
+              "style": "heading",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              },
+              "headingLevel": 1
+            }
+          ]
+        },
+        {
+          "id": "m7_post-note_2",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_bx35j2",
+              "type": "rich",
+              "source": "{{body}}",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-note_3",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_20sthq",
+              "type": "text",
+              "text": "{{tags}}",
+              "style": "caption",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-news",
+      "name": "News item",
+      "collection": "posts",
+      "description": "Announcements and updates",
+      "blocks": [
+        {
+          "id": "m7_post-news_0",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_519luw",
+              "type": "text",
+              "text": "NEWS / {{date}}",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-news_1",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_5yzsw2",
+              "type": "text",
+              "text": "{{title}}",
+              "style": "display",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-news_2",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_iiu8fp",
+              "type": "text",
+              "text": "{{summary}}",
+              "style": "body",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-news_3",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_s0rn9z",
+              "type": "image",
+              "source": "{{cover}}",
+              "fit": "cover",
+              "caption": false,
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-news_4",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_x59tme",
+              "type": "rich",
+              "source": "{{body}}",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-article",
+      "name": "Long article",
+      "collection": "posts",
+      "description": "Research and long-form writing",
+      "blocks": [
+        {
+          "id": "m7_post-article_0",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_nwqf9l",
+              "type": "text",
+              "text": "ARTICLE / {{date}}",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-article_1",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_fzbbp0",
+              "type": "text",
+              "text": "{{title}}",
+              "style": "display",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-article_2",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_jgpli0",
+              "type": "text",
+              "text": "{{summary}}",
+              "style": "body",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-article_3",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_2d5h29",
+              "type": "image",
+              "source": "{{cover}}",
+              "fit": "cover",
+              "caption": false,
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-article_4",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_3ddoqh",
+              "type": "rich",
+              "source": "{{body}}",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_post-article_5",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_9khlww",
+              "type": "text",
+              "text": "{{tags}}",
+              "style": "caption",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "page-general",
+      "name": "General page",
+      "description": "Shared Card layout for independent page compositions. One main-content slot.",
+      "layoutMode": "slot",
+      "blocks": [
+        {
+          "id": "page-general-root",
+          "type": "card",
+          "label": "General page layout",
+          "columns": 1,
+          "rows": 1,
+          "background": "transparent",
+          "gap": "x1",
+          "padding": "x1",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "page-general-main",
+              "type": "card",
+              "label": "Main content slot",
+              "slot": "main",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              },
+              "columns": 1,
+              "rows": 1,
+              "background": "transparent",
+              "gap": "x1",
+              "padding": "x1",
+              "border": false,
+              "constrainHeight": false,
+              "heightFactor": 0.5,
+              "children": []
+            }
+          ]
+        }
+      ],
+      "chrome": {
+        "navigation": "site-navbar",
+        "footer": "site-footer"
+      }
+    },
+    {
+      "id": "record-project-layout",
+      "name": "Project composition layout",
+      "description": "One editable record root composition in a shared detail template",
+      "collection": "projects",
+      "layoutMode": "slot",
+      "blocks": [
+        {
+          "id": "record-project-layout-root",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "record-project-layout-main",
+              "type": "card",
+              "columns": 1,
+              "rows": 1,
+              "gap": "x1",
+              "padding": "x1",
+              "background": "transparent",
+              "border": false,
+              "constrainHeight": false,
+              "heightFactor": 0.5,
+              "children": [],
+              "slot": "main",
+              "label": "Main content slot",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "record-post-layout",
+      "name": "Post composition layout",
+      "description": "One editable record root composition in a shared detail template",
+      "collection": "posts",
+      "layoutMode": "slot",
+      "blocks": [
+        {
+          "id": "record-post-layout-root",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "record-post-layout-main",
+              "type": "card",
+              "columns": 1,
+              "rows": 1,
+              "gap": "x1",
+              "padding": "x1",
+              "background": "transparent",
+              "border": false,
+              "constrainHeight": false,
+              "heightFactor": 0.5,
+              "children": [],
+              "slot": "main",
+              "label": "Main content slot",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "contact-cta",
+      "name": "Contact CTA",
+      "description": "Reusable call-to-action",
+      "blocks": [
+        {
+          "id": "b_esmfl4",
+          "type": "card",
+          "children": [
+            {
+              "id": "b_kjufyt",
+              "type": "text",
+              "text": "HAVE A BRIEF OR QUESTION?",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            },
+            {
+              "id": "b_g0vd1t",
+              "type": "text",
+              "text": "Discuss your project, idea or tool.",
+              "style": "heading",
+              "area": {
+                "x1": 2,
+                "y1": 1,
+                "x2": 3,
+                "y2": 2
+              }
+            },
+            {
+              "id": "b_1f0qjq",
+              "type": "button",
+              "text": "Book a 15-minute introduction ↗",
+              "href": "{{site.contact.bookingUrl}}",
+              "area": {
+                "x1": 1,
+                "y1": 2,
+                "x2": 2,
+                "y2": 3
+              }
+            }
+          ],
+          "padding": "x1",
+          "columns": 2,
+          "rows": 2,
+          "gap": "x1",
+          "background": "black",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5
+        }
+      ]
+    },
+    {
+      "id": "section-heading",
+      "name": "Section heading",
+      "description": "Eyebrow and large section title",
+      "blocks": [
+        {
+          "id": "m7_section-heading_0",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_b7z5il",
+              "type": "text",
+              "text": "SELECTED WORK",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "m7_section-heading_1",
+          "type": "card",
+          "columns": 1,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.5,
+          "children": [
+            {
+              "id": "b_3utnuw",
+              "type": "text",
+              "text": "Explorations and experiments.",
+              "style": "heading",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "project-tile",
+      "name": "Project tile",
+      "description": "Record-powered project card",
+      "blocks": [
+        {
+          "id": "project-record-card",
+          "type": "card",
+          "variant": "project-record",
+          "columns": 1,
+          "rows": 6,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": true,
+          "heightFactor": 0.97,
+          "children": [
+            {
+              "id": "b_b4dn5b",
+              "type": "image",
+              "source": "{{cover}}",
+              "fit": "cover",
+              "caption": false,
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 5
+              },
+              "loading": "lazy"
+            },
+            {
+              "id": "b_46i46m",
+              "type": "text",
+              "text": "{{category}} / {{year}}",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 5,
+                "x2": 2,
+                "y2": 6
+              }
+            },
+            {
+              "id": "b_jesowg",
+              "type": "text",
+              "text": "{{title}}",
+              "style": "body",
+              "area": {
+                "x1": 1,
+                "y1": 6,
+                "x2": 2,
+                "y2": 7
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-row",
+      "name": "Post row",
+      "description": "Record-powered editorial listing",
+      "blocks": [
+        {
+          "id": "journal-record-card",
+          "type": "card",
+          "variant": "journal-record",
+          "columns": 3,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": false,
+          "heightFactor": 0.15,
+          "children": [
+            {
+              "id": "b_33jo72",
+              "type": "text",
+              "text": "{{format}} / {{date}}",
+              "style": "eyebrow",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 2,
+                "y2": 2
+              }
+            },
+            {
+              "id": "b_36vqgt",
+              "type": "text",
+              "text": "{{title}}",
+              "style": "heading",
+              "area": {
+                "x1": 2,
+                "y1": 1,
+                "x2": 3,
+                "y2": 2
+              }
+            },
+            {
+              "id": "b_6uk7yv",
+              "type": "text",
+              "text": "{{summary}}",
+              "style": "caption",
+              "area": {
+                "x1": 3,
+                "y1": 1,
+                "x2": 4,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "site-navbar",
+      "name": "Site Navbar",
+      "description": "Reusable semantic navigation Card. Nav links are generated only from site.navigation.",
+      "frameRole": "navigation",
+      "blocks": [
+        {
+          "id": "site-navbar-root",
+          "type": "card",
+          "label": "site navbar root",
+          "columns": 12,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": true,
+          "heightFactor": 0.06,
+          "children": [
+            {
+              "id": "site-navbar-logo",
+              "type": "button",
+              "variant": "site-logo",
+              "label": "Brand logo",
+              "text": "TA/",
+              "href": "/",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 4,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "site-footer",
+      "name": "Site Footer",
+      "description": "Reusable semantic footer Card. Text is editable and supports site.name and site.year bindings.",
+      "frameRole": "footer",
+      "blocks": [
+        {
+          "id": "site-footer-root",
+          "type": "card",
+          "label": "site footer root",
+          "columns": 12,
+          "rows": 1,
+          "gap": "x1",
+          "padding": "x1",
+          "background": "transparent",
+          "border": false,
+          "constrainHeight": true,
+          "heightFactor": 0.05,
+          "children": [
+            {
+              "id": "site-footer-name",
+              "type": "text",
+              "variant": "site-footer",
+              "label": "Practice name",
+              "text": "{{site.name}}",
+              "style": "caption",
+              "area": {
+                "x1": 1,
+                "y1": 1,
+                "x2": 7,
+                "y2": 2
+              }
+            },
+            {
+              "id": "site-footer-year",
+              "type": "text",
+              "variant": "site-footer",
+              "label": "Copyright year",
+              "text": "© {{site.year}}",
+              "style": "caption",
+              "area": {
+                "x1": 10,
+                "y1": 1,
+                "x2": 13,
+                "y2": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "title": "Home",
+      "slug": "/",
+      "status": "Published",
+      "blocks": [],
+      "placeholder": true,
+      "approvedForPublication": false,
+      "composition": {
+        "id": "v2-home-composition",
+        "type": "card",
+        "label": "Home composition",
+        "columns": 1,
+        "rows": 8,
+        "gap": "x1",
+        "padding": "x1",
+        "background": "transparent",
+        "border": false,
+        "constrainHeight": false,
+        "heightFactor": 0.5,
+        "children": [
+          {
+            "id": "m6-hero",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-hero-copy",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-hero-eyebrow",
+                    "type": "text",
+                    "text": "TA  /  DESIGN  /  RESEARCH",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-hero-title",
+                    "type": "text",
+                    "text": "Architecture,\ncomputation &\na continuous\ncuriosity.",
+                    "style": "display",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 6
+                    }
+                  },
+                  {
+                    "id": "m6-hero-text",
+                    "type": "text",
+                    "text": "A practice connecting built environments, computational thinking and hands-on exploration.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 6,
+                      "x2": 2,
+                      "y2": 8
+                    }
+                  },
+                  {
+                    "id": "m6-hero-action",
+                    "type": "button",
+                    "text": "Explore selected work ↗",
+                    "href": "/work/",
+                    "area": {
+                      "x1": 1,
+                      "y1": 8,
+                      "x2": 2,
+                      "y2": 9
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "hero-copy",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                },
+                "columns": 1,
+                "rows": 8,
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              },
+              {
+                "id": "m6-hero-graphic",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-hero-image",
+                    "type": "image",
+                    "source": "field",
+                    "fit": "cover",
+                    "caption": false,
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 8
+                    }
+                  },
+                  {
+                    "id": "m6-hero-graphic-cap",
+                    "type": "text",
+                    "text": "001  /  FORM, FIELD & SYSTEM",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 8,
+                      "x2": 2,
+                      "y2": 9
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "hero-graphic",
+                "area": {
+                  "x1": 2,
+                  "y1": 1,
+                  "x2": 3,
+                  "y2": 2
+                },
+                "columns": 1,
+                "rows": 8,
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              }
+            ],
+            "padding": "x2",
+            "variant": "hero",
+            "columns": 2,
+            "rows": 1,
+            "gap": "x2",
+            "background": "grey-100",
+            "border": false,
+            "constrainHeight": true,
+            "heightFactor": 0.48,
+            "area": {
+              "x1": 1,
+              "y1": 1,
+              "x2": 2,
+              "y2": 2
+            }
+          },
+          {
+            "id": "m6-intro",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-intro-label",
+                "type": "text",
+                "text": "AN INTEGRATED PRACTICE",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-intro-copy",
+                "type": "text",
+                "text": "Design is a way of connecting things: ideas, materials, geometries, tools and people.",
+                "style": "heading",
+                "area": {
+                  "x1": 2,
+                  "y1": 1,
+                  "x2": 3,
+                  "y2": 2
+                }
+              }
+            ],
+            "padding": "x1",
+            "variant": "intro",
+            "columns": 2,
+            "rows": 1,
+            "gap": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "area": {
+              "x1": 1,
+              "y1": 2,
+              "x2": 2,
+              "y2": 3
+            }
+          },
+          {
+            "id": "m6-work-title",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-work-label",
+                "type": "text",
+                "text": "01  /  SELECTED WORK",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 6,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "m6-work-heading",
+                "type": "text",
+                "text": "Ideas in progress.",
+                "style": "heading",
+                "area": {
+                  "x1": 6,
+                  "y1": 1,
+                  "x2": 13,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-work-subtitle",
+                "type": "text",
+                "text": "Architecture, experiments and research from a growing archive.",
+                "style": "body",
+                "area": {
+                  "x1": 6,
+                  "y1": 2,
+                  "x2": 13,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "m6-project-query",
+                "type": "card",
+                "variant": "work-grid",
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 13,
+                  "y2": 16
+                },
+                "columns": 2,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "source": {
+                  "collection": "projects",
+                  "template": "project-tile",
+                  "filter": "featured",
+                  "sort": "newest",
+                  "count": 4,
+                  "layout": "grid"
+                },
+                "children": []
+              }
+            ],
+            "padding": "x1",
+            "variant": "work-section",
+            "columns": 12,
+            "rows": 15,
+            "gap": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": true,
+            "heightFactor": 1.18,
+            "area": {
+              "x1": 1,
+              "y1": 3,
+              "x2": 2,
+              "y2": 4
+            }
+          },
+          {
+            "id": "m6-methods-title",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-methods-label",
+                "type": "text",
+                "text": "02  /  WHAT WE EXPLORE",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 5,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-methods-heading",
+                "type": "text",
+                "text": "Architecture, computation, facades and research.",
+                "style": "heading",
+                "area": {
+                  "x1": 5,
+                  "y1": 1,
+                  "x2": 13,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-architecture-card",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-architecture-num",
+                    "type": "text",
+                    "text": "01  /  ARCHITECTURE",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-architecture-title",
+                    "type": "text",
+                    "text": "Space & construction.",
+                    "style": "heading",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  },
+                  {
+                    "id": "m6-architecture-copy",
+                    "type": "text",
+                    "text": "Architecture from early spatial ideas to systems, material choices and buildable detail.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 3,
+                      "x2": 2,
+                      "y2": 4
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "discipline-architecture",
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 5,
+                  "y2": 7
+                },
+                "columns": 1,
+                "rows": 3,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              },
+              {
+                "id": "m6-computation-card",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-computation-num",
+                    "type": "text",
+                    "text": "02  /  COMPUTATION",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-computation-title",
+                    "type": "text",
+                    "text": "Systems & tools.",
+                    "style": "heading",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  },
+                  {
+                    "id": "m6-computation-copy",
+                    "type": "text",
+                    "text": "Parametric design, generative tools and custom workflows that help teams explore and deliver.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 3,
+                      "x2": 2,
+                      "y2": 4
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "discipline-computation",
+                "area": {
+                  "x1": 5,
+                  "y1": 2,
+                  "x2": 9,
+                  "y2": 7
+                },
+                "columns": 1,
+                "rows": 3,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              },
+              {
+                "id": "m6-research-card",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-research-num",
+                    "type": "text",
+                    "text": "03  /  FACADES & RESEARCH",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-research-title",
+                    "type": "text",
+                    "text": "Envelopes & experiments.",
+                    "style": "heading",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  },
+                  {
+                    "id": "m6-research-copy",
+                    "type": "text",
+                    "text": "Façade strategies, geometry and material studies, tested through design and computation.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 3,
+                      "x2": 2,
+                      "y2": 4
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "discipline-research",
+                "area": {
+                  "x1": 9,
+                  "y1": 2,
+                  "x2": 13,
+                  "y2": 7
+                },
+                "columns": 1,
+                "rows": 3,
+                "gap": "x1",
+                "background": "grey-100",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              }
+            ],
+            "padding": "x1",
+            "variant": "methods-section",
+            "columns": 12,
+            "rows": 6,
+            "gap": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": true,
+            "heightFactor": 0.35,
+            "area": {
+              "x1": 1,
+              "y1": 4,
+              "x2": 2,
+              "y2": 5
+            }
+          },
+          {
+            "id": "m6-approach",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-approach-intro",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-approach-label",
+                    "type": "text",
+                    "text": "03  /  HOW WE WORK",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-approach-heading",
+                    "type": "text",
+                    "text": "Choose the right way to work together.",
+                    "style": "heading",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  },
+                  {
+                    "id": "m6-approach-note",
+                    "type": "text",
+                    "text": "Three possible arrangements. Scope, timing and fees are confirmed before any engagement.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 3,
+                      "x2": 2,
+                      "y2": 4
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "approach-intro",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 4
+                },
+                "columns": 1,
+                "rows": 3,
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              },
+              {
+                "id": "m6-fixed",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-fixed-num",
+                    "type": "text",
+                    "text": "01  /  FIXED PACKAGES",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-fixed-body",
+                    "type": "text",
+                    "text": "A defined brief with agreed deliverables, inputs, timeframe and fixed fee.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "method-line",
+                "area": {
+                  "x1": 2,
+                  "y1": 1,
+                  "x2": 3,
+                  "y2": 2
+                },
+                "columns": 1,
+                "rows": 2,
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              },
+              {
+                "id": "m6-subscription",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-subscription-num",
+                    "type": "text",
+                    "text": "02  /  SUBSCRIPTION",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-subscription-body",
+                    "type": "text",
+                    "text": "Reserved design and computation capacity for iterative or ongoing work.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "method-line",
+                "area": {
+                  "x1": 2,
+                  "y1": 2,
+                  "x2": 3,
+                  "y2": 3
+                },
+                "columns": 1,
+                "rows": 2,
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              },
+              {
+                "id": "m6-custom",
+                "type": "card",
+                "children": [
+                  {
+                    "id": "m6-custom-num",
+                    "type": "text",
+                    "text": "03  /  CUSTOM PROJECT",
+                    "style": "eyebrow",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  },
+                  {
+                    "id": "m6-custom-body",
+                    "type": "text",
+                    "text": "A project-specific brief and contract for architecture, facades or custom systems.",
+                    "style": "body",
+                    "area": {
+                      "x1": 1,
+                      "y1": 2,
+                      "x2": 2,
+                      "y2": 3
+                    }
+                  }
+                ],
+                "padding": "x1",
+                "variant": "method-line",
+                "area": {
+                  "x1": 2,
+                  "y1": 3,
+                  "x2": 3,
+                  "y2": 4
+                },
+                "columns": 1,
+                "rows": 2,
+                "gap": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5
+              }
+            ],
+            "padding": "x2",
+            "variant": "approach",
+            "columns": 2,
+            "rows": 3,
+            "gap": "x1",
+            "background": "black",
+            "border": false,
+            "constrainHeight": true,
+            "heightFactor": 0.34,
+            "area": {
+              "x1": 1,
+              "y1": 5,
+              "x2": 2,
+              "y2": 6
+            }
+          },
+          {
+            "id": "m6-journal-title",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-journal-label",
+                "type": "text",
+                "text": "04  /  JOURNAL",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 6,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-journal-heading",
+                "type": "text",
+                "text": "Notes from the process.",
+                "style": "heading",
+                "area": {
+                  "x1": 6,
+                  "y1": 1,
+                  "x2": 13,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-journal-subtitle",
+                "type": "text",
+                "text": "Short observations, studio updates and longer pieces on design and technology.",
+                "style": "body",
+                "area": {
+                  "x1": 6,
+                  "y1": 2,
+                  "x2": 13,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "m6-journal-query",
+                "type": "card",
+                "variant": "journal-list",
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 13,
+                  "y2": 10
+                },
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "source": {
+                  "collection": "posts",
+                  "template": "post-row",
+                  "filter": "published",
+                  "sort": "newest",
+                  "count": 3,
+                  "layout": "list"
+                },
+                "children": []
+              }
+            ],
+            "padding": "x1",
+            "variant": "journal-section",
+            "columns": 12,
+            "rows": 9,
+            "gap": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": true,
+            "heightFactor": 0.42,
+            "area": {
+              "x1": 1,
+              "y1": 6,
+              "x2": 2,
+              "y2": 7
+            }
+          },
+          {
+            "id": "m6-close",
+            "type": "card",
+            "children": [
+              {
+                "id": "m6-close-label",
+                "type": "text",
+                "text": "TA  /  THE OPEN ARCHIVE",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "m6-close-title",
+                "type": "text",
+                "text": "Ideas are meant\nto keep moving.",
+                "style": "heading",
+                "area": {
+                  "x1": 1,
+                  "y1": 2,
+                  "x2": 2,
+                  "y2": 3
+                }
+              },
+              {
+                "id": "m6-close-copy",
+                "type": "text",
+                "text": "A working collection of projects, tools, experiments and thoughts. More to come.",
+                "style": "body",
+                "area": {
+                  "x1": 1,
+                  "y1": 3,
+                  "x2": 2,
+                  "y2": 4
+                }
+              },
+              {
+                "id": "m6-close-black",
+                "type": "card",
+                "variant": "close-black",
+                "columns": 1,
+                "rows": 1,
+                "area": {
+                  "x1": 2,
+                  "y1": 1,
+                  "x2": 3,
+                  "y2": 4
+                },
+                "padding": "x2",
+                "gap": "x1",
+                "background": "black",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "children": [
+                  {
+                    "id": "m6-close-button",
+                    "type": "button",
+                    "text": "Read the journal ↗",
+                    "href": "/posts/",
+                    "area": {
+                      "x1": 1,
+                      "y1": 1,
+                      "x2": 2,
+                      "y2": 2
+                    }
+                  }
+                ]
+              }
+            ],
+            "padding": "x2",
+            "variant": "closer",
+            "columns": 2,
+            "rows": 3,
+            "gap": "x1",
+            "background": "grey-100",
+            "border": false,
+            "constrainHeight": true,
+            "heightFactor": 0.28,
+            "area": {
+              "x1": 1,
+              "y1": 7,
+              "x2": 2,
+              "y2": 8
+            }
+          },
+          {
+            "id": "home-contact-cta",
+            "type": "card",
+            "columns": 1,
+            "rows": 1,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [],
+            "reference": "contact-cta",
+            "area": {
+              "x1": 1,
+              "y1": 8,
+              "x2": 2,
+              "y2": 9
+            }
+          }
+        ]
+      },
+      "template": "page-general"
+    },
+    {
+      "id": "work",
+      "title": "Work",
+      "slug": "/work",
+      "status": "Published",
+      "blocks": [],
+      "placeholder": true,
+      "approvedForPublication": false,
+      "template": "page-general",
+      "composition": {
+        "id": "work-index-section",
+        "type": "card",
+        "variant": "work-index",
+        "columns": 12,
+        "rows": 16,
+        "padding": "x1",
+        "gap": "x1",
+        "background": "transparent",
+        "border": false,
+        "constrainHeight": true,
+        "heightFactor": 1.27,
+        "children": [
+          {
+            "id": "b_rfoptf",
+            "type": "text",
+            "text": "TA / ARCHIVE",
+            "style": "eyebrow",
+            "area": {
+              "x1": 1,
+              "y1": 1,
+              "x2": 13,
+              "y2": 2
+            },
+            "styleRef": "eyebrow-label"
+          },
+          {
+            "id": "b_6o0c4y",
+            "type": "text",
+            "text": "Selected work.",
+            "style": "display",
+            "area": {
+              "x1": 1,
+              "y1": 2,
+              "x2": 13,
+              "y2": 4
+            }
+          },
+          {
+            "id": "b_bseqsf",
+            "type": "text",
+            "text": "Architecture, prototypes, experiments and ongoing research.",
+            "style": "body",
+            "area": {
+              "x1": 1,
+              "y1": 4,
+              "x2": 13,
+              "y2": 5
+            }
+          },
+          {
+            "id": "b_73h0n0",
+            "type": "card",
+            "variant": "collection",
+            "area": {
+              "x1": 1,
+              "y1": 5,
+              "x2": 13,
+              "y2": 17
+            },
+            "columns": 2,
+            "rows": 1,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "source": {
+              "collection": "projects",
+              "template": "project-tile",
+              "filter": "all",
+              "sort": "newest",
+              "count": 12,
+              "layout": "grid"
+            },
+            "children": []
+          }
+        ],
+        "styleRef": "index-root"
+      }
+    },
+    {
+      "id": "journal",
+      "title": "Journal",
+      "slug": "/posts",
+      "status": "Published",
+      "blocks": [],
+      "placeholder": true,
+      "approvedForPublication": false,
+      "template": "page-general",
+      "composition": {
+        "id": "journal-index-section",
+        "type": "card",
+        "variant": "journal-index",
+        "columns": 12,
+        "rows": 10,
+        "padding": "x1",
+        "gap": "x1",
+        "background": "transparent",
+        "border": false,
+        "constrainHeight": true,
+        "heightFactor": 0.49,
+        "children": [
+          {
+            "id": "b_h4y8s6",
+            "type": "text",
+            "text": "TA / WRITING",
+            "style": "eyebrow",
+            "area": {
+              "x1": 1,
+              "y1": 1,
+              "x2": 13,
+              "y2": 2
+            },
+            "styleRef": "eyebrow-label"
+          },
+          {
+            "id": "b_fal1dt",
+            "type": "text",
+            "text": "Notes, news & research.",
+            "style": "display",
+            "area": {
+              "x1": 1,
+              "y1": 2,
+              "x2": 13,
+              "y2": 3
+            }
+          },
+          {
+            "id": "b_njlbt9",
+            "type": "text",
+            "text": "A living feed of short observations, studio news and longer articles.",
+            "style": "body",
+            "area": {
+              "x1": 1,
+              "y1": 3,
+              "x2": 13,
+              "y2": 4
+            }
+          },
+          {
+            "id": "b_nue5t9",
+            "type": "card",
+            "variant": "collection",
+            "area": {
+              "x1": 1,
+              "y1": 4,
+              "x2": 13,
+              "y2": 11
+            },
+            "columns": 1,
+            "rows": 1,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "source": {
+              "collection": "posts",
+              "template": "post-row",
+              "filter": "published",
+              "sort": "newest",
+              "count": 30,
+              "layout": "list"
+            },
+            "children": []
+          }
+        ],
+        "styleRef": "index-root"
+      }
+    },
+    {
+      "id": "studio",
+      "title": "Studio",
+      "slug": "/studio",
+      "status": "Draft",
+      "blocks": [],
+      "composition": {
+        "id": "v2-studio-composition",
+        "type": "card",
+        "label": "Studio composition",
+        "columns": 1,
+        "rows": 4,
+        "gap": "x1",
+        "padding": "x1",
+        "background": "transparent",
+        "border": false,
+        "constrainHeight": false,
+        "heightFactor": 0.5,
+        "children": [
+          {
+            "id": "m7_studio_0",
+            "type": "card",
+            "columns": 1,
+            "rows": 1,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "b_glxz39",
+                "type": "text",
+                "text": "DESIGN / COMPUTATION / RESEARCH",
+                "style": "eyebrow",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              }
+            ],
+            "area": {
+              "x1": 1,
+              "y1": 1,
+              "x2": 2,
+              "y2": 2
+            }
+          },
+          {
+            "id": "m7_studio_1",
+            "type": "card",
+            "columns": 1,
+            "rows": 1,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "b_55634f",
+                "type": "text",
+                "text": "Working between\ndesign and code.",
+                "style": "display",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              }
+            ],
+            "area": {
+              "x1": 1,
+              "y1": 2,
+              "x2": 2,
+              "y2": 3
+            }
+          },
+          {
+            "id": "b_rjajsx",
+            "type": "card",
+            "children": [
+              {
+                "id": "b_6d7zx0",
+                "type": "text",
+                "text": "A small independent practice building useful tools, architectural systems and meaningful work.",
+                "style": "body",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                }
+              },
+              {
+                "id": "b_xxsfoi",
+                "type": "image",
+                "source": "glyph",
+                "fit": "cover",
+                "caption": false,
+                "area": {
+                  "x1": 2,
+                  "y1": 1,
+                  "x2": 3,
+                  "y2": 2
+                }
+              }
+            ],
+            "padding": "x1",
+            "columns": 2,
+            "rows": 1,
+            "gap": "x1",
+            "background": "grey-100",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "area": {
+              "x1": 1,
+              "y1": 3,
+              "x2": 2,
+              "y2": 4
+            }
+          },
+          {
+            "id": "m7_studio_3",
+            "type": "card",
+            "columns": 1,
+            "rows": 1,
+            "gap": "x1",
+            "padding": "x1",
+            "background": "transparent",
+            "border": false,
+            "constrainHeight": false,
+            "heightFactor": 0.5,
+            "children": [
+              {
+                "id": "b_60ijye",
+                "type": "card",
+                "variant": "reusable",
+                "area": {
+                  "x1": 1,
+                  "y1": 1,
+                  "x2": 2,
+                  "y2": 2
+                },
+                "columns": 1,
+                "rows": 1,
+                "gap": "x1",
+                "padding": "x1",
+                "background": "transparent",
+                "border": false,
+                "constrainHeight": false,
+                "heightFactor": 0.5,
+                "reference": "contact-cta",
+                "children": []
+              }
+            ],
+            "area": {
+              "x1": 1,
+              "y1": 4,
+              "x2": 2,
+              "y2": 5
+            }
+          }
+        ]
+      },
+      "template": "page-general"
+    }
+  ],
+  "assets": [
+    {
+      "id": "field",
+      "name": "Neutral field",
+      "src": "/assets/placeholder/field.svg",
+      "alt": "Neutral light-grey placeholder illustration; not a project photograph",
+      "caption": "Placeholder media — replace with project artwork in Studio",
+      "credit": "TA / generated placeholder",
+      "tags": [
+        "Brand",
+        "Abstract",
+        "Placeholder"
+      ],
+      "properties": {
+        "family": "B / Soft field",
+        "licence": "Original",
+        "projectCode": ""
+      },
+      "placeholder": true
+    },
+    {
+      "id": "house",
+      "name": "Housing study placeholder",
+      "src": "/assets/placeholder/house.svg",
+      "alt": "Neutral light-grey placeholder illustration; not a project photograph",
+      "caption": "Placeholder media — replace with project artwork in Studio",
+      "credit": "TA / generated placeholder",
+      "tags": [
+        "Architecture",
+        "Project",
+        "Placeholder"
+      ],
+      "properties": {
+        "project": "Balkan House",
+        "projectCode": "4424"
+      },
+      "placeholder": true
+    },
+    {
+      "id": "facade",
+      "name": "Facade study placeholder",
+      "src": "/assets/placeholder/facade.svg",
+      "alt": "Neutral light-grey placeholder illustration; not a project photograph",
+      "caption": "Placeholder media — replace with project artwork in Studio",
+      "credit": "TA / generated placeholder",
+      "tags": [
+        "Research",
+        "Geometry",
+        "Placeholder"
+      ],
+      "properties": {
+        "stage": "Concept",
+        "projectCode": "4430"
+      },
+      "placeholder": true
+    },
+    {
+      "id": "glyph",
+      "name": "Graphic study placeholder",
+      "src": "/assets/placeholder/glyph.svg",
+      "alt": "Neutral light-grey placeholder illustration; not a project photograph",
+      "caption": "Placeholder media — replace with project artwork in Studio",
+      "credit": "TA / generated placeholder",
+      "tags": [
+        "Brand",
+        "Vector",
+        "Placeholder"
+      ],
+      "properties": {
+        "family": "A / Glyphs",
+        "projectCode": ""
+      },
+      "placeholder": true
+    }
+  ]
+}

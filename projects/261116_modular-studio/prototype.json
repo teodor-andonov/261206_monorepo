@@ -1,0 +1,14 @@
+{
+  "title": "Modular Studio",
+  "description": "A minimal dockable architecture workspace with Replicad execution, source-backed parameters, an explicit geometry translation layer for viewer meshes/STEP/STL, and simple box-or-gap docking.",
+  "category": "Computational design",
+  "status": "Experiment",
+  "tags": [
+    "CAD",
+    "Replicad",
+    "Geometry formats",
+    "Docking",
+    "Local-first"
+  ],
+  "icon": "panels-top-left"
+}

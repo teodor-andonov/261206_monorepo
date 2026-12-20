@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <meta name="description" content="A quiet, fast file explorer for Chrome and Edge on Windows.">
+  
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Fold — file explorer</title>
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="sidebar" aria-label="Folder tabs">
+      <div class="sidebar-top">
+        <div class="brand" aria-label="Fold"><span class="brand-mark" aria-hidden="true">▤</span></div>
+        <button class="icon-button" data-action="add-root" title="Add folder" aria-label="Add folder">+</button>
+      </div>
+      
+      <nav id="roots" class="roots" aria-label="Open folders"></nav>
+      <div class="sidebar-foot">
+        <button data-action="theme" class="side-button" id="theme-button" title="Toggle appearance"></button>
+        <button data-action="shortcuts" class="side-button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"><span class="side-symbol">?</span></button>
+      </div>
+    </aside>
+    <div id="sidebar-resizer" class="pane-resizer rail-resizer" role="separator" aria-label="Resize folder sidebar" aria-orientation="vertical" tabindex="0"></div>
+    <section class="workspace">
+      <header id="toolbar" class="toolbar">
+        <div class="nav-buttons">
+          <button class="tool-button" data-action="back" title="Back (Alt+Left)" aria-label="Back"></button>
+          <button class="tool-button" data-action="forward" title="Forward (Alt+Right)" aria-label="Forward"></button>
+          <button class="tool-button" data-action="up" title="Parent folder (Alt+Up)" aria-label="Parent folder"></button>
+        </div>
+        <div class="breadcrumbs" id="breadcrumbs" aria-label="Current folder"></div>
+        <div class="toolbar-right">
+          <label class="search-box" id="search-box"><span id="search-icon"></span><input id="search" aria-label="Filter files" autocomplete="off" spellcheck="false" placeholder="Filter files  /" type="search"></label>
+          <button class="tool-button" data-action="refresh" title="Refresh (F5)" aria-label="Refresh" id="refresh-button"></button>
+          <button class="tool-button" data-action="toggle-preview" title="Toggle preview (Space)" aria-label="Toggle preview" id="preview-toggle"></button>
+          <button class="tool-button" data-action="more" title="More actions" aria-label="More actions" id="more-button"></button>
+        </div>
+      </header>
+      <div class="workspace-body">
+        <main class="files-area" id="files-area">
+          <div class="files-top">
+            <div class="heading" id="folder-title">Files</div><div class="file-count" id="file-count"></div>
+            <div class="files-actions">
+              <div class="view-controls" role="group" aria-label="File layout">
+                <button class="tool-button" data-action="view-list" title="List" aria-label="List view">≡</button>
+                <button class="tool-button" data-action="view-table" title="Table" aria-label="Table view">▤</button>
+                <button class="tool-button" data-action="view-gallery" title="Gallery with thumbnails" aria-label="Gallery view">▦</button>
+              </div>
+              <button class="tool-button" data-action="group-menu" title="Group" aria-label="Group files">⊞</button>
+              <label class="item-size-wrap" title="Resize items">
+                <span class="size-mark" aria-hidden="true">◦</span>
+                <input id="item-size" type="range" min="30" max="74" step="2" value="40" aria-label="Item size">
+                <span class="size-mark size-mark-large" aria-hidden="true">◯</span>
+              </label>
+              <span class="action-divider"></span>
+              <button class="tool-button" data-action="import" title="Import files" aria-label="Import files"><span id="import-icon"></span></button>
+              <button class="tool-button add-item" data-action="new-menu" title="Create new…" aria-label="Create file or folder">+</button>
+            </div>
+          </div>
+          <div class="list-head" id="list-head"><button data-sort="name">Name <span data-sort-arrow="name"></span></button><button data-sort="type">Type <span data-sort-arrow="type"></span></button><button data-sort="size">Size <span data-sort-arrow="size"></span></button><button data-sort="modified">Modified <span data-sort-arrow="modified"></span></button></div>
+          <div class="file-scroller" id="file-scroller" tabindex="0" aria-label="File list"><div id="file-rows"></div></div>
+          <div class="drop-indicator" id="drop-indicator">Drop files to import</div>
+        </main>
+        <div id="preview-resizer" class="pane-resizer preview-resizer" role="separator" aria-label="Resize preview" aria-orientation="vertical" tabindex="0"></div>
+        <aside class="preview" id="preview" aria-label="File preview">
+          <div class="preview-top"><span></span><button class="icon-button small" data-action="close-preview" title="Close preview" aria-label="Close preview">×</button></div>
+          <div id="preview-content" class="preview-content"></div>
+        </aside>
+      </div>
+      <footer class="status"><span id="status-left">Add a folder to get started</span><span id="status-right"></span></footer>
+    </section>
+  </div>
+  <div id="context" class="context" role="menu" hidden></div>
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="upload-input" multiple hidden>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

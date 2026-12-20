@@ -1,0 +1,8 @@
+{
+  "title": "Archbook Prototype 02",
+  "description": "File-first architectural modelling with independent objects and ordered computations.",
+  "category": "Computational design",
+  "status": "Prototype",
+  "tags": ["CAD", "Rhino", "File-first"],
+  "icon": "drafting-compass"
+}

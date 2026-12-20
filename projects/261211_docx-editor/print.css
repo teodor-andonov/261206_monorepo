@@ -1,0 +1,17 @@
+@page{size:A4;margin:20mm}
+#printDocument{display:none}
+@media print{
+ html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;width:auto!important;overflow:visible!important;background:white!important;color:#242424!important;color-scheme:light!important}
+ body>*:not(#printDocument){display:none!important}
+ #printDocument{display:block!important;width:100%;max-width:none;margin:0;padding:0}
+ #printDocument .publication-marker{display:none}
+ #printDocument ul{list-style:disc}
+ #printDocument ol{list-style:decimal}
+ #printDocument ul[data-task-list]{list-style:none}
+ #printDocument ul[data-task-list]>li>p:first-child::before{content:'[ ] ';font-family:inherit}
+ #printDocument ul[data-task-list]>li[data-checked=true]>p:first-child::before{content:'[x] '}
+ #printDocument table{break-inside:auto}
+ #printDocument tr{break-inside:avoid}
+ #printDocument pre{border-radius:6px}
+ #printDocument img{max-height:225mm}
+}
