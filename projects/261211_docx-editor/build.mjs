@@ -9,7 +9,7 @@ await build({entryPoints:['app.js'],bundle:true,format:'esm',outfile:'build/app.
 let html=await readFile('index.html','utf8');
 html=html.replace('<link rel="stylesheet" href="./editor.css">','<link rel="stylesheet" href="./editor.css"><link rel="stylesheet" href="./app.css">');
 await writeFile('build/index.html',html);
-for(const name of ['editor.css','print.css','testlab-theme.css','prototype.json','manifest.webmanifest','sw.js','icon.svg'])await copyFile(name,join('build',name));
+for(const name of ['editor.css','print.css','testlab-theme.css','manifest.webmanifest','sw.js','icon.svg'])await copyFile(name,join('build',name));
 await buildIcons();
 const allowed = /^(MIT|BSD-2-Clause|BSD-3-Clause|Apache-2\.0)$/;
 const notices = [];

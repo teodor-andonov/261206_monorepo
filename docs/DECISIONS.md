@@ -11,3 +11,7 @@ Build the selected browser projects in GitHub Actions and deploy the static arti
 ## D003 — Copy source snapshots without Git history
 
 Migrate the agreed source files while retaining the original repositories and deployments. This lets the monorepo verify each migrated app before any future decision about its original deployment.
+
+## D004 - Keep the Testlab routes in the unified launcher
+
+Use the dated Testlab workspace as the launcher. Its catalog explicitly selects the imported Testlab apps for publication, preserving the gallery at `apps/`, the prototype routes under it and Docx Editor as a sibling. The original monorepo publishing demos stay available in local preview. Keep original dates in the catalog and imported source commits in the source inventory so build and deployment provenance can be recorded independently at assembly.

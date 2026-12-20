@@ -78,15 +78,25 @@ function iconElement(project) {
   span.style.setProperty('--icon', "url('./icons/lucide/" + name + ".svg')");
   return span;
 }
+const repositoryUrl = 'https://github.com/teodor-andonov/';
+const projectSourceRoot = repositoryUrl + '261206_monorepo';
 function projectHref(project) {
   if (project.repository) return pagesHref(project.repository);
-  return (project.path ? '../' + project.path.split('/').map(encodeURIComponent).join('/') + '/' : './' + encodeURIComponent(project.folder) + '/') + ((project.deploymentCommit || project.commit) ? '?v=' + encodeURIComponent((project.deploymentCommit || project.commit).slice(0,7)) : '');
+  if (!project.path || !['launcher', 'static', 'compiled'].includes(project.type)) {
+    if (project.docs) {
+      const file = [project.folder, ...project.docs.split('/')].map(encodeURIComponent).join('/');
+      return projectSourceRoot + '/blob/main/projects/' + file;
+    }
+    return sourceHref(project);
+  }
+  const path = '../' + project.path.split('/').map(encodeURIComponent).join('/') + '/';
+  const revision = project.deploymentCommit || project.commit;
+  return path + (revision ? '?v=' + encodeURIComponent(revision.slice(0, 7)) : '');
 }
 function sourceHref(project) {
-  const root = 'https://github.com/teodor-andonov/';
   return project.repository
-    ? root + encodeURIComponent(project.repository)
-    : root + '261114_testlab/tree/main/' + encodeURIComponent(project.folder);
+    ? repositoryUrl + encodeURIComponent(project.repository)
+    : projectSourceRoot + '/tree/main/projects/' + encodeURIComponent(project.folder);
 }
 function sourceLink(project) {
   const link = document.createElement('a');
@@ -94,7 +104,7 @@ function sourceLink(project) {
   link.href = sourceHref(project);
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.title = project.repository ? 'Open GitHub repository' : 'Open prototype folder on GitHub';
+  link.title = project.repository ? 'Open GitHub repository' : 'Open project folder on GitHub';
   link.setAttribute('aria-label', link.title + ': ' + project.title + ' (new tab)');
   const icon = document.createElement('span');
   icon.className = 'source-icon';
@@ -267,7 +277,7 @@ function pagesHref(name) {
 function toStandalone(repo) {
   if (!repo || repo.private !== false || repo.has_pages !== true || typeof repo.name !== 'string' ||
       !/^[A-Za-z0-9_.-]+$/.test(repo.name) || repo.name === '.' || repo.name === '..' ||
-      repo.name.toLowerCase() === '261114_testlab' || !Number.isSafeInteger(repo.id)) return null;
+      ['261114_testlab', '261206_monorepo'].includes(repo.name.toLowerCase()) || !Number.isSafeInteger(repo.id)) return null;
   const createdAt = typeof repo.created_at === 'string' ? repo.created_at : '';
   const date = /^\d{4}-\d{2}-\d{2}/.test(createdAt) ? createdAt.slice(2,10).replaceAll('-','') : '';
   const slug = repo.name.replace(/^\d{6}(?:-\d{4})?[_-]/,'');
@@ -322,13 +332,21 @@ search.addEventListener('input', render);
 standaloneSearch.addEventListener('input', render);
 fetch('./catalog.json', { cache: 'no-cache' })
   .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); })
-  .then(data => { const all = Array.isArray(data.projects) ? data.projects : []; localStandalone = all.filter(p => p.standalone); projects = all.filter(p => !p.standalone); catalogReady = true; render(); })
+  .then(data => {
+    const all = data.projects.map(project => ({
+      ...project,
+      date: project.createdAt.slice(2, 10).replaceAll('-', '')
+    }));
+    localStandalone = all.filter(project => project.standalone);
+    projects = all.filter(project => !project.standalone);
+    catalogReady = true;
+    render();
+  })
   .catch(() => {
-    // Keep the static first-prototype link usable if the generated catalog is unavailable.
-    count.textContent = '01';
-    empty.hidden = true;
+    count.textContent = '00';
+    empty.hidden = false;
+    empty.textContent = 'The project catalog could not be loaded.';
     search.disabled = true;
-    search.placeholder = 'Search unavailable in source preview';
   });
 try {
   const saved = JSON.parse(localStorage.getItem(STANDALONE_CACHE_KEY) || 'null');
@@ -349,18 +367,7 @@ fetchPagesRepositories(url => fetch(url, { headers: { Accept: 'application/vnd.g
 
 // Install the root gallery as its own PWA; each dated prototype remains independent.
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', async () => {
-    // Update only the old Testlab root registration, not sibling projects.
-    const legacyScope = new URL('../', location.href).href;
-    try {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      const legacy = registrations.find(r => r.scope === legacyScope && r.active?.scriptURL === new URL('sw.js',legacyScope).href);
-      if (legacy) {
-        // Unregister the exact previous gallery scope without reloading its clients.
-        // Existing controlled windows remain usable until they close or navigate.
-        await legacy.unregister();
-      }
-    } catch (error) { console.warn('Legacy Testlab worker update:', error); }
+  window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(error => {
       console.warn('Testlab offline shell could not be registered:', error);
     });

@@ -1,6 +1,6 @@
 # Development monorepo
 
-Independent browser projects with a shared npm install. [Projects](projects/) contains the Testlab prototypes, gallery source, and static demos. Open [the demo launcher](projects/261206_home/index.html) locally to try them.
+Independent browser projects with a shared npm install. [Projects](projects/) contains the Testlab prototypes, the unified launcher, and static demos. Run `npm run dev --workspace @monorepo/testlab` to open the [Testlab gallery](projects/261114_testlab/README.md) locally.
 
 ## Development
 

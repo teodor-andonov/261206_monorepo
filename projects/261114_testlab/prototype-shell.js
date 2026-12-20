@@ -7,7 +7,7 @@
   tray.className = 'testlab-floating-controls';
   tray.setAttribute('aria-label', 'Testlab navigation');
   const base = new URL('./', document.currentScript.src);
-  const repo = 'https://github.com/teodor-andonov/' + (base.hostname.endsWith('.github.io') ? base.pathname.split('/').filter(Boolean)[0] || '261114_testlab' : '261114_testlab');
+  const repo = 'https://github.com/teodor-andonov/261206_monorepo';
   const menu = document.createElement('div');
   menu.className = 'testlab-nav-menu';
   menu.id = 'testlab-nav-menu';

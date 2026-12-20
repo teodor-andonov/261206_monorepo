@@ -1,46 +1,15 @@
-# Testlab
+# Testlab launcher
 
-This document describes the original Testlab checkout and its live deployment. For monorepo development commands, see the [root README](../../README.md).
+From the monorepo root, run:
 
-A gallery of independent, small web prototypes on GitHub Pages. The Testlab gallery is an installable PWA; selected mature apps can be independently installed from sibling publication paths. Prototypes are ordinary web apps by default; they do not need manifests, service workers, install prompts, or a common framework.
-
-## Layout
-
-```text
-index.html / site.css / site.js   # Installable gallery + theme toggle
-manifest.webmanifest / sw.js       # Gallery-only offline shell
-prototype-shell.js / .css           # Shared theme toggle + floating Home control
-icons/                             # Gallery home-screen icon
-.github/scripts/build_site.py     # Automatic prototype discovery
-.github/workflows/deploy.yml      # GitHub Pages publication
-YYMMDD_app-name/                  # Each independent web experiment
-  index.html
-  ...                              # Whatever this app needs
-  prototype.json                   # Optional gallery metadata
-  package.json                     # Version (or use prototype.json)
-  testlab-theme.css                # Per-app light/dark palette
+```sh
+npm run dev --workspace @monorepo/testlab
 ```
 
-To add a prototype, create a folder matching `YYMMDD_app-name` with an `index.html`, and use relative file URLs. Optionally provide `prototype.json`. Set a SemVer version in `package.json` or `prototype.json`, and create `testlab-theme.css` for the app-specific light/dark colours. The site build inserts the two shared circular controls (theme and Home) into every published HTML page; keep duplicate navigation and version badges out of prototype source. The gallery cards display version, first Git commit time, and last Git update time for each folder. GitHub Actions uses full checkout history to calculate the timestamps. Pushing to `main` builds the catalog and deploys all folders.
+Open http://127.0.0.1:4173/apps/. Set `TESTLAB_PORT` to change the local port. Static projects open directly. For compiled projects, run `npm run build --workspace projects/<folder>` from the root before opening them. The launcher reads the catalog and project builds on request.
 
-## Install the gallery
+[catalog.json](catalog.json) owns titles, icons, descriptions, original dates and publication selection. Use `static` for browser source, `compiled` for a project with a build, `launcher` for Testlab itself and `source` for an entry that opens its GitHub folder or its optional `docs` file. Set `publish` explicitly. Selected source entries can appear in the gallery without a runtime route. A runnable project's `path` is relative to the publication root. `standalone` identifies sibling apps such as Docx Editor. `shellPages` limits shared navigation to the specified HTML pages, and `sharedInputs` lists files outside the project used by its build.
 
-Open https://teodor-andonov.github.io/261114_testlab/ in Chrome on Android and choose **Install**. Use the gallery to launch the contained prototypes. The gallery and every published prototype share the light/dark preference, following the device by default. The choice is stored as `testlab-theme`. The controls are injected at build time, so a prototype's independent `npm run dev` preview omits them; preview the assembled Testlab site to see the final shared UI.
+The launcher resolves versions from workspace package manifests with catalog versions for static apps without a package version. Imported source commits come from the [source inventory](../../docs/testlab-source.json). Site assembly supplies the actual build and deployment commits when it publishes the catalog.
 
-## Scope and isolation
-
-The GitHub Pages project root redirects to `/261114_testlab/apps/`. Source folders keep their dated names. The assembly step publishes ordinary prototypes inside the gallery and explicitly designated `standalonePath` apps as siblings (e.g. `/261114_testlab/docx-editor/`). The gallery ID remains `/261114_testlab/` for existing installs; its new scope and start URL are `/261114_testlab/apps/`. The root manifest remains an identity-compatible migration alias and the old root worker retires without forcing reloads. Legacy prototype URLs redirect, preserving query strings and fragments.
-
-All applications share the same origin. Namespace caches and storage; independent PWAs have disjoint scopes, not security isolation. Existing installed gallery instances may need to be closed and reopened online for manifest/worker updates. The OS/browser controls installation migration timing.
-
-## Local preview
-
-```bash
-python3 .github/scripts/build_site.py
-python3 -m http.server 4173 --directory dist
-```
-
-Open http://localhost:4173/ . The hosted path resolves differently locally; use the published site to test the installed PWA. No backend is needed.
-
-### Gallery preferences
-Pin any card to keep it at the top of the gallery. Pins are saved in the current browser only; both pinned and unpinned groups are sorted newest-first by original prototype creation date.
+The launcher keeps the Testlab manifest identity, the gallery's `apps/` scope and existing prototype routes. The launcher worker caches only gallery files, and a standalone app owns its own worker. Docx Editor runs in the local preview. Its offline worker needs the asset inventory from site assembly. The local preview includes the original monorepo demos. The published selection carries forward Testlab's original apps.
