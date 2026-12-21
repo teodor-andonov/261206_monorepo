@@ -6,7 +6,7 @@ From the monorepo root, run:
 npm run dev --workspace @monorepo/testlab
 ```
 
-Open http://127.0.0.1:4173/apps/. Set `TESTLAB_PORT` to change the local port. Static projects open directly. For compiled projects, run `npm run build --workspace projects/<folder>` from the root before opening them. The launcher reads the catalog and project builds on request.
+Open http://127.0.0.1:4173/apps/. Set `TESTLAB_PORT` to change the local port. Static projects open directly. For compiled projects, run `npm run build --workspace apps/<folder>` from the root before opening them. The launcher reads the catalog and project builds on request.
 
 [catalog.json](catalog.json) owns titles, icons, descriptions, original dates and publication selection. Use `static` for browser source, `compiled` for a project with a build, `launcher` for Testlab itself and `source` for an entry that opens its GitHub folder or its optional `docs` file. Set `publish` explicitly. Selected source entries can appear in the gallery without a runtime route. A runnable project's `path` is relative to the publication root. `standalone` identifies sibling apps such as Docx Editor. `shellPages` limits shared navigation to the specified HTML pages, and `sharedInputs` lists files outside the project used by its build.
 

@@ -86,7 +86,7 @@ function projectHref(project) {
   if (!project.path || !['launcher', 'static', 'compiled'].includes(project.type)) {
     if (project.docs) {
       const file = [project.folder, ...project.docs.split('/')].map(encodeURIComponent).join('/');
-      return projectSourceRoot + '/blob/main/projects/' + file;
+      return projectSourceRoot + '/blob/main/apps/' + file;
     }
     return sourceHref(project);
   }
@@ -97,7 +97,7 @@ function projectHref(project) {
 function sourceHref(project) {
   return project.repository
     ? repositoryUrl + encodeURIComponent(project.repository)
-    : projectSourceRoot + '/tree/main/projects/' + encodeURIComponent(project.folder);
+    : projectSourceRoot + '/tree/main/apps/' + encodeURIComponent(project.folder);
 }
 function sourceLink(project) {
   const link = document.createElement('a');

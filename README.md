@@ -1,6 +1,6 @@
 # Development monorepo
 
-Independent browser projects with a shared npm install. [Projects](projects/) contains the Testlab prototypes, the unified launcher, and static demos. Run `npm run dev --workspace @monorepo/testlab` to open the [Testlab gallery](projects/2611142042_testlab/README.md) locally.
+Independent browser projects with a shared npm install. [Apps](apps/) contains the Testlab prototypes, the unified launcher, and static demos. Run `npm run dev --workspace @monorepo/testlab` to open the [Testlab gallery](apps/2611142042_testlab/README.md) locally.
 
 ## Development
 
@@ -23,9 +23,9 @@ Open http://127.0.0.1:4173/ after starting the preview. Set `TESTLAB_PORT` to ch
 
 ## Add or migrate a project
 
-Create `projects/YYMMDD_slug/` using the project's original start date. Keep its source, scripts and dependencies in that workspace. Run dependency installation at the root and commit the updated root lockfile. Keep generated output and local data out of Git.
+Create `apps/YYMMDDHHmm_slug/` using the project's original start date. Keep its source, scripts and dependencies in that workspace. Run dependency installation at the root and commit the updated root lockfile. Keep generated output and local data out of Git.
 
-For a migration, copy the agreed source snapshot without Git history and record its provenance. Register the project in the [launcher catalog](projects/2611142042_testlab/README.md), set `publish` explicitly, and retain any established route, manifest identity and service-worker scope. Run the workspace checks, then build and preview the assembled site.
+For a migration, copy the agreed source snapshot without Git history and record its provenance. Register the project in the [launcher catalog](apps/2611142042_testlab/README.md), set `publish` explicitly, and retain any established route, manifest identity and service-worker scope. Run the workspace checks, then build and preview the assembled site.
 
 ## Publication
 

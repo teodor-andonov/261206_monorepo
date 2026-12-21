@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { loadCatalog, readProjectCatalog } from './catalog.mjs';
 
-const projectsRoot = new URL('../', import.meta.url);
+const appsRoot = new URL('../', import.meta.url);
 const dist = process.argv.includes('--dist') ? new URL('../../dist/', import.meta.url) : null;
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
@@ -77,11 +77,11 @@ const server = createServer(async (request, response) => {
     }
     let file = path.slice(project.path.length + 2);
     if (!file || file.endsWith('/')) file += 'index.html';
-    const source = new URL(project.folder + '/', projectsRoot);
+    const source = new URL(project.folder + '/', appsRoot);
     const output = project.type === 'compiled' ? new URL((project.outputDirectory ?? 'build') + '/', source) : source;
     if (project.type === 'compiled' && !(await stat(new URL('index.html', output)).catch(() => null))?.isFile()) {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
-        .end('Build this project first: npm run build --workspace projects/' + project.folder);
+        .end('Build this project first: npm run build --workspace apps/' + project.folder);
       return;
     }
     const previewShell = project.type !== 'launcher' && !project.nativeWorker && project.publish && extname(file) === '.html'

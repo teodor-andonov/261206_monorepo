@@ -74,7 +74,7 @@ async function filesIn(directory) {
 }
 
 async function copySource({ project, files }, target) {
-  const base = 'projects/' + project.folder + '/';
+  const base = 'apps/' + project.folder + '/';
   const launcher = project.type === 'launcher';
   for (const path of files) {
     const name = path.slice(base.length);
@@ -155,7 +155,7 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
   } else {
     await copySource(record, target);
   }
-  const appTheme = join(root, 'projects', project.folder, themeFile);
+  const appTheme = join(root, 'apps', project.folder, themeFile);
   const hasTheme = await isFile(appTheme);
   if (hasTheme) await copyFile(appTheme, join(target, themeFile));
   const files = await filesIn(target);

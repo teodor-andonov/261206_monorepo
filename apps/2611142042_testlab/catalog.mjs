@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-const projectsRoot = new URL('../', import.meta.url);
+const appsRoot = new URL('../', import.meta.url);
 
 async function readJson(url) {
   return JSON.parse(await readFile(url, 'utf8'));
@@ -18,7 +18,7 @@ export async function loadCatalog({ includeUnpublished = false } = {}) {
   ]);
   return {
     projects: await Promise.all(projects.filter(project => includeUnpublished || project.publish).map(async project => {
-      const metadata = await readJson(new URL(project.folder + '/package.json', projectsRoot)).catch(error => {
+      const metadata = await readJson(new URL(project.folder + '/package.json', appsRoot)).catch(error => {
         if (error.code !== 'ENOENT') throw error;
         return {};
       });
