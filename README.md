@@ -33,7 +33,7 @@ The [skills package](apps/2611301342_skills/README.md) contains four development
 
 ## Publication
 
-GitHub Actions runs the root pipeline and deploys `dist/` directly to [GitHub Pages](https://teodor-andonov.github.io/261206_monorepo/). The workflow accepts pushes to `main` and the Stage A migration branch. The [release metadata](https://teodor-andonov.github.io/261206_monorepo/release.json) records the deployment SHA and each app's version, source SHA and build SHA. Publication selection comes from the launcher catalog.
+GitHub Actions runs the root pipeline and deploys `dist/` directly to [GitHub Pages](https://teodor-andonov.github.io/261206_monorepo/). Publishing is manual: open **Actions → Deploy GitHub Pages → Run workflow** and choose `main`, or run `gh workflow run pages.yml --ref main`. Pushes and merges do not publish. Non-main refs are rejected by the workflow and the Pages environment. The [release metadata](https://teodor-andonov.github.io/261206_monorepo/release.json) records the deployment SHA and each app's version, source SHA and build SHA. Publication selection comes from the launcher catalog.
 
 The [migration specification](https://github.com/teodor-andonov/261206_monorepo/issues/1) tracks delivery. See the [Testlab migration notes](docs/261220_testlab-migration.md) for the source snapshot, issue tracker relationship and Stage A verification.
 

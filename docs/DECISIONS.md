@@ -20,7 +20,7 @@ Use the dated Testlab workspace as the launcher. Its catalog explicitly selects 
 
 Keep raw workspace builds and their test receipts in the local cache. Reassemble the selected site from source and raw builds on every release so route changes, shared navigation and offline asset inventories are applied consistently. Record the current deployment commit separately from each app's source and build commits.
 
-## D006 - Verify Pages from the migration branch
+## D006 - Verify Pages from the migration branch (superseded by D014)
 
 Allow the migration branch and `main` to deploy the monorepo site through the `github-pages` environment. The migration branch provides a live verification target before the draft PR is merged. GitHub Actions restores workspace builds and test receipts across runs, and the Node pipeline assembles a fresh `dist/` for each deployment.
 
@@ -55,3 +55,7 @@ Assign existing projects sequential four-digit IDs in current catalog order. Ass
 ## D013 - Bundle 4393 with the Archbook demos
 
 Each direction publishes its own tagged 4393 project and linked Rhino input alongside its synthetic demo. Both open through the same picker in memory. Keep local requests, inbox material and generated review outputs out of distribution.
+
+## D014 - Publish Pages manually from main only
+
+Separate merging code from releasing the site. Use GitHub Actions workflow_dispatch from main, with no push trigger. Both build and deploy jobs refuse other refs, and the github-pages environment allows only main. A human or an authorized agent can dispatch the workflow when a release is wanted. The launcher catalog and build provenance remain unchanged.
