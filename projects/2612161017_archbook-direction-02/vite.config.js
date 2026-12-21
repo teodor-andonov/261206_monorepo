@@ -9,7 +9,7 @@ const lock = JSON.parse(await readFile(new URL('../../package-lock.json', import
 const demoPath = 'projects/curved-facade';
 const demoRoot = resolve(demoPath);
 const demoManifest = 'manifest.json';
-const demoIgnores = new Set(['.agents', '.archbook', 'exports', 'outputs', '.git', 'node_modules', demoManifest]);
+const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'outputs', '.git', 'node_modules', demoManifest]);
 const demoFiles = async () => (await inventory(demoRoot, demoIgnores)).filter(path => path !== 'workspace.json');
 
 async function inventory(root, ignored = new Set(), prefix = '') {

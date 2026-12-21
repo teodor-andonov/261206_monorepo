@@ -15,7 +15,7 @@ const { version } = metadata;
 const demoPath = 'projects/curved-facade';
 const demoRoot = resolve(demoPath);
 const demoManifest = 'manifest.json';
-const demoIgnores = new Set(['.agents', '.archbook', 'exports', 'output', 'outputs', '.git', 'node_modules', demoManifest]);
+const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'output', 'outputs', '.git', 'node_modules', demoManifest]);
 const demoFiles = async () => (await inventory(demoRoot, demoIgnores)).filter(path => path !== 'workspace.json');
 
 async function inventory(root: string, ignored = new Set<string>(), prefix = ''): Promise<string[]> {
@@ -77,7 +77,7 @@ let commit = 'local';
 try { commit = execFileSync('git', ['describe', '--always', '--dirty'], { encoding: 'utf8' }).trim(); } catch {}
 export default defineConfig({
   base: './',
-  resolve: { alias: { '@': resolve('src') } },
+  resolve: { alias: { '@': resolve('src') }, dedupe: ['react', 'react-dom'] },
   build: { target: 'esnext' },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@classcad/smlibwasm', 'replicad-opencascadejs', 'rhino3dm'] },
