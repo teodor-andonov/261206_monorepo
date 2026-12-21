@@ -1,0 +1,901 @@
+{
+  "projects": [
+    {
+      "folder": "2605071234_calendar",
+      "type": "static",
+      "publish": true,
+      "path": "apps/260507_calendar",
+      "title": "Calendar",
+      "description": "A local-first calendar with file-based storage and offline access.",
+      "category": "Web app",
+      "icon": "layout-grid",
+      "createdAt": "2026-05-07T12:34:00Z",
+      "updatedAt": "2026-12-06T02:04:08Z",
+      "status": "Active",
+      "version": "0.1.0",
+      "legacyFolder": "260507_calendar"
+    },
+    {
+      "folder": "2609141704_portable-workspace",
+      "type": "static",
+      "publish": true,
+      "path": "apps/260914_portable-workspace",
+      "title": "Portable Workspace",
+      "description": "A local digital notebook for organising objects, notes, and files.",
+      "category": "Web app",
+      "icon": "notebook-pen",
+      "createdAt": "2026-09-14T17:04:00Z",
+      "updatedAt": "2026-12-06T02:04:08Z",
+      "status": "Active",
+      "version": "0.3.5",
+      "legacyFolder": "260914_portable-workspace"
+    },
+    {
+      "folder": "2610122132_cad-graph",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261012_cad-graph",
+      "title": "CAD Graph",
+      "description": "Visual dependency analysis of Python CAD projects, powered by Pyodide.",
+      "category": "CAD",
+      "icon": "network",
+      "createdAt": "2026-10-12T21:32:42Z",
+      "updatedAt": "2026-11-30T12:17:11Z",
+      "status": "Prototype",
+      "tags": [
+        "Python",
+        "Graph"
+      ],
+      "version": "0.1.1",
+      "legacyFolder": "261012_cad-graph"
+    },
+    {
+      "folder": "2610122150_svg-viewer",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261012_svg-viewer",
+      "title": "SVG Viewer",
+      "description": "Private SVG viewer with touch navigation, local files and share support.",
+      "category": "Graphics",
+      "icon": "file-image",
+      "createdAt": "2026-10-12T21:50:39Z",
+      "updatedAt": "2026-11-30T12:17:11Z",
+      "status": "Prototype",
+      "tags": [
+        "SVG",
+        "PWA"
+      ],
+      "version": "0.1.1",
+      "legacyFolder": "261012_svg-viewer"
+    },
+    {
+      "folder": "2610131534_file-explorer",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261013_file-explorer",
+      "title": "File Explorer",
+      "description": "Local-first file and folder explorer (Fold).",
+      "category": "Files",
+      "icon": "folder-open",
+      "createdAt": "2026-10-13T15:34:04Z",
+      "updatedAt": "2026-11-30T12:17:11Z",
+      "status": "Prototype",
+      "tags": [
+        "PWA",
+        "File system"
+      ],
+      "legacyFolder": "261013_file-explorer"
+    },
+    {
+      "folder": "2610191641_mindmap",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261019_mindmap",
+      "title": "Mindmap",
+      "description": "Local-first mind mapping, with independent diagrams in .mindmap files.",
+      "category": "Design",
+      "icon": "git-fork",
+      "createdAt": "2026-10-19T16:41:20Z",
+      "updatedAt": "2026-11-30T12:17:11Z",
+      "status": "Prototype",
+      "tags": [
+        "Diagram",
+        "PWA"
+      ],
+      "version": "0.1.1",
+      "legacyFolder": "261019_mindmap"
+    },
+    {
+      "folder": "2611142236_linkbook",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261114_linkbook",
+      "title": "Linkbook",
+      "description": "Local-first browser bookmark organiser with website previews and custom covers.",
+      "category": "Web app",
+      "icon": "book-marked",
+      "createdAt": "2026-11-14T22:36:53Z",
+      "updatedAt": "2026-11-26T22:31:47Z",
+      "status": "Active",
+      "tags": [
+        "Bookmarks",
+        "Local-first",
+        "Browser"
+      ],
+      "legacyFolder": "261114_linkbook"
+    },
+    {
+      "folder": "2611142042_testlab",
+      "type": "launcher",
+      "publish": true,
+      "path": "apps",
+      "title": "Testlab",
+      "description": "A gallery of independent browser-based prototypes and experiments.",
+      "category": "Web app",
+      "icon": "flask-conical",
+      "createdAt": "2026-11-14T20:42:10Z",
+      "updatedAt": "2026-12-13T11:55:33Z",
+      "legacyFolder": "261114_testlab"
+    },
+    {
+      "folder": "2611142354_transcribe",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261114_transcribe",
+      "title": "Audio → Text",
+      "description": "English speech-to-text in your browser with Whisper Base or Small, editable transcripts and timestamps.",
+      "category": "Speech recognition",
+      "icon": "mic",
+      "createdAt": "2026-11-14T23:54:24Z",
+      "updatedAt": "2026-11-26T22:31:47Z",
+      "status": "Prototype",
+      "tags": [
+        "Audio",
+        "Whisper",
+        "English",
+        "On-device"
+      ],
+      "legacyFolder": "261114_transcribe"
+    },
+    {
+      "folder": "2611151200_replicad-studio",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261115_replicad-studio",
+      "title": "Replicad Studio",
+      "description": "File-first parametric modelling studio: JavaScript editor, live parameters, 3D viewer and precise STEP exports.",
+      "category": "CAD / Code",
+      "icon": "box",
+      "createdAt": "2026-11-15T12:00:28Z",
+      "updatedAt": "2026-11-26T22:31:47Z",
+      "status": "Prototype",
+      "tags": [
+        "Replicad",
+        "Parametric",
+        "Offline",
+        "File-first"
+      ],
+      "legacyFolder": "261115_replicad-studio"
+    },
+    {
+      "folder": "2611161714_modular-studio",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261116_modular-studio",
+      "title": "Modular Studio",
+      "description": "A minimal dockable architecture workspace with Replicad execution, source-backed parameters, an explicit geometry translation layer for viewer meshes/STEP/STL, and simple box-or-gap docking.",
+      "category": "Computational design",
+      "icon": "panels-top-left",
+      "createdAt": "2026-11-16T17:14:34Z",
+      "updatedAt": "2026-11-26T22:31:47Z",
+      "status": "Experiment",
+      "tags": [
+        "CAD",
+        "Replicad",
+        "Geometry formats",
+        "Docking",
+        "Local-first"
+      ],
+      "legacyFolder": "261116_modular-studio"
+    },
+    {
+      "folder": "2611181348_html-notes",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261118_html-notes",
+      "title": "HTML Notes",
+      "description": "File-first HTML notes with rich editing, embedded assets and sandboxed custom HTML, SVG and JavaScript blocks.",
+      "category": "Local-first / Writing",
+      "icon": "notebook-pen",
+      "createdAt": "2026-11-18T13:48:44Z",
+      "updatedAt": "2026-11-30T12:17:11Z",
+      "status": "Prototype",
+      "tags": [
+        "HTML",
+        "PWA",
+        "File-first",
+        "Offline"
+      ],
+      "version": "0.5.0",
+      "legacyFolder": "261118_html-notes"
+    },
+    {
+      "folder": "2611182340_usd-studio",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261118_usd-studio",
+      "title": "USD Studio",
+      "description": "Code-driven CAD with NVIDIA SMLib B-reps, live parameters and native USDA output.",
+      "category": "CAD / Code",
+      "icon": "cuboid",
+      "createdAt": "2026-11-18T23:40:18Z",
+      "updatedAt": "2026-11-26T22:31:47Z",
+      "status": "Prototype",
+      "tags": [
+        "SMLib",
+        "USD BRep",
+        "WASM",
+        "File-first"
+      ],
+      "legacyFolder": "261118_usd-studio"
+    },
+    {
+      "folder": "2611190321_cad-studio-v03",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261119_cad-studio-v03",
+      "title": "CAD Studio",
+      "description": "File-first modular CAD workspace. Local project folders, Rhino inspection and Replicad parametric modelling.",
+      "category": "CAD / design",
+      "icon": "drafting-compass",
+      "createdAt": "2026-11-19T03:21:45Z",
+      "updatedAt": "2026-11-30T12:17:11Z",
+      "status": "Prototype",
+      "tags": [
+        "PWA",
+        "Local files",
+        "CAD",
+        "WASM",
+        "Modular"
+      ],
+      "legacyFolder": "261119_cad-studio-v03"
+    },
+    {
+      "folder": "2611191106_color-wheel",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261119_color-wheel",
+      "title": "Color Wheel",
+      "description": "Parametric HSL wheel with circular or arc sampling, copyable palettes, editable SVG/JSON schemes and opt-in local settings.",
+      "category": "Design / Color",
+      "icon": "palette",
+      "createdAt": "2026-11-19T11:06:34Z",
+      "updatedAt": "2026-11-26T22:31:47Z",
+      "status": "Prototype",
+      "tags": [
+        "HSL",
+        "Color",
+        "Parametric",
+        "Browser-only"
+      ],
+      "version": "0.3.1",
+      "legacyFolder": "261119_color-wheel"
+    },
+    {
+      "folder": "2611260303_archbook-01",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261126_archbook-01",
+      "title": "Archbook Prototype 01",
+      "description": "File-first architectural design-to-presentation workspace: independent computational models, shared objects, views and sheets.",
+      "category": "Computational design",
+      "icon": "book-open",
+      "createdAt": "2026-11-26T03:03:55Z",
+      "updatedAt": "2026-12-15T10:51:05Z",
+      "status": "Prototype",
+      "tags": [
+        "PWA",
+        "SMLib",
+        "Replicad",
+        "File-first"
+      ],
+      "legacyFolder": "261126_archbook-01"
+    },
+    {
+      "folder": "2611272013_penbook-a",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261127_penbook-a",
+      "title": "Penbook A",
+      "description": "Native HTML composition and sketchbook",
+      "category": "Local-first / Writing",
+      "icon": "notebook-pen",
+      "createdAt": "2026-11-27T20:13:18Z",
+      "updatedAt": "2026-11-27T20:18:54Z",
+      "status": "Prototype",
+      "tags": [
+        "HTML",
+        "Composition",
+        "File-first"
+      ],
+      "version": "0.1.0",
+      "shellPages": [
+        "index.html"
+      ],
+      "legacyFolder": "261127_penbook-a"
+    },
+    {
+      "folder": "2611272013_penbook-b",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261127_penbook-b",
+      "title": "Penbook B",
+      "description": "Declarative, file-first visual composition with native HTML, CSS and SVG payloads.",
+      "category": "Local-first / Design",
+      "icon": "notebook-pen",
+      "createdAt": "2026-11-27T20:13:27Z",
+      "updatedAt": "2026-11-27T20:18:54Z",
+      "status": "Prototype",
+      "tags": [
+        "HTML",
+        "JSON",
+        "Sketch",
+        "Composition"
+      ],
+      "version": "0.1.0",
+      "shellPages": [
+        "index.html"
+      ],
+      "legacyFolder": "261127_penbook-b"
+    },
+    {
+      "folder": "2611272342_penbook-format-lab",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261127_penbook-format-lab",
+      "title": "Penbook Format Lab",
+      "description": "Disposable comparison of JSON, static embedded HTML and .penbook ZIP storage.",
+      "category": "File format test",
+      "icon": "book-open",
+      "createdAt": "2026-11-27T23:42:43Z",
+      "updatedAt": "2026-12-10T17:58:34Z",
+      "status": "Test",
+      "tags": [
+        "Test",
+        "File formats",
+        "Penbook"
+      ],
+      "version": "0.2.2",
+      "shellPages": [
+        "index.html"
+      ],
+      "legacyFolder": "261127_penbook-format-lab"
+    },
+    {
+      "folder": "2611281153_penbook-01",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261128_penbook-01",
+      "title": "Penbook 01",
+      "description": "File-first modular composition editor: text, images and SVG on freeform boards, flows, grids and pages. Portable editable HTML/JSON, five demonstration documents and offline access.",
+      "category": "Design / Documents",
+      "icon": "notebook-pen",
+      "createdAt": "2026-11-28T11:53:38Z",
+      "updatedAt": "2026-11-28T13:40:51Z",
+      "status": "Prototype 01",
+      "tags": [
+        "Documents",
+        "Canvas",
+        "Browser-only"
+      ],
+      "shellPages": [
+        "index.html"
+      ],
+      "legacyFolder": "261128_penbook-01"
+    },
+    {
+      "folder": "2612010130_field-loom",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261201_field-loom",
+      "title": "Field Lab",
+      "description": "Modular algorithmic graphics workspace: orthogonal streamlines, deformed spatial grids and density-driven particle trajectories.",
+      "category": "Computational design",
+      "icon": "grid-3x3",
+      "createdAt": "2026-12-01T01:30:23Z",
+      "updatedAt": "2026-12-01T09:31:16Z",
+      "status": "Prototype",
+      "tags": [
+        "Generative",
+        "Vector fields",
+        "Simulation",
+        "SVG",
+        "DXF",
+        "File-first"
+      ],
+      "version": "0.2.0",
+      "legacyFolder": "261201_field-loom"
+    },
+    {
+      "folder": "2612022337_boundary-geometry",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261202_boundary-geometry",
+      "title": "Boundary Geometry",
+      "description": "Point-only curves and boundary-defined surface algorithms, with independent split and segmentation tests.",
+      "category": "Geometry",
+      "icon": "box",
+      "createdAt": "2026-12-02T23:37:33Z",
+      "updatedAt": "2026-12-03T10:31:49Z",
+      "tags": [
+        "CAD",
+        "Research"
+      ],
+      "version": "0.6.1",
+      "legacyFolder": "261202_boundary-geometry"
+    },
+    {
+      "folder": "2612032044_cad-viewer-converter",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261203_cad-viewer-converter",
+      "title": "CAD Viewer & Converter",
+      "description": "Local CAD/BIM viewer and native or mesh IFC4.3 export with IFC class/type/property mapping.",
+      "category": "CAD",
+      "icon": "box",
+      "createdAt": "2026-12-03T20:44:27Z",
+      "updatedAt": "2026-12-05T00:01:58Z",
+      "status": "Prototype",
+      "tags": [
+        "USD",
+        "3DM",
+        "Maya",
+        "IFC"
+      ],
+      "legacyFolder": "261203_cad-viewer-converter"
+    },
+    {
+      "folder": "2612031658_format-lab",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261203_format-lab",
+      "title": "Format Lab",
+      "description": "Compare JSON, property-ID JSON, tabular JSON, Hjson, YAML and TOON on real and synthetic documents.",
+      "category": "Research",
+      "icon": "box",
+      "createdAt": "2026-12-03T16:58:45Z",
+      "updatedAt": "2026-12-04T15:36:11Z",
+      "status": "Prototype",
+      "tags": [
+        "JSON",
+        "References",
+        "Tables",
+        "YAML",
+        "Serialization"
+      ],
+      "legacyFolder": "261203_format-lab"
+    },
+    {
+      "folder": "2612031337_ribbon-surfaces",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261203_ribbon-surfaces",
+      "title": "Ribbon Surfaces",
+      "description": "Approximating polygon cages, analytic subdivision experiments and editable vertex, edge and face topology.",
+      "category": "Geometry",
+      "icon": "box",
+      "createdAt": "2026-12-03T13:37:27Z",
+      "updatedAt": "2026-12-04T08:38:31Z",
+      "tags": [
+        "CAD",
+        "Research"
+      ],
+      "version": "0.5.2",
+      "legacyFolder": "261203_ribbon-surfaces"
+    },
+    {
+      "folder": "2612042208_renderer-navigation",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261204_renderer-navigation",
+      "title": "Three.js Navigation Lab",
+      "description": "A Three.js WebGL/WebGPU viewer with a CPU fallback, CAD orbit, walk and fly.",
+      "category": "CAD",
+      "icon": "drafting-compass",
+      "createdAt": "2026-12-04T22:08:02Z",
+      "updatedAt": "2026-12-04T22:51:56Z",
+      "status": "Prototype",
+      "tags": [
+        "Three.js",
+        "WebGL",
+        "WebGPU",
+        "Rhino",
+        "Navigation"
+      ],
+      "legacyFolder": "261204_renderer-navigation"
+    },
+    {
+      "folder": "2612051130_flat-backlog",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261205_flat-backlog",
+      "title": "Flat Backlog",
+      "description": "Configurable flat database with entry types, list, cards, board and table views.",
+      "category": "Productivity",
+      "icon": "list",
+      "createdAt": "2026-12-05T11:30:42Z",
+      "updatedAt": "2026-12-05T14:11:13Z",
+      "status": "Prototype",
+      "tags": [
+        "File-first",
+        "JSON",
+        "Planning"
+      ],
+      "sharedInputs": [
+        "shared/storage/github.mjs"
+      ],
+      "legacyFolder": "261205_flat-backlog"
+    },
+    {
+      "folder": "2612062255_home",
+      "type": "static",
+      "publish": false,
+      "path": "apps/261206_home",
+      "title": "Demo Home",
+      "description": "A simple home page for the original monorepo publishing demo.",
+      "category": "Web app",
+      "icon": "box",
+      "createdAt": "2026-12-06T22:55:36Z",
+      "updatedAt": "2026-12-06T22:55:36Z",
+      "legacyFolder": "261206_home"
+    },
+    {
+      "folder": "2612062255_test-app",
+      "type": "static",
+      "publish": false,
+      "path": "apps/261206_test-app",
+      "title": "Test App",
+      "description": "A click counter used to verify monorepo publishing.",
+      "category": "Web app",
+      "icon": "box",
+      "createdAt": "2026-12-06T22:55:38Z",
+      "updatedAt": "2026-12-06T23:23:07Z",
+      "legacyFolder": "261206_test-app"
+    },
+    {
+      "folder": "2612061402_unified-penbook",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261206_unified-penbook",
+      "title": "Unified Penbook",
+      "description": "One document, shared blocks and containers: notebook, library, tracker, board and report.",
+      "category": "Productivity",
+      "icon": "notebook-pen",
+      "createdAt": "2026-12-06T14:02:54Z",
+      "updatedAt": "2026-12-06T15:24:08Z",
+      "status": "Prototype",
+      "tags": [
+        "File-first",
+        "JSON",
+        "Composition"
+      ],
+      "legacyFolder": "261206_unified-penbook"
+    },
+    {
+      "folder": "2612101907_inspector-lab",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261210_inspector-lab",
+      "title": "JSON Visual Editor",
+      "description": "Schema-free native JSON editor with raw code mode, local files and linked Archbook examples.",
+      "category": "UI experiment",
+      "icon": "panels-top-left",
+      "createdAt": "2026-12-10T19:07:30Z",
+      "updatedAt": "2026-12-11T10:48:05Z",
+      "status": "Test",
+      "tags": [
+        "Test",
+        "JSON",
+        "Archbook"
+      ],
+      "version": "0.2.0",
+      "shellPages": [
+        "index.html"
+      ],
+      "legacyFolder": "261210_inspector-lab"
+    },
+    {
+      "folder": "2612111719_docx-editor",
+      "type": "compiled",
+      "publish": true,
+      "path": "docx-editor",
+      "title": "Doc Editor",
+      "description": "Minimal local-first Word, Markdown and text editor with HTML, PDF, SVG and PNG exports.",
+      "category": "Web app",
+      "icon": "notebook-pen",
+      "createdAt": "2026-12-11T17:19:26Z",
+      "updatedAt": "2026-12-17T18:10:49Z",
+      "status": "Active",
+      "tags": [
+        "Documents",
+        "Local-first",
+        "Editor"
+      ],
+      "standalone": true,
+      "legacyFolder": "261211_docx-editor"
+    },
+    {
+      "folder": "2612111549_graph-layout-lab",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261211_graph-layout-lab",
+      "title": "Graph Layout Lab",
+      "description": "Compare automatic graph layouts for Archbook-style computational definitions.",
+      "category": "CAD",
+      "icon": "network",
+      "createdAt": "2026-12-11T15:49:00Z",
+      "updatedAt": "2026-12-11T15:53:39Z",
+      "status": "Prototype",
+      "tags": [
+        "Graph",
+        "Computational design",
+        "Layout"
+      ],
+      "version": "0.1.0",
+      "legacyFolder": "261211_graph-layout-lab"
+    },
+    {
+      "folder": "2612120103_interpolatory-cage",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261212_interpolatory-cage",
+      "title": "Interpolatory Cage",
+      "description": "Editable interpolating cages, computed normals, circular biarcs and independent ribbon patches.",
+      "category": "Geometry",
+      "icon": "box",
+      "createdAt": "2026-12-12T01:03:58Z",
+      "updatedAt": "2026-12-12T02:18:14Z",
+      "tags": [
+        "CAD",
+        "Research"
+      ],
+      "version": "0.3.0",
+      "legacyFolder": "261212_interpolatory-cage"
+    },
+    {
+      "folder": "2612140510_ui-architecture-lab",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261213_ui-architecture-lab",
+      "title": "UI Architecture Lab",
+      "description": "Two UI experiments: controlled same-design comparisons and Archbook-style workspaces built in each stack's native workflow.",
+      "category": "Research",
+      "icon": "flask-conical",
+      "createdAt": "2026-12-14T05:10:14Z",
+      "updatedAt": "2026-12-14T10:49:28Z",
+      "status": "In development",
+      "tags": [
+        "UI",
+        "JavaScript",
+        "Learning"
+      ],
+      "legacyFolder": "261213_ui-architecture-lab"
+    },
+    {
+      "folder": "2612151051_archbook-02",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261215_archbook-02",
+      "title": "Archbook Prototype 02",
+      "description": "File-first architectural modelling with independent objects and ordered computations.",
+      "category": "Computational design",
+      "icon": "drafting-compass",
+      "createdAt": "2026-12-15T10:51:05Z",
+      "updatedAt": "2026-12-15T18:48:17Z",
+      "status": "Prototype",
+      "tags": [
+        "CAD",
+        "Rhino",
+        "File-first"
+      ],
+      "legacyFolder": "261215_archbook-02"
+    },
+    {
+      "folder": "2612170000_chairbook",
+      "type": "static",
+      "publish": true,
+      "path": "apps/261217_chairbook",
+      "title": "Chairbook",
+      "description": "Script-driven parametric chair family with linked 3D views, editable pages and live parameter annotations.",
+      "category": "CAD / Design",
+      "icon": "drafting-compass",
+      "createdAt": "2026-12-17",
+      "updatedAt": "2026-12-18T18:25:48Z",
+      "status": "Prototype",
+      "tags": [
+        "Vanilla JS",
+        "Parametric modelling",
+        "WebGL",
+        "Canvas"
+      ],
+      "version": "0.1.0",
+      "legacyFolder": "261217_chairbook"
+    },
+    {
+      "folder": "2612171650_ui-showcase",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261217_ui-showcase",
+      "title": "UI Showcase",
+      "description": "Three implementations of five interactive interfaces: native JavaScript, native TypeScript and React with shadcn/ui.",
+      "category": "UI experiments",
+      "icon": "drafting-compass",
+      "createdAt": "2026-12-17T16:50:27Z",
+      "updatedAt": "2026-12-17T18:20:24Z",
+      "status": "Prototype",
+      "tags": [
+        "Vanilla JS",
+        "Vanilla TS",
+        "React",
+        "Tailwind",
+        "shadcn/ui"
+      ],
+      "legacyFolder": "261217_ui-showcase"
+    },
+    {
+      "folder": "2612180000_archbook-ui",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261218_archbook-ui",
+      "title": "Archbook UI",
+      "description": "A clean-room architectural design workspace experiment in React, TypeScript and shadcn/ui with Base UI.",
+      "category": "CAD / Design",
+      "icon": "drafting-compass",
+      "createdAt": "2026-12-18",
+      "updatedAt": "2026-12-18T22:06:20Z",
+      "status": "Prototype",
+      "tags": [
+        "React",
+        "TypeScript",
+        "Base UI",
+        "shadcn/ui",
+        "Three.js"
+      ],
+      "legacyFolder": "261218_archbook-ui"
+    },
+    {
+      "folder": "2612191435_viewport-compute-lab",
+      "type": "compiled",
+      "publish": true,
+      "path": "apps/261219_viewport-compute-lab",
+      "title": "Viewport Compute Lab",
+      "description": "Create and rewire parametric geometry directly in 3D or in the same model source.",
+      "category": "CAD",
+      "icon": "drafting-compass",
+      "createdAt": "2026-12-19T14:35:59Z",
+      "updatedAt": "2026-12-19T22:39:42Z",
+      "status": "Prototype",
+      "tags": [
+        "Computational design",
+        "Three.js",
+        "TypeScript"
+      ],
+      "legacyFolder": "261219_viewport-compute-lab"
+    },
+    {
+      "folder": "2611270816_sketchnote",
+      "type": "compiled",
+      "publish": true,
+      "title": "Sketchnote",
+      "description": "Sketch and annotate on an offline canvas.",
+      "category": "Web app",
+      "version": "1.5.3",
+      "path": "sketchnote",
+      "standalone": true,
+      "nativeManifest": "manifest.webmanifest",
+      "nativeWorker": "sw.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-11-27T08:16:00Z"
+    },
+    {
+      "folder": "2611281524_penbook",
+      "type": "compiled",
+      "publish": true,
+      "title": "Penbook",
+      "description": "Write and compose editable documents.",
+      "category": "Web app",
+      "version": "0.2.0",
+      "path": "penbook",
+      "standalone": true,
+      "nativeManifest": "app.webmanifest",
+      "nativeWorker": "sw.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-11-28T15:24:00Z"
+    },
+    {
+      "folder": "2611162133_sourcebook-7",
+      "type": "compiled",
+      "publish": true,
+      "title": "Sourcebook 7",
+      "description": "Browse and organize a local media and document library.",
+      "category": "Web app",
+      "version": "7.0.12",
+      "path": "sourcebook-7",
+      "standalone": true,
+      "nativeManifest": "sourcebook.webmanifest",
+      "nativeWorker": "sourcebook-worker.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-11-16T21:33:00Z"
+    },
+    {
+      "folder": "2610022342_graphic-pad",
+      "type": "compiled",
+      "publish": true,
+      "title": "Graphic Pad",
+      "description": "Draw and edit vector graphics.",
+      "category": "Web app",
+      "version": "0.1.0",
+      "path": "graphic-pad",
+      "standalone": true,
+      "nativeManifest": "manifest.webmanifest",
+      "nativeWorker": "sw.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-10-02T23:42:00Z"
+    },
+    {
+      "folder": "2610162031_website-studio-builder",
+      "type": "source",
+      "publish": false,
+      "title": "Website Studio Builder",
+      "description": "Author and build static websites locally.",
+      "category": "Development tools",
+      "version": "0.1.0",
+      "createdAt": "2026-10-16T20:31:00Z"
+    },
+    {
+      "folder": "2612111619_archbook-direction-01",
+      "type": "compiled",
+      "publish": true,
+      "title": "Archbook Direction 1",
+      "description": "First independent Archbook direction.",
+      "category": "Web app",
+      "version": "0.1.0",
+      "path": "archbook-direction-01",
+      "standalone": true,
+      "nativeManifest": "manifest.webmanifest",
+      "nativeWorker": "sw.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-12-11T16:19:00Z"
+    },
+    {
+      "folder": "2612161017_archbook-direction-02",
+      "type": "compiled",
+      "publish": true,
+      "title": "Archbook Direction 2",
+      "description": "Component-first Archbook direction.",
+      "category": "Web app",
+      "version": "0.1.0",
+      "path": "archbook-direction-02",
+      "standalone": true,
+      "nativeManifest": "manifest.webmanifest",
+      "nativeWorker": "sw.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-12-16T10:17:00Z"
+    },
+    {
+      "folder": "2612191453_archbook-direction-03",
+      "type": "compiled",
+      "publish": true,
+      "title": "Archbook Direction 3",
+      "description": "Experimental React frontend for Archbook.",
+      "category": "Web app",
+      "version": "0.1.0",
+      "path": "archbook-direction-03",
+      "standalone": true,
+      "nativeManifest": "manifest.webmanifest",
+      "nativeWorker": "sw.js",
+      "outputDirectory": "dist",
+      "createdAt": "2026-12-19T14:53:00Z"
+    }
+  ]
+}

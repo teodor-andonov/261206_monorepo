@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "name": "Panel classification",
+  "entry": "evaluate.js",
+  "inputTypes": {
+    "grid": "facade-grid"
+  },
+  "outputType": "classified-cells",
+  "inputs": {
+    "grid": "Measured grid cells."
+  },
+  "parameters": {
+    "glazingLimit": {
+      "type": "number",
+      "min": 0,
+      "default": 110,
+      "unit": "mm",
+      "description": "Use glazing for cells at or below this sampled tangent-plane deviation."
+    }
+  },
+  "output": "One classified record for each cell, with a source reference and panel class."
+}

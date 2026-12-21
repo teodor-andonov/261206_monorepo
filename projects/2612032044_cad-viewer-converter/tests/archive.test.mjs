@@ -1,0 +1,2 @@
+import {test} from "node:test";import assert from "node:assert/strict";import rhino3dm from "rhino3dm";import {inspectRhino,makeSpecimen} from "../rhino-archive.js";
+test("3DM archive preserves object text and native geometry",async()=>{const r=await rhino3dm(),doc=inspectRhino(r,makeSpecimen(r));assert.equal(doc.records.length,1);assert.equal(doc.records[0].userText.panelId,"P-001");assert.ok(doc.records[0].geometryArchive);});

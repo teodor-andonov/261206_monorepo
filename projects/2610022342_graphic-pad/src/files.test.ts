@@ -1,0 +1,8 @@
+import { expect,it } from 'vitest';
+import { writeSvgFile,SvgFileConflict,type SvgFileHandle } from './files';
+const svg=(label:string)=>`<svg xmlns="http://www.w3.org/2000/svg"><text>${label}</text></svg>`;
+function fixture(initial:string,fail=false){let disk=initial,created=0,aborted=false;const handle:SvgFileHandle={name:'drawing.svg',async getFile(){return {text:async()=>disk} as File;},async createWritable(){created++;let pending='';return{async write(s:string){pending=s;if(fail)throw new Error('Write failed');},async close(){disk=pending;},async abort(){aborted=true;}};}};return{handle,get disk(){return disk;},get created(){return created;},get aborted(){return aborted;}};}
+it('commits valid SVG through a native handle',async()=>{const f=fixture(svg('before'));await writeSvgFile(f.handle,svg('after'),svg('before'));expect(f.disk).toBe(svg('after'));expect(f.created).toBe(1);});
+it('does not overwrite a newer agent edit',async()=>{const f=fixture(svg('agent'));await expect(writeSvgFile(f.handle,svg('human'),svg('base'))).rejects.toBeInstanceOf(SvgFileConflict);expect(f.disk).toBe(svg('agent'));expect(f.created).toBe(0);});
+it('rejects malformed XML before opening a write stream',async()=>{const f=fixture(svg('base'));await expect(writeSvgFile(f.handle,'<svg>',svg('base'))).rejects.toThrow();expect(f.created).toBe(0);});
+it('aborts a failed write and preserves the original file',async()=>{const f=fixture(svg('base'),true);await expect(writeSvgFile(f.handle,svg('human'),svg('base'))).rejects.toThrow('Write failed');expect(f.disk).toBe(svg('base'));expect(f.aborted).toBe(true);});

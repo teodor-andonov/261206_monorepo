@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat Backlog</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./testlab-theme.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="document-bar"><strong id="fileName">Untitled</strong><small id="fileState"></small></div>
+  <div class="actions"><button id="open">Open</button><button id="save" class="primary">Save</button><button id="saveAs">Save as</button><button id="commands" aria-keyshortcuts="Control+k Meta+k">Commands <kbd>K</kbd></button></div>
+</header>
+<main>
+  <div class="view-bar"><nav id="views" aria-label="Views"></nav><button id="types">Types</button></div>
+  <div class="work">
+    <section class="workspace" aria-label="Backlog">
+      <div class="bar"><div><h2 id="viewTitle">All</h2><p id="viewHint"></p></div><button id="add" class="primary">+ Entry</button></div>
+      <div id="filters" class="filters" aria-label="View controls"></div>
+      <div id="entries"></div>
+    </section>
+    <aside id="inspector" aria-label="Entry editor" hidden></aside>
+  </div>
+</main>
+<input id="importer" type="file" accept=".json,application/json" hidden>
+<dialog id="sourcePicker" aria-label="Document storage">
+  <div class="storage-head"><strong id="sourceTitle">Open document</strong><button id="sourceCancel">Close</button></div>
+  <div class="storage-sources"><button id="sourceLocal">Local file</button><button id="sourceGitHub">GitHub</button></div>
+</dialog>
+<dialog id="settingsDialog" class="settings-dialog" aria-label="Document settings"></dialog>
+<dialog id="palette" aria-label="Command palette"><input id="commandQuery" type="search" placeholder="Find a command…" aria-label="Find a command"><div id="commandList"></div></dialog>
+<div id="message" role="status" aria-live="polite"></div>
+</body></html>

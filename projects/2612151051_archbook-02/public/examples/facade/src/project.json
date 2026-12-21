@@ -1,0 +1,335 @@
+{
+  "name": "Facade study",
+  "objects": [
+    {
+      "id": "boundaries",
+      "type": "Model",
+      "name": "Boundaries",
+      "stack": [
+        "import",
+        "draw",
+        "grid"
+      ]
+    },
+    {
+      "id": "host",
+      "type": "Model",
+      "name": "Host",
+      "stack": [
+        "grid",
+        "panels-compute"
+      ]
+    },
+    {
+      "id": "cells",
+      "type": "Model",
+      "name": "Cells",
+      "stack": [
+        "grid",
+        "analyse-area",
+        "planarity",
+        "make-area-view",
+        "make-schedule",
+        "classify",
+        "gradient",
+        "assign",
+        "panels-compute"
+      ]
+    },
+    {
+      "id": "import",
+      "type": "Compute",
+      "name": "Import boundaries",
+      "source": "src/boundaries.js",
+      "config": {
+        "file": "src/boundary-curves.3dm",
+        "boundary": "boundaries"
+      }
+    },
+    {
+      "id": "grid",
+      "type": "Compute",
+      "name": "Subdivide host",
+      "source": "src/grid.js",
+      "config": {
+        "boundaries": "boundaries",
+        "host": "host",
+        "cells": "cells",
+        "bays": 12,
+        "floors": 5
+      }
+    },
+    {
+      "id": "analyse-area",
+      "type": "Compute",
+      "name": "Analyse cell area",
+      "source": "src/area.js",
+      "config": {
+        "cells": "cells"
+      }
+    },
+    {
+      "id": "classify",
+      "type": "Compute",
+      "name": "Classify cells",
+      "source": "src/classify.js",
+      "config": {
+        "cells": "cells"
+      }
+    },
+    {
+      "id": "panels",
+      "type": "Model",
+      "name": "Panels",
+      "stack": [
+        "panels-compute",
+        "make-technical",
+        "make-analysis"
+      ]
+    },
+    {
+      "id": "framing",
+      "type": "Model",
+      "name": "Framing",
+      "stack": [
+        "panels-compute",
+        "make-technical"
+      ]
+    },
+    {
+      "id": "planarity",
+      "type": "Compute",
+      "name": "Measure planarity",
+      "source": "src/planarity.js",
+      "config": {
+        "cells": "cells"
+      }
+    },
+    {
+      "id": "panels-compute",
+      "type": "Compute",
+      "name": "Build panels and framing",
+      "source": "src/panels.js",
+      "config": {
+        "cells": "cells",
+        "panels": "panels",
+        "framing": "framing",
+        "host": "host"
+      }
+    },
+    {
+      "id": "gradient",
+      "type": "Compute",
+      "name": "Opening gradient",
+      "source": "src/gradient.js",
+      "config": {
+        "cells": "cells"
+      }
+    },
+    {
+      "id": "assign",
+      "type": "Compute",
+      "name": "Manual openings",
+      "source": "src/assign.js",
+      "config": {
+        "cells": "cells",
+        "mapping": "id",
+        "value": 0.75,
+        "assignments": []
+      }
+    },
+    {
+      "id": "draw",
+      "type": "Compute",
+      "name": "Author boundary curves",
+      "source": "src/draw-boundaries.js",
+      "enabled": false,
+      "config": {
+        "points": [
+          {
+            "edge": "lower",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "edge": "lower",
+            "x": 7,
+            "y": -1,
+            "z": 0
+          },
+          {
+            "edge": "lower",
+            "x": 14,
+            "y": -2,
+            "z": 0
+          },
+          {
+            "edge": "lower",
+            "x": 21,
+            "y": -1,
+            "z": 0
+          },
+          {
+            "edge": "lower",
+            "x": 28,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "edge": "upper",
+            "x": 0,
+            "y": 0,
+            "z": 16
+          },
+          {
+            "edge": "upper",
+            "x": 7,
+            "y": 1,
+            "z": 16
+          },
+          {
+            "edge": "upper",
+            "x": 14,
+            "y": -1,
+            "z": 16
+          },
+          {
+            "edge": "upper",
+            "x": 21,
+            "y": -2,
+            "z": 16
+          },
+          {
+            "edge": "upper",
+            "x": 28,
+            "y": 0,
+            "z": 16
+          }
+        ],
+        "boundary": "boundaries"
+      }
+    },
+    {
+      "id": "technical",
+      "type": "View",
+      "name": "Technical elevation",
+      "stack": [
+        "make-technical",
+        "make-sheet"
+      ]
+    },
+    {
+      "id": "analysis-view",
+      "type": "View",
+      "name": "Classification view",
+      "stack": [
+        "make-analysis",
+        "make-sheet"
+      ]
+    },
+    {
+      "id": "schedule",
+      "type": "Canvas",
+      "name": "Cell schedule",
+      "stack": [
+        "make-schedule",
+        "make-sheet"
+      ]
+    },
+    {
+      "id": "sheet",
+      "type": "Canvas",
+      "name": "Facade sheet",
+      "stack": [
+        "make-sheet"
+      ]
+    },
+    {
+      "id": "make-technical",
+      "type": "Compute",
+      "name": "Configure elevation",
+      "source": "src/elevation.js",
+      "config": {
+        "primary": "panels",
+        "secondary": "framing",
+        "style": "wireframe",
+        "scale": 21,
+        "view": "technical"
+      }
+    },
+    {
+      "id": "make-analysis",
+      "type": "Compute",
+      "name": "Configure classification view",
+      "source": "src/elevation.js",
+      "config": {
+        "primary": "panels",
+        "colorBy": "classification",
+        "scale": 25,
+        "view": "analysis-view"
+      }
+    },
+    {
+      "id": "make-schedule",
+      "type": "Compute",
+      "name": "Compose schedule",
+      "source": "src/schedule.js",
+      "config": {
+        "cells": "cells",
+        "canvas": "schedule"
+      }
+    },
+    {
+      "id": "make-sheet",
+      "type": "Compute",
+      "name": "Compose facade sheet",
+      "source": "src/sheet.js",
+      "config": {
+        "title": "Facade study",
+        "elevation": "technical",
+        "analysis": "analysis-view",
+        "schedule": "schedule",
+        "margin": 26,
+        "canvas": "sheet",
+        "area": "area-view"
+      }
+    },
+    {
+      "id": "area-view",
+      "type": "View",
+      "name": "Cell area view",
+      "stack": [
+        "make-area-view",
+        "make-sheet"
+      ]
+    },
+    {
+      "id": "make-area-view",
+      "type": "Compute",
+      "name": "Configure cell area view",
+      "source": "src/elevation.js",
+      "config": {
+        "view": "area-view",
+        "primary": "cells",
+        "style": "wireframe",
+        "colorBy": "areaStatus",
+        "scale": 22,
+        "colors": [
+          {
+            "value": "Below range",
+            "color": "#a15040"
+          },
+          {
+            "value": "Within range",
+            "color": "#477c59"
+          },
+          {
+            "value": "Above range",
+            "color": "#445f9a"
+          }
+        ]
+      }
+    }
+  ]
+}

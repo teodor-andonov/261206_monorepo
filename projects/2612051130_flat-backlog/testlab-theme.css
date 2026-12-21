@@ -1,0 +1,2 @@
+:root[data-theme="light"],body[data-theme="light"]{color-scheme:light;--bg:#f4f4f4;--surface:#fff;--muted:#626262;--text:#202020;--border:#dedede;--stripe:#eeeeee;--accent:#252525;--accent-ink:#fff;--selected:#e8e8e8;--shadow:#22222229}
+:root[data-theme="dark"],body[data-theme="dark"]{color-scheme:dark;--bg:#181818;--surface:#222222;--text:#eeeeee;--muted:#aaaaaa;--border:#383838;--stripe:#2c2c2c;--accent:#dedede;--accent-ink:#181818;--selected:#363636;--shadow:#0007}

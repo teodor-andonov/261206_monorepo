@@ -1,0 +1,226 @@
+/* M7 / Print-native Card system.
+   A single page-relative unit: 1u = 1cqw = page width / 100.
+   No responsive breakpoints or adaptive track rearrangement. Grayscale only. */
+:root{
+  --ta-paper:#ffffff;--ta-ink:#141414;
+  --ta-grey-100:#f2f2f2;--ta-grey-200:#e3e3e3;
+  --ta-grey-300:#bcbcbc;--ta-grey-600:#666666;--ta-black:#111111;
+  --ta-mono:"Geist Mono","PT Mono",Consolas,monospace;
+  --ta-radius:1.15cqw;--ta-outline-opacity:20%;
+  --ta-site-max:1600px;
+  /* Both master spacing values are measured in page-width units. */
+  --ta-pad:1cqw;--ta-gap:1cqw;
+}
+body.published-site{margin:0;background:var(--ta-paper);color:var(--ta-ink)}
+:is(.published-site,.editor-shell) .webpage{
+  container-type:inline-size;width:100%;max-width:var(--ta-site-max);
+  display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;
+  align-content:start;gap:var(--ta-gap);padding:var(--ta-pad);
+  margin:0 auto;box-sizing:border-box;background:var(--ta-paper);color:var(--ta-ink);
+  font-family:var(--ta-mono);font-weight:450;-webkit-font-smoothing:antialiased;
+  box-shadow:none;border:0;overflow:visible;
+}
+.published-site .webpage{min-height:100vh}
+:is(.published-site,.editor-shell) .webpage *{box-sizing:border-box}
+:is(.published-site,.editor-shell) .card{display:grid;min-width:0;min-height:0;align-items:stretch;align-content:stretch}
+:is(.published-site,.editor-shell) .item{min-width:0;min-height:0;max-width:100%;max-height:100%;overflow:clip;align-self:stretch;justify-self:stretch}
+:is(.published-site,.editor-shell) .item.item-scroll{overflow:auto;scrollbar-width:none;overscroll-behavior:auto}
+:is(.published-site,.editor-shell) .item.item-scroll::-webkit-scrollbar{display:none}
+:is(.published-site,.editor-shell) .card:not(.card-page):not(.card-main){overflow:clip}
+:is(.published-site,.editor-shell) .card.grid-card{
+  border:0;border-radius:var(--ta-radius);
+  gap:var(--ta-gap);padding:var(--ta-pad);min-height:0;min-width:0;
+  width:100%;height:100%;
+}
+
+/* Boxes use master spacing; x0 is an explicit, exceptional neutral Box. */
+:is(.published-site,.editor-shell) .card.pad-x0{padding:0}
+:is(.published-site,.editor-shell) .card.gap-x1{gap:var(--ta-gap)}
+:is(.published-site,.editor-shell) .card.gap-x2{gap:calc(2 * var(--ta-gap))}
+:is(.published-site,.editor-shell) .card.gap-x4{gap:calc(4 * var(--ta-gap))}
+:is(.published-site,.editor-shell) .card.pad-x1{padding:var(--ta-pad)}
+:is(.published-site,.editor-shell) .card.pad-x2{padding:calc(2 * var(--ta-pad))}
+:is(.published-site,.editor-shell) .card.pad-x4{padding:calc(4 * var(--ta-pad))}
+/* A nested Card always fills its parent's assigned grid-area. */
+:is(.published-site,.editor-shell) .card>.card{width:100%;height:100%;min-width:0;min-height:0}
+:is(.published-site,.editor-shell) .card-main>.card-section{width:100%;height:auto}
+:is(.published-site,.editor-shell) .card-page>.card-nav,
+:is(.published-site,.editor-shell) .card-page>.card-main,
+:is(.published-site,.editor-shell) .card-page>.card-footer{width:100%;height:auto;min-width:0}
+:is(.published-site,.editor-shell) .card-section{grid-column:1;min-width:0}
+:is(.published-site,.editor-shell) .card.bg-transparent{background:transparent}
+:is(.published-site,.editor-shell) .card.bg-white{background:var(--ta-paper)}
+:is(.published-site,.editor-shell) .card.bg-grey-100{background:var(--ta-grey-100)}
+:is(.published-site,.editor-shell) .card.bg-grey-200{background:var(--ta-grey-200)}
+:is(.published-site,.editor-shell) .card.bg-grey-300{background:var(--ta-grey-300)}
+:is(.published-site,.editor-shell) .card.bg-grey-600{background:var(--ta-grey-600);color:var(--ta-paper)}
+:is(.published-site,.editor-shell) .card.bg-black{background:var(--ta-black);color:var(--ta-paper)}
+/* Outline never enters the CSS box model. currentColor adapts to dark/light Cards.
+   Drawing inward keeps the line visible on clipped nested Card edges. */
+:is(.published-site,.editor-shell) .card.has-border,
+:is(.published-site,.editor-shell) .show-card-borders .card,
+:is(.published-site,.editor-shell) .webpage.show-card-borders{
+  outline:1px solid color-mix(in srgb, currentColor var(--ta-outline-opacity), transparent);
+  outline-offset:-1px;
+}
+:is(.published-site,.editor-shell) .show-card-borders .card.no-outline{outline:none}
+
+
+:is(.published-site,.editor-shell) .b-text{overflow-wrap:anywhere;white-space:pre-line}
+:is(.published-site,.editor-shell) :is(h1,h2,h3).b-text{margin:0}
+:is(.published-site,.editor-shell) .b-text.eyebrow{
+ font:500 0.68cqw/1.55 var(--ta-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ta-grey-600);
+}
+:is(.published-site,.editor-shell) .b-text.display{
+ font:550 4cqw/1.12 var(--ta-mono);letter-spacing:-.065em;color:inherit;
+}
+:is(.published-site,.editor-shell) .b-text.heading{
+ font:550 2.4cqw/1.2 var(--ta-mono);letter-spacing:-.05em;color:inherit;
+}
+:is(.published-site,.editor-shell) .b-text.body{
+ font:450 1.04cqw/1.62 var(--ta-mono);letter-spacing:-.02em;color:inherit;
+ max-width:none;
+}
+:is(.published-site,.editor-shell) .b-text.caption{font:450 .78cqw/1.5 var(--ta-mono);color:var(--ta-grey-600)}
+:is(.published-site,.editor-shell) .rich{font:450 1.04cqw/1.6 var(--ta-mono)}
+:is(.published-site,.editor-shell) .rich h2{font:550 2.4cqw/1.2 var(--ta-mono);margin:1.5cqw 0 .7cqw}
+:is(.published-site,.editor-shell) .rich p{margin:0 0 .9cqw}
+:is(.published-site,.editor-shell) .rich ul{padding-left:2cqw}
+:is(.published-site,.editor-shell) .b-figure{margin:0;width:100%;height:100%;min-height:0;overflow:hidden;border-radius:.75cqw}
+:is(.published-site,.editor-shell) .b-image{
+ display:block;width:100%;height:100%;max-height:none;min-height:0;
+ object-fit:cover;background:#e8e8e8;border:0;border-radius:0;
+}
+:is(.published-site,.editor-shell) .b-image.contain{object-fit:contain}
+:is(.published-site,.editor-shell) .b-figure figcaption{font:.72cqw var(--ta-mono);color:var(--ta-grey-600)}
+:is(.published-site,.editor-shell) .b-action{
+ display:inline-flex;align-items:center;justify-content:space-between;
+ gap:2cqw;max-width:100%;padding:.8cqw 1.1cqw;
+ background:var(--ta-black);color:#fff;text-decoration:none;border:0;
+ border-radius:.55cqw;font:500 .78cqw/1.5 var(--ta-mono);
+ margin:0;
+}
+:is(.published-site,.editor-shell) .b-action:hover{background:#333333}
+:is(.published-site,.editor-shell) .b-divider{display:none}
+:is(.published-site,.editor-shell) .b-query{display:grid;gap:1.4cqw}
+:is(.published-site,.editor-shell) .b-query.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(.published-site,.editor-shell) .b-query.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(.published-site,.editor-shell) .b-query.list{grid-template-columns:1fr}
+:is(.published-site,.editor-shell) .card-record{min-width:0;overflow:hidden;color:inherit;text-decoration:none}
+
+:is(.published-site,.editor-shell) .card-record .b-figure{height:auto;aspect-ratio:4/3}
+:is(.published-site,.editor-shell) .card-record .b-text.heading{font-size:1.4cqw}
+:is(.published-site,.editor-shell) .card-record .b-text.body{font-size:1.04cqw}
+:is(.published-site,.editor-shell) .card-record .b-text.eyebrow{margin-top:.5cqw}
+:is(.published-site,.editor-shell) .card-journal-record{min-height:6cqw}
+:is(.published-site,.editor-shell) .web-nav.semantic-header{
+ display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+ grid-template-rows:1fr;align-items:center;
+ min-height:0;border:0; /* authored Card owns gap, padding and background */
+}
+:is(.published-site,.editor-shell) .web-logo{
+ grid-column:1/4;grid-row:1;align-self:center;
+ font:600 1.8cqw/1 var(--ta-mono);letter-spacing:-.09em;color:inherit;
+}
+:is(.published-site,.editor-shell) .web-links{
+ grid-column:7/13;grid-row:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ align-items:center;justify-items:end;gap:var(--ta-gap);padding:var(--ta-pad);min-width:0;
+ font:500 .78cqw/1.3 var(--ta-mono);letter-spacing:.03em;text-transform:uppercase;
+ color:var(--ta-grey-600);
+}
+:is(.published-site,.editor-shell) .web-links a{padding:.4cqw 0;color:inherit;text-decoration:none;border-bottom:0}
+:is(.published-site,.editor-shell) .web-links a.is-active{color:var(--ta-ink);font-weight:600}
+:is(.published-site,.editor-shell) .web-content.semantic-page{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:var(--ta-gap);
+ width:100%;min-height:0;padding:0;
+ background:transparent;align-content:start;
+}
+:is(.published-site,.editor-shell) .web-content.semantic-page>.card-section{width:100%;margin:0}
+:is(.published-site,.editor-shell) .web-footer.semantic-footer{
+ display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:1fr;
+ border:0; /* authored Footer Card controls padding, gap and background */
+ font:450 .7cqw/1.4 var(--ta-mono);color:var(--ta-grey-600);
+}
+:is(.published-site,.editor-shell) .web-footer>*:first-child{grid-column:1/7}
+:is(.published-site,.editor-shell) .web-footer>*:last-child{grid-column:10/13;justify-self:end}
+:is(.published-site,.editor-shell) .card-hero-copy{gap:var(--ta-gap)}
+:is(.published-site,.editor-shell) .variant-hero .b-text.display{font-size:3.6cqw}
+:is(.published-site,.editor-shell) .variant-hero .b-text.body{font-size:1.03cqw}
+:is(.published-site,.editor-shell) .variant-section-lead .b-text.heading{font-size:2.4cqw}
+:is(.published-site,.editor-shell) .variant-approach .b-text.heading{font-size:2.2cqw}
+:is(.published-site,.editor-shell) .variant-disciplines .b-text.heading{font-size:1.55cqw}
+:is(.published-site,.editor-shell) .variant-disciplines .b-text.body{font-size:.9cqw}
+:is(.published-site,.editor-shell) .variant-hero-graphic .b-image{object-fit:cover}
+:is(.published-site,.editor-shell) .skip-link{
+ position:absolute;left:1cqw;top:-100px;background:#fff;color:#111;
+ font:.9cqw var(--ta-mono);padding:1cqw;
+}
+:is(.published-site,.editor-shell) .skip-link:focus{top:1cqw}
+:is(.published-site,.editor-shell) #main-content:focus{outline:none}
+:is(.published-site,.editor-shell) :is(a,button,input,select,textarea):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+:is(.published-site,.editor-shell) :is(a,.card-record):focus-visible{outline:1px solid #333;outline-offset:.3cqw}
+
+/* Source-driven results render as Cards with direct Items, not anonymous rows. */
+:is(.published-site,.editor-shell) .card-record{min-width:0;color:inherit;text-decoration:none}
+:is(.published-site,.editor-shell) .card-record .item{width:100%;height:100%}
+:is(.published-site,.editor-shell) .card-record .b-figure{height:100%;aspect-ratio:auto}
+:is(.published-site,.editor-shell) .card-query{width:100%;min-width:0}
+:is(.published-site,.editor-shell) .card-nav-links{height:100%;overflow:clip}
+:is(.published-site,.editor-shell) .card-project-record .item-text{align-content:center}
+:is(.published-site,.editor-shell) .card-journal-record .item-text{align-content:start}
+
+/* Payload-specific styles must never override the universal Item overflow policy.
+   clip is NOT a scroll container; scroll opts in and chains wheel events to the page. */
+:is(.published-site,.editor-shell) .item:not(.item-scroll){overflow:clip}
+:is(.published-site,.editor-shell) .item.item-scroll{overflow:auto;scrollbar-width:none;overscroll-behavior:auto}
+:is(.published-site,.editor-shell) .item.item-scroll::-webkit-scrollbar{display:none}
+
+/* Authored chrome and Page retain rounding; main is a neutral landmark. */
+:is(.published-site,.editor-shell) .card-page,
+:is(.published-site,.editor-shell) .card-nav,
+:is(.published-site,.editor-shell) .card-footer{
+  border-radius:var(--ta-radius);
+}
+/* The navigation contains direct link Items in its twelve-column grid.
+   No extra inner navigation Card or secondary visible outline. */
+:is(.published-site,.editor-shell) .card-nav>.item-link{
+  align-self:center;justify-self:center;
+  font:500 .78cqw/1.3 var(--ta-mono);
+  text-transform:uppercase;letter-spacing:.03em;
+  color:var(--ta-grey-600);text-decoration:none;
+  padding:.35cqw 0;white-space:nowrap;
+}
+:is(.published-site,.editor-shell) .card-nav>.item-link.is-active{color:var(--ta-ink);font-weight:600}
+:is(.published-site,.editor-shell) .card-nav>.item-logo{grid-column:1/4;grid-row:1}
+:is(.published-site,.editor-shell) .card-work-section>.item,
+:is(.published-site,.editor-shell) .card-journal-section>.item,
+:is(.published-site,.editor-shell) .card-methods-section>.item{align-content:center}
+/* One composed Work/Journal section each: header Items and record-source Card
+   occupy explicit cells of one parent grid, no separate header section. */
+:is(.published-site,.editor-shell) .card-work-section>.card-query,
+:is(.published-site,.editor-shell) .card-journal-section>.card-query{height:100%;min-height:0}
+/* Four direct children of the Ways-of-Working section (intro plus 3 formats).
+   No extra Options grouping Card. */
+:is(.published-site,.editor-shell) .card-approach>.card{height:100%}
+/* Closing composition: three direct text Items and a black Card with one
+   large link Item. This is a deliberate print-style two-column arrangement. */
+:is(.published-site,.editor-shell) .card-closer>.item{align-content:center}
+:is(.published-site,.editor-shell) .card-close-black{align-items:stretch}
+:is(.published-site,.editor-shell) .card-close-black>.item-button{
+  display:grid;place-items:center;
+  height:100%;width:100%;margin:0;padding:var(--ta-pad);
+  background:transparent;color:#fff;white-space:normal;text-align:center;
+  border-radius:var(--ta-radius);
+  font:550 3.3cqw/1.22 var(--ta-mono);letter-spacing:-.055em;
+}
+:is(.published-site,.editor-shell) .card-close-black>.item-button:hover{background:#222222}
+:is(.published-site,.editor-shell) .card-closer>.item-text.heading{font-size:2.65cqw}
+
+/* M13 named Item appearance: explicit tone and weight; no arbitrary CSS or selectors.
+   Only assigned named styles/local appearance overrides receive these classes. */
+:is(.published-site,.editor-shell) .item.ta-tone-ink{color:var(--ta-ink)}
+:is(.published-site,.editor-shell) .item.ta-tone-muted{color:var(--ta-grey-600)}
+:is(.published-site,.editor-shell) .item.ta-tone-inverse{color:var(--ta-paper)}
+:is(.published-site,.editor-shell) .item.ta-weight-regular{font-weight:450}
+:is(.published-site,.editor-shell) .item.ta-weight-medium{font-weight:550}
+:is(.published-site,.editor-shell) .item.ta-weight-bold{font-weight:700}

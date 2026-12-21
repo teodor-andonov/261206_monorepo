@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#202124">
+<title>HTML Notes</title>
+
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./testlab-theme.css">
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+<header class="rail"><strong>Notes</strong><span class="spacer"></span><button data-action="folder" aria-label="Add folder" title="Add folder"></button><button data-action="new" aria-label="New note" title="New note"></button><button data-action="open" aria-label="Open file" title="Open file"></button></header>
+<div class="folder-destination"><span class="destination-label">Save folder</span><span id="saveLocation" title="Select a folder to save new notes there">No folder</span></div>
+<div id="folders" class="folders"><p class="muted">Open a folder to browse HTML notes.</p></div>
+</aside>
+<main class="workspace">
+<header class="top"><button data-action="sidebar" title="Toggle sidebar" aria-label="Toggle sidebar"></button><span id="filename" class="filename">Untitled.html</span><span id="dirty" title="Unsaved changes"></span><span class="spacer"></span><button data-action="source" title="Toggle HTML source" aria-label="Toggle HTML source"></button><button data-action="save" title="Save (Ctrl+S)" aria-label="Save"></button><button data-action="commands" title="Commands (Ctrl+K)" aria-label="Commands"></button></header>
+<div class="toolbar" role="toolbar" aria-label="Formatting">
+<button data-action="insert" title="Insert block (/)" aria-label="Insert block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><i></i>
+<button data-action="paragraph" title="Paragraph" aria-label="Paragraph">¶</button><button data-action="h1" title="Heading 1" aria-label="Heading 1">H1</button><button data-action="h2" title="Heading 2" aria-label="Heading 2">H2</button><button data-action="h3" title="Heading 3" aria-label="Heading 3">H3</button><i></i>
+<button data-action="bold" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed="false"></button><button data-action="italic" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed="false"></button><button data-action="strike" title="Strikethrough" aria-label="Strikethrough" aria-pressed="false"></button><button data-action="link" title="Link" aria-label="Link"></button><i></i>
+<button data-action="undo" title="Undo" aria-label="Undo"></button><button data-action="redo" title="Redo" aria-label="Redo"></button>
+<span class="spacer"></span><span class="slash-hint"><kbd>/</kbd> Insert</span>
+</div>
+<div class="canvas" id="canvas">
+<article id="editor" class="document" contenteditable="true" spellcheck="true" aria-label="Note editor" aria-multiline="true" role="textbox" data-placeholder="Start writing, or type / for commands"><p><br></p></article>
+<section id="sourcePane" class="source-pane" hidden aria-label="HTML source editor">
+<div class="source-bar"><span>HTML body</span><span class="source-note">Assets excluded · custom blocks use templates</span><span class="spacer"></span><button data-action="formatSource" title="Format HTML (Ctrl+Shift+F)" aria-label="Format HTML source"></button><span id="sourcePosition">Ln 1, Col 1</span></div>
+<div class="source-area"><pre id="sourceGutter" aria-hidden="true"></pre><div class="source-code"><pre id="sourceHighlight" aria-hidden="true"></pre><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="HTML body source"></textarea></div></div>
+</section>
+</div>
+<footer class="status"><span id="message" role="status">Local files · nothing uploaded</span><span class="spacer"></span><span id="stats"></span></footer>
+</main>
+</div>
+<div id="slashMenu" class="slash-menu" hidden><div class="slash-label">Insert or format</div><div id="slashList" role="listbox" aria-label="Editor commands"></div><div class="slash-footer"><span>↑ ↓ Navigate</span><span>↵ Select</span><span>Esc Close</span></div></div>
+<dialog id="palette"><input id="filter" placeholder="Type a command…" aria-label="Find command" autocomplete="off"><div id="commands"></div></dialog>
+<dialog id="blockDialog" class="block-dialog" aria-labelledby="blockDialogHeading">
+<form id="blockForm">
+<header><strong id="blockDialogHeading">Custom block</strong><span class="spacer"></span><button type="button" id="blockCancel" title="Close" aria-label="Close">×</button></header>
+<div class="block-fields"><label>Title<input id="blockTitle" required maxlength="100"></label><label>Height (px)<input id="blockHeight" type="number" min="100" max="1200" required></label><label>Example<select id="blockExample"><option value="">Choose…</option><option value="blank">HTML content</option><option value="diagram">SVG diagram</option><option value="counter">Interactive counter</option><option value="parametric">Parametric facade</option></select></label></div>
+<label class="block-code-label">HTML / CSS / JavaScript<textarea id="blockCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Custom block source"></textarea></label>
+<footer><span>Scripts are off until you explicitly run this block.</span><span class="spacer"></span><button type="submit" class="block-save">Save block</button></footer>
+</form>
+</dialog>
+<input type="file" id="openInput" accept=".html,.htm,text/html" hidden>
+<input type="file" id="folderInput" webkitdirectory multiple hidden>
+<input type="file" id="assetInput" multiple hidden>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

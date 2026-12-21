@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boundary Geometry</title>
+<style>
+:root{color-scheme:dark;--bg:#151515;--panel:#202020;--ink:#e9e9e9;--muted:#9b9b9b;--border:#383838}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px system-ui,sans-serif}main{padding:16px;max-width:1800px;margin:auto}header{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}h1{font-size:19px;font-weight:550;margin:0}small,.muted{color:var(--muted)}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}label{display:grid;gap:4px;color:var(--muted);font-size:11px}select,button,input{font:inherit;color:var(--ink);accent-color:var(--muted)}select,button{border:1px solid var(--border);background:var(--panel);border-radius:7px;padding:7px 10px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}button:focus-visible,tr:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}input[type=range]{width:104px}input[type=checkbox]{margin:0}.check{display:flex;align-items:center;gap:5px;padding:7px 0}.spacer{flex:1}.status{min-width:130px;text-align:right;font-size:12px;color:var(--muted);padding-bottom:7px}.scroll{overflow-x:auto;padding-bottom:5px}.wide{min-width:1080px}.panel{border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:hidden}canvas{width:100%;height:clamp(350px,45vh,560px);display:block;touch-action:none;cursor:grab}.summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;padding:8px 12px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}.summary strong{font-weight:550;color:var(--ink)}.tablepanel{margin-top:12px}table{border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}thead th{font-size:11px;color:var(--muted);font-weight:500;text-align:center;padding:8px 3px 4px;border-bottom:1px solid var(--border)}thead tr:last-child th{padding:5px 3px 8px}thead th:first-child{text-align:left;padding-left:14px}tbody td{border-bottom:1px solid var(--border);text-align:right;padding:10px 9px;white-space:nowrap;font-size:12px}tbody tr:last-child td{border-bottom:0}tbody tr{cursor:pointer}tbody tr:hover,tbody tr.selected{background:color-mix(in srgb,var(--ink) 8%,var(--panel))}tbody tr.selected td:first-child{box-shadow:inset 3px 0 var(--ink)}tbody td:first-child{text-align:left;padding:0}.rowbutton{width:100%;border:0;background:transparent;border-radius:0;text-align:left;padding:11px 14px;font-size:12px;white-space:normal}.groupstart{border-left:1px solid var(--border)}.empty{color:var(--muted)}.best{font-weight:650}.bad{font-size:11px;color:var(--muted)}details{margin-top:12px;border:1px solid var(--border);border-radius:9px;padding:10px 12px}summary{cursor:pointer}p{line-height:1.55;margin:8px 0;color:var(--muted)}footer{margin-top:10px;padding-bottom:28px;color:var(--muted)}@media(max-width:600px){main{padding:9px}.status{text-align:left}.controls{gap:8px}.spacer{display:none}}
+.algorithmcell{display:flex;align-items:center;gap:2px;padding-right:7px}.rowbutton{flex:1;min-width:0}.infobtn{display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;padding:0;border:0;background:transparent;border-radius:50%;color:var(--muted)}.infobtn:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,transparent)}.infobtn svg{width:15px;height:15px;pointer-events:none}.legend{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:7px 12px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}.legend-ramp{width:112px;height:7px;border-radius:3px;background:linear-gradient(90deg,hsl(143 48% 48% / .32),hsl(120 48% 48% / .24),hsl(44 65% 50% / .24),hsl(4 65% 51% / .36))}.info-dialog{color:var(--ink);background:var(--panel);border:1px solid var(--border);border-radius:12px;width:min(460px,calc(100% - 32px));padding:20px;box-shadow:0 16px 60px #0004}.info-dialog::backdrop{background:#0007}.info-dialog h2{font-size:16px;font-weight:550;margin:0 0 12px}.info-dialog p{font-size:13px}.info-dialog form{display:flex;justify-content:flex-end;margin-top:16px}.info-dialog .limit{padding-top:10px;border-top:1px solid var(--border)}
+</style></head><body><main><header><h1>Boundary Geometry</h1><small>Surface comparison</small></header>
+<div class="controls">
+<label>Resolution<select id="resolution"><option value="24" selected>Draft</option><option value="48">Normal</option><option value="72">High</option></select></label>
+<label>Cut position<input id="cut" type="range" min="0" max=".49" step=".01" value=".125"></label>
+<label class="check"><input id="wire" type="checkbox">Wire</label><label class="check"><input id="points" type="checkbox">Points</label>
+<label>Zoom<input id="zoom" type="range" min="-1.4" max="2.1" step=".01" value="0"></label><button id="reset">Reset view</button>
+<div class="spacer"></div><span class="status" id="status" role="status" aria-live="polite"></span><button id="computeAll">Compute all</button></div>
+<div class="scroll"><div class="wide">
+<section class="panel"><canvas id="view" aria-label="Six original shapes on the top row and their independently reconstructed splits below. Drag to orbit all views."></canvas><div class="summary"><strong id="selected"></strong><span id="summary"></span></div></section>
+<section class="panel tablepanel"><table id="results" aria-label="Algorithm comparison, reference and cut RMS percentage errors"><colgroup><col style="width:184px"><col span="12"></colgroup><thead id="head"></thead><tbody id="rows"></tbody></table><div class="legend" title="Fixed thresholds, shared by both scores. Green through 0.5%, amber near 2%, red at 5% and above."><span>≤ 0.1%</span><span class="legend-ramp"></span><span>≥ 5%</span></div></section>
+</div></div>
+<details><summary>Measurement and reference geometry</summary><p>Reference % = 100 × RMS closest-point distance from original BG mesh vertices to the reference surface / original boundary bounding-box diagonal. Sphere octant and cylinder use exact analytic distances to their finite patches; other references use a densely tessellated conventional surface. The reference score is directional, so it does not by itself measure missing coverage.</p><p>Cut % = 100 × symmetric RMS closest-point distance between the original BG mesh and the union of its two independently rebuilt child meshes / the same diagonal. Both directions use every mesh vertex and closest triangle distance; the two directional mean squares are averaged. This sampled metric includes tessellation and boundary resampling error. Neither score is an area or volume percentage. Lower is better.</p><p>References: exact sphere octant and quarter-cylinder; bilinear NURBS saddle; planar trimmed NURBS concave region; rational four-edge Coons surface; fitted bicubic B-spline (unit-weight NURBS) for freeform, using boundary least squares and fairness regularisation. These are independently constructed references, not Rhino's actual EdgeSrf/Patch commands. No reference data enters BG evaluation.</p><p>All columns share the same boundary, resolution, cut setting and camera for a selected algorithm. Each cut follows a diameter of its parameter disk, not a plane intersection. Children contain only their own point-based boundaries. A cut curve may reach its sampling cap; hover over its score for details. Concave and freeform patches may fold. Scores are cached in memory for the current settings; resolution or cut changes invalidate them.</p></details>
+<footer>Drag to orbit all shapes · scroll or pinch to zoom · click an algorithm row to compare</footer></main><dialog id="algorithmInfo" class="info-dialog" aria-labelledby="infoTitle"><h2 id="infoTitle"></h2><p id="infoBody"></p><p id="infoLimit" class="limit"></p><form method="dialog"><button autofocus>Close</button></form></dialog><script>function kernel(){
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,s)=>a.map(x=>x*s), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], len=a=>Math.hypot(...a), unit=a=>mul(a,1/(len(a)||1)), mix=(a,b,t)=>add(mul(a,1-t),mul(b,t)), avg=a=>mul(a.reduce(add,[0,0,0]),1/a.length), dist=(a,b)=>len(sub(a,b));
+function arc(a,b,c,start,end,t){
+ const u=sub(b,a),v=sub(c,a),w=cross(u,v),den=2*dot(w,w);
+ if(den<1e-14*Math.max(1,dot(u,u)*dot(v,v)))return mix(start,end,t);
+ const o=add(a,mul(add(mul(cross(v,w),dot(u,u)),mul(cross(w,u),dot(v,v))),1/den));
+ const x=sub(start,o), y=sub(end,o), n=unit(w);
+ let ang=Math.atan2(dot(n,cross(x,y)),dot(x,y));if(ang<0)ang+=2*Math.PI;
+ return add(o,add(mul(x,Math.cos(t*ang)),mul(cross(n,x),Math.sin(t*ang))));
+}
+function curve(p,t){
+ if(p.length===2)return mix(p[0],p[1],t);
+ const q=Math.min(p.length-1,Math.max(0,t)*(p.length-1)), i=Math.min(p.length-2,Math.floor(q)), s=q-i;
+ const a=Math.max(0,Math.min(p.length-3,i-1)),b=Math.max(0,Math.min(p.length-3,i));
+ const A=arc(...p.slice(a,a+3),p[i],p[i+1],s),B=arc(...p.slice(b,b+3),p[i],p[i+1],s);
+ return mix(A,B,s*s*(3-2*s));
+}
+function sample(edges,n){
+ const p=[],meta=[];for(let k=0;k<edges.length;k++){const edge=edges[k],count=Math.max(96,(edge.length-1)*16);for(let i=0;i<count;i++){p.push(curve(edge,i/count));meta.push({edge:k,t:i/count,count});}}
+ const d=[0];for(let i=0;i<p.length;i++)d.push(d[i]+dist(p[i],p[(i+1)%p.length]));
+ const out=[],locations=[];let j=0;for(let i=0;i<n;i++){const target=d.at(-1)*i/n;while(j+1<d.length-1&&d[j+1]<target)j++;const m=meta[j],t=m.t+(target-d[j])/(d[j+1]-d[j]||1)/m.count;out.push(curve(edges[m.edge],t));locations.push({edge:m.edge,t});}
+ return {points:out,locations};
+}
+function solve(A,b){A=A.map((r,i)=>[...r,b[i]]);const n=b.length;for(let i=0;i<n;i++){let j=i;for(let k=i+1;k<n;k++)if(Math.abs(A[k][i])>Math.abs(A[j][i]))j=k;[A[i],A[j]]=[A[j],A[i]];if(Math.abs(A[i][i])<1e-10)return null;let v=A[i][i];for(let k=i;k<=n;k++)A[i][k]/=v;for(let j=0;j<n;j++)if(j!==i){v=A[j][i];for(let k=i;k<=n;k++)A[j][k]-=v*A[i][k];}}return A.map(r=>r[n]);}
+// Quasi-equilateral triangular lattice in the disk, with exact sampled rim vertices.
+// Bowyer-Watson triangulation; the convex polygon rim is the hull.
+function diskTriangulation(n){
+ const rim=Array.from({length:n},(_,i)=>[Math.cos(2*Math.PI*i/n),Math.sin(2*Math.PI*i/n)]),p=rim.slice(),step=2*Math.PI/n,limit=Math.cos(Math.PI/n)-step*.65,dy=step*Math.sqrt(3)/2;
+ for(let row=-Math.ceil(1/dy);row<=Math.ceil(1/dy);row++)for(let col=-Math.ceil(1/step)-1;col<=Math.ceil(1/step)+1;col++){let x=(col+(Math.abs(row)%2)*.5)*step,y=row*dy;if(Math.hypot(x,y)<limit)p.push([x,y]);}
+ const count=p.length;const q=[...p,[-8,-8],[8,-8],[0,8]];
+ function orient(a,b,c){return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);}
+ function face(i,j,k){if(orient(q[i],q[j],q[k])<0)[j,k]=[k,j];return [i,j,k];}
+ function contains(t,x){const [a,b,c]=t.map(i=>[q[i][0]-x[0],q[i][1]-x[1]]);return (a[0]**2+a[1]**2)*(b[0]*c[1]-b[1]*c[0])-(b[0]**2+b[1]**2)*(a[0]*c[1]-a[1]*c[0])+(c[0]**2+c[1]**2)*(a[0]*b[1]-a[1]*b[0])>1e-12;}
+ let faces=[face(count,count+1,count+2)];
+ for(let i=0;i<count;i++){const bad=faces.filter(t=>contains(t,q[i])),edges=new Map();for(const t of bad)for(let j=0;j<3;j++){const x=t[j],y=t[(j+1)%3],key=x<y?x+":"+y:y+":"+x;if(edges.has(key))edges.delete(key);else edges.set(key,[x,y]);}const gone=new Set(bad);faces=faces.filter(t=>!gone.has(t));for(const [a,b] of edges.values())if(Math.abs(orient(q[a],q[b],q[i]))>1e-12)faces.push(face(a,b,i));}
+ return {p,faces:faces.filter(t=>t.every(i=>i<count))};
+}
+// Map uniform tessellation through the original piecewise-linear radial disk,
+// without changing the harmonic/bending solver or its split path.
+function radialPoint(p,radial,n,rings,idx){
+ const angle=(Math.atan2(p[1],p[0])+2*Math.PI)%(2*Math.PI),d=2*Math.PI/n,i=Math.min(n-1,Math.floor(angle/d)),a=i*d,b=(i+1)*d,den=Math.sin(d);
+ const u=(p[0]*Math.sin(b)-p[1]*Math.cos(b))/den,v=(Math.cos(a)*p[1]-Math.sin(a)*p[0])/den,t=Math.max(0,Math.min(rings,(u+v)*rings)),r=Math.min(rings-1,Math.floor(t)),z=t-r;
+ if(r===0)return add(mul(radial[0],1-t),add(mul(radial[idx(1,i)],u*rings),mul(radial[idx(1,i+1)],v*rings)));
+ const U=u*rings,V=v*rings;
+ // Diagonal connects inner i to outer i+1. Barycentric coordinates in sector.
+ if(U<=r*(1-z)+1e-10){const w0=U/r,w2=z,w1=1-w0-w2;return add(mul(radial[idx(r,i)],w0),add(mul(radial[idx(r,i+1)],w1),mul(radial[idx(r+1,i+1)],w2)));}
+ const w0=1-z,w1=(U-r*w0)/(r+1),w2=z-w1;
+ return add(mul(radial[idx(r,i)],w0),add(mul(radial[idx(r+1,i)],w1),mul(radial[idx(r+1,i+1)],w2)));
+}
+// A chordal-axis construction on the projected boundary, with a disk
+// parameterization for evaluation and a derived spatial skeletal network.
+function polygonTriangulation(p){
+ const det=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const area=p.reduce((s,a,i)=>s+a[0]*p[(i+1)%p.length][1]-a[1]*p[(i+1)%p.length][0],0);
+ if(Math.abs(area)<1e-12)return null;
+ const ring=Array.from({length:p.length},(_,i)=>i);if(area<0)ring.reverse();
+ const faces=[],eps=1e-11;
+ const inside=(x,a,b,c)=>det(a,b,x)>=-eps&&det(b,c,x)>=-eps&&det(c,a,x)>=-eps;
+ while(ring.length>3){
+  let best=-1,score=-1;
+  for(let j=0;j<ring.length;j++){
+   const a=ring[(j+ring.length-1)%ring.length],b=ring[j],c=ring[(j+1)%ring.length],D=det(p[a],p[b],p[c]);if(D<=eps)continue;
+   if(ring.some(i=>i!==a&&i!==b&&i!==c&&inside(p[i],p[a],p[b],p[c])))continue;
+   const l=dist(p[a],p[b])**2+dist(p[b],p[c])**2+dist(p[c],p[a])**2,q=D/l;
+   if(q>score){score=q;best=j;}
+  }
+  if(best<0)return null;
+  faces.push([ring[(best+ring.length-1)%ring.length],ring[best],ring[(best+1)%ring.length]]);ring.splice(best,1);
+ }
+ if(det(...ring.map(i=>p[i]))<=eps)return null;faces.push(ring.slice());
+ const key=(i,j)=>i<j?i+":"+j:j+":"+i;
+ // Improve the chord network by local Delaunay-quality edge flips.
+ const quality=(a,b,c)=>Math.abs(det(p[a],p[b],p[c]))/(dist(p[a],p[b])**2+dist(p[b],p[c])**2+dist(p[c],p[a])**2);
+ for(let pass=0;pass<4*p.length;pass++){
+  const map=new Map();for(let k=0;k<faces.length;k++)for(let j=0;j<3;j++){const t=faces[k],i=t[j],l=t[(j+1)%3],v=t[(j+2)%3],id=key(i,l);if(!map.has(id))map.set(id,[]);map.get(id).push({k,i,l,v});}
+  let changed=false;
+  for(const pair of map.values()){
+   if(pair.length!==2)continue;const [a,b]=pair,i=a.i,j=a.l,u=a.v,v=b.v;
+   if(det(p[u],p[v],p[i])*det(p[u],p[v],p[j])>=-eps)continue;
+   if(Math.min(quality(u,v,i),quality(u,v,j))<=Math.min(quality(i,j,u),quality(i,j,v))+1e-9)continue;
+   const ccw=t=>det(...t.map(i=>p[i]))>0?t:[t[0],t[2],t[1]];
+   faces[a.k]=ccw([u,v,i]);faces[b.k]=ccw([v,u,j]);changed=true;break;
+  }
+  if(!changed)break;
+ }
+ return faces;
+}
+function projectedBoundary(boundary){
+ const o=avg(boundary),s=Math.max(...boundary.map(p=>dist(p,o)))||1,q=boundary.map(p=>mul(sub(p,o),1/s));
+ let normal=[0,0,0];for(let i=0;i<q.length;i++)normal=add(normal,cross(q[i],q[(i+1)%q.length]));normal=unit(normal);
+ if(len(normal)<.5)return null;
+ const ref=Math.abs(normal[0])<.8?[1,0,0]:[0,1,0],u=unit(cross(ref,normal)),v=cross(normal,u);
+ const p=q.map(x=>[dot(x,u),dot(x,v)]),orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ for(let i=0;i<p.length;i++)for(let j=i+2;j<p.length;j++){if(i===0&&j===p.length-1)continue;let a=p[i],b=p[(i+1)%p.length],c=p[j],d=p[(j+1)%p.length];if(orient(a,b,c)*orient(a,b,d)<-1e-13&&orient(c,d,a)*orient(c,d,b)<-1e-13)return null;}
+ return p;
+}
+function referenceMesh(name,edges,n){
+ const boundary=sample(edges,Math.max(128,n)).points;
+ function grid(fn,steps,label){
+  const v=[],faces=[],id=(i,j)=>j*(steps+1)+i;
+  for(let j=0;j<=steps;j++)for(let i=0;i<=steps;i++)v.push(fn(i/steps,j/steps));
+  for(let j=0;j<steps;j++)for(let i=0;i<steps;i++)for(const t of [[id(i,j),id(i+1,j),id(i+1,j+1)],[id(i,j),id(i+1,j+1),id(i,j+1)]])if(len(cross(sub(v[t[1]],v[t[0]]),sub(v[t[2]],v[t[0]])))>1e-12)faces.push(t);
+  return {v,faces,boundary,edges,label};
+ }
+ const steps=Math.max(40,n);
+ if(name==="Sphere octant"){
+  const distance=p=>{const q=p.map(x=>Math.max(0,x));if(len(q)>1e-12)return dist(p,unit(q));let i=0;for(let j=1;j<3;j++)if(p[j]>p[i])i=j;return dist(p,[0,1,2].map(j=>+(i===j)));};
+  return {distance,label:"Analytic unit sphere octant"};
+ }
+ if(name==="Cylinder"){
+  const distance=([x,y,z])=>{const r=[Math.max(0,x),Math.max(0,y)];let q=len(r)>1e-12?unit(r):x>=y?[1,0]:[0,1];return Math.hypot(x-q[0],y-q[1],z-Math.max(-.65,Math.min(.65,z)));};
+  return {distance,label:"Analytic unit quarter-cylinder"};
+ }
+ if(name==="Concave"){
+  const v=edges.map(e=>e[0]),p=projectedBoundary(v),faces=p&&polygonTriangulation(p);
+  if(!faces)throw Error("Planar reference triangulation failed");
+  return {v,faces,boundary,edges,label:"Planar trimmed NURBS region"};
+ }
+ // Rational quadratic subarcs of each exact three-point circle.
+ // Coons blending of piecewise rational edges is itself piecewise rational
+ // tensor-product geometry. Straight boundaries give the bilinear saddle.
+ function rationalEdge(e){
+  if(e.length===2)return t=>mix(e[0],e[1],t);
+  const count=8,arcs=[];
+  for(let k=0;k<count;k++){
+   const a=curve(e,k/count),b=curve(e,(k+1)/count),m=curve(e,(k+.5)/count),mid=mix(a,b,.5),L=dist(a,b)*.5,sag=dist(mid,m),w=(L*L-sag*sag)/Math.max(1e-30,L*L+sag*sag);
+   if(w<=1e-8)throw Error("Reference rational arc too wide");
+   arcs.push({a,b,w,c:mul(sub(mul(m,1+w),mid),1/w)});
+  }
+  return t=>{const k=Math.min(count-1,Math.floor(t*count)),s=t*count-k,r=1-s,{a,b,w,c}=arcs[k];return mul(add(add(mul(a,r*r),mul(c,2*w*r*s)),mul(b,s*s)),1/(r*r+2*w*r*s+s*s));};
+ }
+ if(name==="Saddle"||name==="Four-edge curved"){
+  const E=edges.map(rationalEdge),[a,b,c,d]=edges.map(e=>e[0]);
+  return grid((u,v)=>sub(add(mix(E[0](u),E[2](1-u),v),mix(E[3](1-v),E[1](v),u)),mix(mix(a,b,u),mix(d,c,u),v)),steps,name==="Saddle"?"Bilinear NURBS surface":"Rational four-edge Coons surface");
+ }
+ // Actual non-rational cubic B-spline patch (a NURBS with unit weights):
+ // least-squares boundary samples + second-difference fairness. The
+ // 9x9 control net is derived solely for this independent reference.
+ const C=9,P=3,D=C*C,knots=Array.from({length:C+P+1},(_,i)=>i<=P?0:i>=C?1:(i-P)/(C-P));
+ function basis(t){
+  if(t>=1)return Array.from({length:C},(_,i)=>+(i===C-1));
+  let a=Array.from({length:C+P},(_,i)=>+(knots[i]<=t&&t<knots[i+1]));
+  for(let k=1;k<=P;k++)a=a.slice(0,-1).map((_,i)=>{const l=knots[i+k]-knots[i],r=knots[i+k+1]-knots[i+1];return (l?(t-knots[i])/l*a[i]:0)+(r?(knots[i+k+1]-t)/r*a[i+1]:0);});
+  return a;
+ }
+ const A=Array.from({length:D},()=>Array(D).fill(0)),B=Array.from({length:3},()=>Array(D).fill(0));
+ function addRow(entries,target,weight){for(const [i,x] of entries){for(const [j,y] of entries)A[i][j]+=weight*x*y;for(let k=0;k<3;k++)B[k][i]+=weight*x*target[k];}}
+ function row(u,v){const x=basis(u),y=basis(v),r=[];for(let j=0;j<C;j++)for(let i=0;i<C;i++)if(x[i]*y[j])r.push([j*C+i,x[i]*y[j]]);return r;}
+ for(let e=0;e<4;e++)for(let k=0;k<=96;k++){const t=k/96,[u,v]=[[t,0],[1,t],[1-t,1],[0,1-t]][e];addRow(row(u,v),curve(edges[e],t),10);}
+ for(let j=0;j<C;j++)for(let i=0;i<C;i++){
+  const k=j*C+i;
+  if(i>0&&i<C-1)addRow([[k-1,1],[k,-2],[k+1,1]],[0,0,0],.07);
+  if(j>0&&j<C-1)addRow([[k-C,1],[k,-2],[k+C,1]],[0,0,0],.07);
+  if(i<C-1&&j<C-1)addRow([[k,1],[k+1,-1],[k+C,-1],[k+C+1,1]],[0,0,0],.14);
+ }
+ for(let i=0;i<D;i++)A[i][i]+=1e-9;
+ const coeff=B.map(b=>solve(A,b));if(coeff.some(c=>!c))throw Error("Reference B-spline fit failed");
+ return grid((u,v)=>{const r=row(u,v);return coeff.map(c=>r.reduce((s,[i,w])=>s+c[i]*w,0));},steps,"Fitted bicubic NURBS patch (not Rhino Patch)");
+}
+// Exact nearest distance to triangle mesh, accelerated by a bounding-box tree.
+function distanceTree(models){
+ const triangles=[];for(const m of models)for(const f of m.faces){
+  const p=f.map(i=>m.v[i]);if(p.some(q=>!q||q.some(x=>!Number.isFinite(x))))continue;
+  const lo=[0,1,2].map(k=>Math.min(...p.map(q=>q[k]))),hi=[0,1,2].map(k=>Math.max(...p.map(q=>q[k])));
+  triangles.push({p,lo,hi,center:mul(add(lo,hi),.5)});
+ }
+ function build(t){
+  const lo=[0,1,2].map(k=>Math.min(...t.map(x=>x.lo[k]))),hi=[0,1,2].map(k=>Math.max(...t.map(x=>x.hi[k]))),span=sub(hi,lo);
+  if(t.length<=12)return {lo,hi,t};
+  const axis=span.indexOf(Math.max(...span));t.sort((a,b)=>a.center[axis]-b.center[axis]);const mid=Math.floor(t.length/2);return {lo,hi,children:[build(t.slice(0,mid)),build(t.slice(mid))]};
+ }
+ if(!triangles.length)throw Error("Empty surface mesh");
+ const root=build(triangles),lower=(p,b)=>p.reduce((s,x,i)=>s+Math.max(0,b.lo[i]-x,x-b.hi[i])**2,0);
+ const segmentDistance=(p,a,b)=>{const d=sub(b,a),l=dot(d,d),t=l?Math.max(0,Math.min(1,dot(sub(p,a),d)/l)):0;return dist(p,add(a,mul(d,t)));};
+ return p=>{let best=Infinity;function visit(node){if(lower(p,node)>=best*best)return;
+   if(node.t){for(const {p:[a,b,c]} of node.t){let d=triDist(p,a,b,c);if(!Number.isFinite(d)||len(cross(sub(b,a),sub(c,a)))<1e-14)d=Math.min(segmentDistance(p,a,b),segmentDistance(p,b,c),segmentDistance(p,c,a));best=Math.min(best,d);}return;}
+   const [a,b]=node.children;if(lower(p,a)<=lower(p,b)){visit(a);visit(b);}else{visit(b);visit(a);}
+  }visit(root);return best;};
+}
+// Consistent vertex-based RMS sampling; no reference geometry feeds the BG solver.
+function sampledRms(models,distance){let sum=0,count=0;for(const m of models)for(const p of m.v){const d=distance(p);if(!Number.isFinite(d))throw Error("Invalid deviation");sum+=d*d;count++;}return Math.sqrt(sum/Math.max(1,count));}
+function boundarySize(edges){const p=sample(edges,512).points;return Math.hypot(...[0,1,2].map(i=>Math.max(...p.map(q=>q[i]))-Math.min(...p.map(q=>q[i]))))||1;}
+function referenceError(model,reference,size){return 100*sampledRms([model],reference.distance||distanceTree([reference]))/size;}
+function splitError(original,children,size){const a=sampledRms([original],distanceTree(children)),b=sampledRms(children,distanceTree([original]));return 100*Math.sqrt((a*a+b*b)/2)/size;}
+function quadricFit(boundary){
+ const origin=avg(boundary),scale=Math.max(...boundary.map(p=>dist(p,origin)))||1,ps=boundary.map(p=>mul(sub(p,origin),1/scale)),d=10;
+ const feature=([x,y,z])=>[x*x,y*y,z*z,Math.SQRT2*x*y,Math.SQRT2*x*z,Math.SQRT2*y*z,x,y,z,1];
+ const A=Array.from({length:d},()=>Array(d).fill(0)),V=Array.from({length:d},(_,i)=>Array.from({length:d},(_,j)=>+(i===j)));
+ for(const p of ps){const r=feature(p);for(let i=0;i<d;i++)for(let j=0;j<d;j++)A[i][j]+=r[i]*r[j]/ps.length;}
+ for(let k=0;k<1500;k++){let p=0,q=1,max=0;for(let i=0;i<d;i++)for(let j=i+1;j<d;j++)if(Math.abs(A[i][j])>max){max=Math.abs(A[i][j]);p=i;q=j;}if(max<1e-14)break;
+  const theta=.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),c=Math.cos(theta),s=Math.sin(theta),ap=A[p][p],aq=A[q][q],b=A[p][q];
+  for(let i=0;i<d;i++)if(i!==p&&i!==q){let x=A[i][p],y=A[i][q];A[i][p]=A[p][i]=c*x-s*y;A[i][q]=A[q][i]=s*x+c*y;}
+  A[p][p]=c*c*ap-2*s*c*b+s*s*aq;A[q][q]=s*s*ap+2*s*c*b+c*c*aq;A[p][q]=A[q][p]=0;
+  for(let i=0;i<d;i++){let x=V[i][p],y=V[i][q];V[i][p]=c*x-s*y;V[i][q]=s*x+c*y;}
+ }
+ const order=Array.from({length:d},(_,i)=>i).sort((i,j)=>A[i][i]-A[j][j]),coeff=V.map(r=>r[order[0]]);
+ const gap=A[order[1]][order[1]],top=A[order.at(-1)][order.at(-1)];
+ function implicit(p){return dot(feature(p),coeff);}
+ function gradient([x,y,z]){return [2*coeff[0]*x+Math.SQRT2*(coeff[3]*y+coeff[4]*z)+coeff[6],2*coeff[1]*y+Math.SQRT2*(coeff[3]*x+coeff[5]*z)+coeff[7],2*coeff[2]*z+Math.SQRT2*(coeff[4]*x+coeff[5]*y)+coeff[8]];}
+ const error=Math.max(...ps.map(p=>Math.abs(implicit(p))/Math.max(1e-12,len(gradient(p)))));
+ if(gap<1e-7*top||!Number.isFinite(error)||error>1e-5)return {accepted:false,error,reason:gap<1e-7*top?"boundary does not uniquely determine a quadric":"boundary not co-quadric"};
+ function project(p){let x=mul(sub(p,origin),1/scale);for(let i=0;i<60;i++){let F=implicit(x),g=gradient(x),gg=dot(g,g);if(Math.abs(F)<1e-12)break;if(gg<1e-14)return null;let step=mul(g,F/gg);if(len(step)>1)step=unit(step);x=sub(x,step);}return Math.abs(implicit(x))<1e-8?add(origin,mul(x,scale)):null;}
+ return {accepted:true,error,project};
+}
+// Fit a quadratic height field in a boundary-derived orthonormal frame.
+// The exact implicit quadric remains the first stage; this guide extends it
+// to ambiguous and non-co-quadric boundaries without using preset labels.
+function quadraticGuide(boundary){
+ const N=boundary.length,origin=avg(boundary),scale=Math.max(...boundary.map(p=>dist(p,origin)))||1,points=boundary.map(p=>mul(sub(p,origin),1/scale));
+ let normal=[0,0,0];for(let i=0;i<N;i++)normal=add(normal,cross(points[i],points[(i+1)%N]));normal=unit(normal);
+ if(len(normal)<.5)return null;
+ const ref=Math.abs(normal[0])<.8?[1,0,0]:[0,1,0],u=unit(cross(ref,normal)),v=cross(normal,u),xyz=points.map(p=>[dot(p,u),dot(p,v),dot(p,normal)]);
+ const f=(x,y)=>[1,x,y,x*x,Math.SQRT2*x*y,y*y];
+ const rows=xyz.map(([x,y])=>f(x,y));
+ function fit(weights,prior,ridge){
+  const A=Array.from({length:6},()=>Array(6).fill(0)),b=Array(6).fill(0),sum=weights.reduce((a,b)=>a+b,0)||1;
+  for(let k=0;k<N;k++){const r=rows[k],w=weights[k]/sum,z=xyz[k][2];for(let i=0;i<6;i++){b[i]+=w*r[i]*z;for(let j=0;j<6;j++)A[i][j]+=w*r[i]*r[j];}}
+  for(let i=0;i<6;i++){const r=i<3?1e-8:ridge;A[i][i]+=r;if(prior)b[i]+=r*prior[i];}
+  return solve(A,b)||[0,0,0,0,0,0];
+ }
+ const global=fit(Array(N).fill(1),null,1e-4);
+ const height=(p,c=global)=>dot(f(dot(p,u),dot(p,v)),c);
+ // Fourier extension of boundary samples, including scalar guide heights.
+ // The subtraction exactly cancels guide displacement at sampled rim points.
+ function fourier(values){
+  const coeff=[];for(let k=0;k<=N/2;k++){let a=0,b=0;for(let j=0;j<N;j++){const t=2*Math.PI*k*j/N;a+=values[j]*Math.cos(t);b+=values[j]*Math.sin(t);}const w=(k===0||2*k===N?1:2)/N;coeff.push([a*w,b*w]);}
+  return (x,y,dx=0,dy=0)=>{let sum=0,re=1,im=0,d=dx+dy;for(let k=d;k<coeff.length;k++){let a=re,b=im;if(dy%4===1)[a,b]=[-b,a];if(dy%4===2)[a,b]=[-a,-b];if(dy%4===3)[a,b]=[b,-a];let w=1;for(let j=0;j<d;j++)w*=k-j;sum+=w*(coeff[k][0]*a+coeff[k][1]*b);[re,im]=[re*x-im*y,re*y+im*x];}return sum;};
+ }
+ const base=[0,1,2].map(i=>fourier(points.map(p=>p[i])));
+ const hg=fourier(points.map(p=>height(p)));
+ function point(x,y){
+  const p=base.map(fn=>fn(x,y)),q=height(p)-hg(x,y);
+  return add(origin,mul(add(p,mul(normal,q)),scale));
+ }
+ const residual=Math.max(...points.map(p=>Math.abs(dot(p,normal)-height(p))));
+ return {point,normal,residual};
+}
+function plateauRelax(v,faces,free,iterations){
+ let x=v.map(p=>p.slice()),initial;
+ const characteristic=Math.max(...x.map(p=>dist(p,x[0])))||1;
+ function energy(p,gradient=false){
+  let total=0;const g=gradient?p.map(()=>[0,0,0]):null;
+  for(const [i,j,k] of faces){const a=p[i],b=p[j],c=p[k],N=cross(sub(b,a),sub(c,a)),l=len(N);total+=l*.5;if(g&&l>1e-14){const n=mul(N,.5/l);if(i<free)g[i]=add(g[i],cross(sub(b,c),n));if(j<free)g[j]=add(g[j],cross(sub(c,a),n));if(k<free)g[k]=add(g[k],cross(sub(a,b),n));}}
+  return {total,g};
+ }
+ initial=energy(x).total;let current=initial,it=0,status="iteration limit",step=.2;
+ for(;it<iterations;it++){
+  const {g}=energy(x,true),norm=g.slice(0,free).reduce((s,p)=>s+dot(p,p),0);if(norm<1e-16*characteristic**2){status="gradient tolerance";break;}
+  let candidate,value,alpha=Math.min(2,step*1.25),ok=false;
+  for(let j=0;j<25;j++){candidate=x.map((p,i)=>i<free?sub(p,mul(g[i],alpha)):p);value=energy(candidate).total;if(value<=current-1e-4*alpha*norm){ok=true;break;}alpha*=.5;}
+  if(!ok){status="line search stalled";break;}
+  const delta=current-value;x=candidate;current=value;step=alpha;if(delta<1e-10*Math.max(1,initial)){status="area tolerance";it++;break;}
+ }
+ return {v:x,areaStats:{initial,final:current,iterations:it,status}};
+}
+function mesh(edges,method,n=48,rings=9){
+ const sampled=sample(edges,n),boundary=sampled.points,center=avg(boundary),vertices=[center],faces=[],idx=(r,i)=>1+(r-1)*n+(i+n)%n;
+ for(let r=1;r<=rings;r++)for(let i=0;i<n;i++)vertices.push(mix(center,boundary[i],r/rings));
+ for(let i=0;i<n;i++)faces.push([0,idx(1,i),idx(1,i+1)]);
+ for(let r=1;r<rings;r++)for(let i=0;i<n;i++){let a=idx(r,i),b=idx(r,i+1),c=idx(r+1,i),d=idx(r+1,i+1);faces.push([a,c,d],[a,d,b]);}
+ const adj=vertices.map(()=>new Set());for(const f of faces)for(let i=0;i<3;i++){let a=f[i],b=f[(i+1)%3];adj[a].add(b);adj[b].add(a);}
+ const neighbors=adj.map(a=>[...a]),free=1+(rings-1)*n;
+ const lap=(v,i)=>sub(avg(neighbors[i].map(j=>v[j])),v[i]);
+ let v=vertices;
+ // Harmonic discrete Dirichlet relaxation.
+ for(let k=0;k<180;k++)v=v.map((p,i)=>i<free?mix(p,avg(neighbors[i].map(j=>v[j])),.8):p);
+ let stats=null,solver=null,skeleton=null,skeletonDescription=null,quadric=null,algebraic=null,areaStats=null;
+ const uniform=diskTriangulation(n);
+ if(method==='plateau'){const r=plateauRelax(v,faces,free,n<=24?300:n>=72?1000:600);v=r.v;areaStats=r.areaStats;}
+ const extended=method==='quadric-global';
+ if(extended){
+  const fit=quadricFit(boundary);quadric={accepted:fit.accepted,error:fit.error,reason:fit.reason||''};
+  if(fit.accepted){const radial=v.map((p,i)=>i<free?fit.project(p):p),display=uniform.p.map((p,i)=>i<n?boundary[i]:fit.project(radialPoint(p,v,n,rings,idx)));if([...radial,...display].some(p=>!p||p.some(x=>!Number.isFinite(x)))){quadric.accepted=false;quadric.reason='projection failed';}else return {v:display,faces:uniform.faces,radialV:radial,boundary,n,rings,idx,edges,locations:sampled.locations,stats,skeleton,skeletonDescription,quadric,evaluate:(x,y)=>fit.project(radialPoint([x,y],v,n,rings,idx))};}
+ }
+ if(extended){
+  const guide=quadraticGuide(boundary);
+  if(guide){quadric={...quadric,extension:method,guideResidual:guide.residual};
+   solver={point:(x,y)=>guide.point(x,y)};
+   v[0]=solver.point(0,0);for(let r=1;r<rings;r++)for(let i=0;i<n;i++){const t=2*Math.PI*i/n;v[idx(r,i)]=solver.point(r/rings*Math.cos(t),r/rings*Math.sin(t));}stats=solver.stats||null;
+  }else quadric.reason+='; quadratic graph frame unavailable';
+ }
+ const radialV=v;
+ const display=uniform.p.map((p,i)=>i<n?boundary[i]:solver?solver.point(p[0],p[1]):radialPoint(p,radialV,n,rings,idx));
+ return {v:display,faces:uniform.faces,radialV,boundary,n,rings,idx,edges,locations:sampled.locations,stats,skeleton,skeletonDescription,quadric,algebraic,areaStats,evaluate:solver?solver.point:(x,y)=>radialPoint([x,y],radialV,n,rings,idx)};
+}
+const arc3=(a,b)=>[a,unit(add(a,b)),b], line=(a,b)=>[a,b],loop=p=>p.map((a,i)=>line(a,p[(i+1)%p.length]));
+function shape(name){
+ const X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
+ if(name==="Sphere octant")return [arc3(X,Y),arc3(Y,Z),arc3(Z,X)];
+ if(name==="Cylinder"){let a=[1,0,-.65],b=[0,1,-.65],c=[0,1,.65],d=[1,0,.65];return [[a,[Math.SQRT1_2,Math.SQRT1_2,-.65],b],[b,c],[c,[Math.SQRT1_2,Math.SQRT1_2,.65],d],[d,a]];}
+ if(name==="Four-edge curved")return [[[-1,-1,0],[0,-1.15,.45],[1,-1,.1]],[[1,-1,.1],[1.2,0,-.2],[1,1,.65]],[[1,1,.65],[0,1.15,1.1],[-1,1,.15]],[[-1,1,.15],[-1.25,0,.4],[-1,-1,0]]];
+ if(name==="Saddle")return loop([[-1,-1,.6],[1,-1,-.6],[1,1,.6],[-1,1,-.6]]);
+ if(name==="Concave")return loop([[-1,-1,0],[1,-1,0],[1,-.2,0],[-.2,-.2,0],[-.2,1,0],[-1,1,0]]);
+ return [[[-1,-.4,0],[-.9,-1,.25],[0,-.85,.45]],[[0,-.85,.45],[.9,-.75,0],[1,.1,.7]],[[1,.1,.7],[.55,.65,1],[0,.9,.25]],[[0,.9,.25],[-.8,.8,-.3],[-1,-.4,0]]];
+}
+function split(m,angle){const {n,rings,idx,radialV:v,edges,locations}=m;let a=Math.floor(angle*n)%n,b=(a+n/2)%n;
+ // Sample the evaluator rather than interpolating the display triangles.
+ const ca=2*Math.PI*a/n,axis=[Math.cos(ca),Math.sin(ca)],start=m.boundary[a],end=m.boundary[b],scale=Math.max(...m.boundary.map(p=>dist(p,avg(m.boundary))))||1;
+ const at=t=>{if(t===0)return start;if(t===1)return end;const r=1-2*t,p=m.evaluate(r*axis[0],r*axis[1]);if(!p||p.some(x=>!Number.isFinite(x)))throw Error("Cut evaluation failed");return p;};
+ // Use the same point-only curve evaluator for error control. If a line
+ // or three-point circular arc suffices it is preferred; otherwise refine.
+ let cut=[at(0),at(1)],residual=Infinity;
+ for(const count of [2,3,9,17,33,65,129,257,513,1025]){
+  cut=Array.from({length:count},(_,i)=>at(i/(count-1)));
+  residual=0;for(let i=0;i<count-1;i++)for(const q of [.25,.5,.75]){
+   const t=(i+q)/(count-1),p=at(t),c=curve(cut,t);
+   residual=Math.max(residual,dist(p,c));}
+  if(residual<=2e-6*scale)break;
+ }
+ m.cutInfo={points:cut.length,error:residual,tolerance:2e-6*scale,met:residual<=2e-6*scale};
+ function fragment(e,lo,hi){if(hi-lo<1e-10)return null;if(lo<1e-10&&hi>1-1e-10)return e;if(e.length===2)return [curve(e,lo),curve(e,hi)];const count=e.length===3?3:Math.max(3,Math.ceil((hi-lo)*(e.length-1))*3+1);return Array.from({length:count},(_,k)=>curve(e,lo+(hi-lo)*k/(count-1)));}
+ function side(from,to){let start=locations[from],end=locations[to],out=[],k=start.edge,lo=start.t;for(let i=0;i<=edges.length;i++){let last=k===end.edge&&(i>0||end.t>=lo),hi=last?end.t:1,p=fragment(edges[k],lo,hi);if(p)out.push(p);if(last)break;k=(k+1)%edges.length;lo=0;}return out;}
+ return [[...side(a,b),[...cut].reverse()],[...side(b,a),cut]];
+}
+function triDist(p,a,b,c){const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);if(d1<=0&&d2<=0)return dist(p,a);const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return dist(p,b);const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return dist(p,add(a,mul(ab,d1/(d1-d3))));const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return dist(p,c);const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return dist(p,add(a,mul(ac,d2/(d2-d6))));const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0)return dist(p,mix(b,c,(d4-d3)/(d4-d3+d5-d6)));const norm=cross(ab,ac);return len(norm)<1e-12?Math.min(dist(p,a),dist(p,b),dist(p,c)):Math.abs(dot(ap,unit(norm)));}
+function deviation(from,to){let max=0,sum=0,count=0;for(const m of from){const stride=Math.max(1,Math.floor(m.v.length/120));for(let i=0;i<m.v.length;i+=stride){let d=Infinity;for(const t of to)for(const f of t.faces)d=Math.min(d,triDist(m.v[i],...f.map(j=>t.v[j])));max=Math.max(max,d);sum+=d*d;count++;}}return {max,rms:Math.sqrt(sum/count)};}
+return {curve,shape,mesh,split,deviation,dist,sub,add,mul,dot,cross,unit,len,avg,diskTriangulation,radialPoint,referenceMesh,boundarySize,referenceError,splitError,distanceTree};
+}
+(function ui(){
+const K=kernel(),$=id=>document.getElementById(id),canvas=$("view"),ctx=canvas.getContext("2d");
+const SHAPES=["Sphere octant","Cylinder","Saddle","Concave","Four-edge curved","Freeform"];
+const METHODS=[
+ ["quadric-global","Quadric · global correction","Fits one implicit quadratic equation to the sampled 3D boundary. If a unique compatible quadric is found, the interior is projected onto it. Otherwise, it fits a regularised quadratic height field in a boundary-derived frame and adds its curvature to a Fourier-interpolated disk, subtracting the corresponding rim displacement so that the sampled boundary stays fixed.","Exact compatible quadrics can reproduce spherical and cylindrical geometry. The corrected graph is an approximation for other boundaries; steep or folded geometry can be problematic. Each split child independently repeats the construction, so a tangent discontinuity can still occur."],
+ ["plateau","Plateau · minimal area","Starts from a discrete harmonic fill, then moves the interior vertices to reduce total triangle area using gradient descent and backtracking. Boundary vertices remain fixed. The resulting mesh is evaluated by piecewise-linear interpolation.","A useful minimum-area reference for cutting consistency, not a general curved-surface reconstruction. It tends to flatten convex boundaries and need not recover a sphere or cylinder. The discrete optimisation is not guaranteed to reach the global minimum."]
+];
+let selected="quadric-global",yaw=-.72,pitch=.45,zoom=1,frame=0,timer=0,worker=null,workerUrl=null,generation=0,active=null,all=false,config=null;
+const pointers=new Map(),cache=new Map(),cells=new Map(),rows=new Map(),total=SHAPES.length*METHODS.length;
+const key=(method,name)=>method+"|"+name;
+const fmt=v=>!Number.isFinite(v)?"—":v===0?"0.00%":v<.01?"<0.01%":v.toFixed(2)+"%";
+// Absolute thresholds (percentage points), not relative row rankings.
+function scoreColor(v){
+ if(!Number.isFinite(v)||v<0)return "";
+ const stops=[[0,143,48,48,.32],[.1,143,48,48,.32],[.5,120,48,48,.24],[2,44,65,50,.24],[5,4,65,51,.36]];
+ let j=1;while(j<stops.length-1&&v>stops[j][0])j++;
+ const a=stops[j-1],b=stops[j],t=Math.max(0,Math.min(1,(v-a[0])/(b[0]-a[0]))),p=a.slice(1).map((x,i)=>x+(b[i+1]-x)*t);
+ return "hsl("+p[0].toFixed(1)+" "+p[1].toFixed(1)+"% "+p[2].toFixed(1)+"% / "+p[3].toFixed(3)+")";
+}
+function showInfo(method){const m=METHODS.find(x=>x[0]===method);if(!m)return;$("infoTitle").textContent=m[1];$("infoBody").textContent=m[2];$("infoLimit").textContent=m[3];$("algorithmInfo").showModal();}
+function computeTask(){
+ const K=kernel(),refs=new Map();
+ self.onmessage=({data:d})=>{
+  const {id,method,name,n,cut}=d,t0=performance.now(),ring=Math.max(5,Math.round(n/6)),edges=K.shape(name);
+  const serial=m=>{const {idx,radialV,evaluate,...rest}=m;return rest;};
+  try{
+   const original=K.mesh(edges,method,n,ring),size=K.boundarySize(edges);
+   const rk=name+"|"+n;if(!refs.has(rk))refs.set(rk,K.referenceMesh(name,edges,n));
+   const ref=refs.get(rk),reference=K.referenceError(original,ref,size);
+   let children=[],split=null,splitProblem=null;
+   try{children=K.split(original,cut).map(e=>K.mesh(e,method,n,ring));split=K.splitError(original,children,size);}catch(e){splitProblem=String(e);}
+   self.postMessage({id,method,name,original:serial(original),children:children.map(serial),reference,split,splitProblem,referenceLabel:ref.label,elapsed:performance.now()-t0});
+  }catch(e){self.postMessage({id,method,name,error:String(e)});}
+ };
+}
+function createWorker(){
+ if(!workerUrl)workerUrl=URL.createObjectURL(new Blob([kernel.toString(),"\n(",computeTask.toString(),")();"],{type:"text/javascript"}));
+ worker=new Worker(workerUrl);const current=worker;
+ worker.onmessage=({data:r})=>{if(worker!==current||r.id!==generation||!active||active.method!==r.method||active.name!==r.name)return;cache.set(key(r.method,r.name),r);active=null;refresh();pump();};
+ worker.onerror=e=>{if(worker!==current)return;if(active){const {method,name}=active;cache.set(key(method,name),{method,name,error:e.message||"Worker failed"});}active=null;worker.terminate();worker=null;refresh();pump();};
+}
+function pump(){
+ if(active)return;
+ const order=[selected,...(all?METHODS.map(m=>m[0]).filter(m=>m!==selected):[])];
+ for(const method of order)for(const name of SHAPES)if(!cache.has(key(method,name))){
+  if(!worker)createWorker();active={method,name};worker.postMessage({id:generation,method,name,...config});refresh();return;
+ }
+ refresh();
+}
+function setConfig(){
+ const next={n:+$("resolution").value,cut:+$("cut").value};
+ if(config&&config.n===next.n&&config.cut===next.cut)return;
+ generation++;if(worker){worker.terminate();worker=null;}active=null;cache.clear();all=false;config=next;refresh();pump();
+}
+function choose(method){selected=method;refresh();pump();}
+function initTable(){
+ const h=$("head"),r1=document.createElement("tr"),r2=document.createElement("tr"),a=document.createElement("th");a.textContent="Algorithm";a.rowSpan=2;a.scope="col";r1.append(a);
+ for(const name of SHAPES){const t=document.createElement("th");t.colSpan=2;t.scope="colgroup";t.className="groupstart";t.textContent=name;r1.append(t);for(const [i,label] of ["Ref %","Cut %"].entries()){const th=document.createElement("th");th.scope="col";th.className=i===0?"groupstart":"";th.textContent=label;r2.append(th);}}
+ h.append(r1,r2);
+ for(const [method,label] of METHODS){
+  const tr=document.createElement("tr"),td=document.createElement("td"),btn=document.createElement("button");btn.className="rowbutton";btn.textContent=label;btn.type="button";btn.onclick=e=>{e.stopPropagation();choose(method);};const wrap=document.createElement("div"),info=document.createElement("button");wrap.className="algorithmcell";info.className="infobtn";info.type="button";info.title="About "+label;info.setAttribute("aria-label","About "+label);info.setAttribute("aria-haspopup","dialog");info.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>';info.onclick=e=>{e.stopPropagation();showInfo(method);};wrap.append(btn,info);td.append(wrap);tr.append(td);tr.onclick=()=>choose(method);rows.set(method,{tr,btn});
+  for(const name of SHAPES){const pair=[];for(let i=0;i<2;i++){const cell=document.createElement("td");cell.className=i===0?"groupstart empty":"empty";cell.textContent="—";tr.append(cell);pair.push(cell);}cells.set(key(method,name),pair);}
+  $("rows").append(tr);
+ }
+}
+function refresh(){
+ const count=cache.size,fail=[...cache.values()].filter(r=>r.error||r.splitProblem).length,selectedResults=SHAPES.map(n=>cache.get(key(selected,n))),ready=selectedResults.filter(r=>r?.original),method=METHODS.find(m=>m[0]===selected);
+ for(const [m,{tr,btn}] of rows){tr.classList.toggle("selected",m===selected);btn.setAttribute("aria-pressed",String(m===selected));}
+ // Mark the lowest currently available scores, ties included.
+ for(const name of SHAPES)for(const [i,field] of ["reference","split"].entries()){
+  const values=METHODS.map(([m])=>cache.get(key(m,name))?.[field]).filter(Number.isFinite),best=values.length?Math.min(...values):Infinity;
+  for(const [m] of METHODS){const r=cache.get(key(m,name)),td=cells.get(key(m,name))[i],v=r?.[field],pending=active?.method===m&&active?.name===name,problem=r?.error||(i===1?r?.splitProblem:null);
+   td.textContent=problem?"Error":Number.isFinite(v)?fmt(v):pending?"…":"—";
+   td.className=(i===0?"groupstart ":"")+(problem?"bad":Number.isFinite(v)?(values.length>1&&Math.abs(v-best)<1e-10?"best":""):"empty");
+   td.style.backgroundColor=problem?"":scoreColor(v);
+   td.title=problem||(!Number.isFinite(v)?"Not computed":i===0?r.referenceLabel+" · RMS / boundary diagonal: "+v.toPrecision(5)+"%": "Independent child rebuild · RMS / boundary diagonal: "+v.toPrecision(5)+"%"+(r.original?.cutInfo?" · Cut interpolation "+(r.original.cutInfo.met?"within tolerance":"sampling cap reached")+" ("+r.original.cutInfo.points+" points)":""));
+  }
+ }
+ $("selected").textContent=method[1];
+ const triangles=ready.reduce((s,r)=>s+r.original.faces.length+r.children.reduce((a,c)=>a+c.faces.length,0),0),ms=ready.reduce((s,r)=>s+r.elapsed,0);
+ $("summary").textContent=ready.length+" / "+SHAPES.length+" shapes · "+triangles.toLocaleString()+" triangles · "+(ms/1000).toFixed(2)+" s compute";
+ $("status").textContent=count+" / "+total+" computed"+(fail?" · "+fail+" errors":"")+(active?" · working":"");
+ $("computeAll").disabled=all&&!!active||count===total&&fail===0;
+ $("computeAll").textContent=all&&active?"Computing all…":count===total?(fail?"Retry errors":"All computed"):"Compute all";
+ requestDraw();
+}
+function project(p,x,y,s,center){let [a,b,c]=K.sub(p,center);let u=Math.cos(yaw)*a-Math.sin(yaw)*b,v=Math.sin(yaw)*a+Math.cos(yaw)*b;return [x+s*u,y-s*(Math.cos(pitch)*c-Math.sin(pitch)*v),Math.cos(pitch)*v+Math.sin(pitch)*c];}
+function draw(){
+ const W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
+ const dpr=Math.min(devicePixelRatio||1,1.5,2200/W),bw=Math.max(1,Math.round(W*dpr)),bh=Math.max(1,Math.round(H*dpr));
+ if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const css=getComputedStyle(document.documentElement),ink=css.getPropertyValue("--ink").trim()||"#ddd",muted=css.getPropertyValue("--muted").trim()||"#888",border=css.getPropertyValue("--border").trim()||"#444";
+ const left=184,top=32,pw=(W-left)/SHAPES.length,ph=(H-top)/2,image=ctx.createImageData(bw,bh),pixels=image.data,depth=new Float32Array(bw*bh);depth.fill(-Infinity);
+ const wire=$("wire").checked,light=K.unit([.5,-.7,1]);
+ function normals(m){
+  if(m.normals)return m.normals;
+  const a=m.v.map(()=>[0,0,0]);for(const f of m.faces){const n=K.cross(K.sub(m.v[f[1]],m.v[f[0]]),K.sub(m.v[f[2]],m.v[f[0]]));for(const i of f)a[i]=K.add(a[i],n);}
+  return m.normals=a.map(K.unit);
+ }
+ function raster(a,b,c,na,nb,nc,k,clip){
+  const ax=a[0]*dpr,ay=a[1]*dpr,bx=b[0]*dpr,by=b[1]*dpr,cx=c[0]*dpr,cy=c[1]*dpr;
+  const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(det)<1e-8)return;
+  const x0=Math.max(clip[0],Math.floor(Math.min(ax,bx,cx))),x1=Math.min(clip[2],Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(clip[1],Math.floor(Math.min(ay,by,cy))),y1=Math.min(clip[3],Math.ceil(Math.max(ay,by,cy)));
+  const ha=Math.hypot(bx-cx,by-cy)/Math.abs(det),hb=Math.hypot(cx-ax,cy-ay)/Math.abs(det),hc=Math.hypot(ax-bx,ay-by)/Math.abs(det);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const u=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/det,v=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/det,w=1-u-v;
+   if(u< -1e-7||v< -1e-7||w< -1e-7)continue;
+   const z=u*a[2]+v*b[2]+w*c[2],idx=y*bw+x;if(z<depth[idx])continue;depth[idx]=z;
+   const nx=u*na[0]+v*nb[0]+w*nc[0],ny=u*na[1]+v*nb[1]+w*nc[1],nz=u*na[2]+v*nb[2]+w*nc[2],nlen=Math.hypot(nx,ny,nz)||1;
+   let g=95+105*Math.abs((nx*light[0]+ny*light[1]+nz*light[2])/nlen)+k*22;
+   if(wire){const edge=Math.min(u/(ha||1),v/(hb||1),w/(hc||1));g*=1-.35*Math.max(0,1-edge/(.85*dpr));}
+   const q=idx*4;pixels[q]=pixels[q+1]=pixels[q+2]=g;pixels[q+3]=255;
+  }
+ }
+
+ const panels=[];
+ for(const [i,name] of SHAPES.entries()){
+  const r=cache.get(key(selected,name)),x=left+pw*(i+.5),models=r?.original?[ [r.original],r.children ]:[[],[]],center=r?.original?K.avg(r.original.boundary):[0,0,0],extent=r?.original?Math.max(...r.original.boundary.map(p=>K.dist(p,center)),1e-9):1,s=Math.min(pw,ph)*.37*zoom/extent;
+  for(let j=0;j<2;j++){const y=top+ph*(j+.5),l=left+pw*i,t=top+ph*j,clip=[Math.max(0,Math.round(l*dpr)),Math.max(0,Math.round(t*dpr)),Math.min(bw-1,Math.round((l+pw)*dpr)-1),Math.min(bh-1,Math.round((t+ph)*dpr)-1)];
+   models[j].forEach((m,k)=>{const p=m.v.map(q=>project(q,x,y,s,center)),n=normals(m);for(const f of m.faces)raster(p[f[0]],p[f[1]],p[f[2]],n[f[0]],n[f[1]],n[f[2]],k,clip);});
+   panels.push({r,models:models[j],j,x,y,l,t,s,center});
+  }
+ }
+ ctx.putImageData(image,0,0);
+ ctx.strokeStyle=border;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,0);ctx.lineTo(left,H);ctx.moveTo(0,top);ctx.lineTo(W,top);ctx.moveTo(0,top+ph);ctx.lineTo(W,top+ph);for(let i=1;i<SHAPES.length;i++){const x=left+i*pw;ctx.moveTo(x,0);ctx.lineTo(x,H);}ctx.stroke();
+ ctx.fillStyle=muted;ctx.font="11px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("Original",left/2,top+ph*.5);ctx.fillText("Split",left/2,top+ph*1.5);SHAPES.forEach((name,i)=>ctx.fillText(name,left+pw*(i+.5),top/2));
+ for(const p of panels){
+  const {r,models,j,x,y,l,t,s,center}=p;ctx.save();ctx.beginPath();ctx.rect(l,t,pw,ph);ctx.clip();
+  if(!models.length){ctx.fillStyle=muted;ctx.fillText(r?.error||j===1&&r?.splitProblem?"Error":active?.method===selected&&active?.name===SHAPES[Math.round((l-left)/pw)]?"Computing…":"—",x,y);}
+  for(const m of models){
+   ctx.beginPath();m.boundary.forEach((q,i)=>{const p=project(q,x,y,s,center);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);});ctx.closePath();ctx.strokeStyle=ink;ctx.lineWidth=j?1.15:1.25;ctx.stroke();
+   if($("points").checked)for(const e of m.edges){const stride=Math.max(1,Math.ceil(e.length/32));for(let i=0;i<e.length;i+=stride){const q=project(e[i],x,y,s,center);ctx.beginPath();ctx.arc(q[0],q[1],1.8,0,Math.PI*2);ctx.fillStyle=ink;ctx.fill();}}
+  }
+  ctx.restore();
+ }
+}
+function requestDraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
+function setZoom(value){zoom=Math.max(Math.exp(-1.4),Math.min(Math.exp(2.1),value));$("zoom").value=Math.log(zoom);requestDraw();}
+$("computeAll").onclick=()=>{for(const [k,r] of cache)if(r.error||r.splitProblem)cache.delete(k);all=true;refresh();pump();};
+for(const id of ["resolution","cut"])$(id).addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(setConfig,90);});for(const id of ["wire","points"])$(id).addEventListener("change",requestDraw);
+$("zoom").addEventListener("input",()=>setZoom(Math.exp(+$("zoom").value)));
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);});
+canvas.addEventListener("pointermove",e=>{const prev=pointers.get(e.pointerId);if(!prev)return;const next=[e.clientX,e.clientY];if(pointers.size===2){const other=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(prev[0]-other[0],prev[1]-other[1]),after=Math.hypot(next[0]-other[0],next[1]-other[1]);if(before>1)setZoom(zoom*after/before);}else if(pointers.size===1){yaw-=(next[0]-prev[0])*.009;pitch=Math.max(-1.5,Math.min(1.5,pitch+(next[1]-prev[1])*.009));requestDraw();}pointers.set(e.pointerId,next);});
+for(const ev of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(ev,e=>pointers.delete(e.pointerId));
+canvas.addEventListener("wheel",e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)*.0015));},{passive:false});
+new ResizeObserver(requestDraw).observe(canvas);window.addEventListener("testlab:themechange",requestDraw);$("reset").onclick=()=>{yaw=-.72;pitch=.45;setZoom(1);};$("algorithmInfo").addEventListener("click",e=>{if(e.target===$("algorithmInfo")){const r=$("algorithmInfo").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$("algorithmInfo").close();}});initTable();setConfig();
+})();</script></body></html>

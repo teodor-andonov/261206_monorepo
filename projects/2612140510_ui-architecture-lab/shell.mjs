@@ -1,0 +1,5 @@
+const tabs=[...document.querySelectorAll('[role=tab]')],frames=tabs.map(t=>document.getElementById(t.getAttribute("aria-controls")));
+function theme(){return document.documentElement.dataset.theme||localStorage.getItem("testlab-theme")||"light"}
+function apply(frame){try{const win=frame.contentWindow,doc=frame.contentDocument;if(!doc)return;doc.documentElement.dataset.theme=theme();win.dispatchEvent(new Event("testlab:themechange"));win.postMessage({type:"archbook-lab:theme",theme:theme()},location.origin)}catch{}}
+function activate(i,focus=false){tabs.forEach((tab,n)=>{tab.setAttribute("aria-selected",String(n===i));tab.tabIndex=n===i?0:-1;frames[n].hidden=n!==i});if(i===1&&!frames[i].getAttribute("src"))frames[i].src="02-test/index.html";if(focus)tabs[i].focus();apply(frames[i]);}
+tabs.forEach((t,i)=>{t.onclick=()=>activate(i);t.onkeydown=e=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(e.key)){e.preventDefault();activate(e.key==="Home"?0:e.key==="End"?1:1-i,true)}}});frames.forEach(f=>f.addEventListener("load",()=>apply(f)));window.addEventListener("testlab:themechange",()=>frames.forEach(apply));if(location.hash==="#test02")activate(1);

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "Rhino facade boundaries",
+  "entry": "evaluate.js",
+  "outputType": "facade-boundaries",
+  "references": {
+    "facade": "references/boundaries.3dm"
+  },
+  "output": "Two exact Rhino NURBS edges, with separate display tessellation."
+}

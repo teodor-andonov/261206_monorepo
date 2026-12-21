@@ -1,0 +1,688 @@
+<!doctype html>
+<!-- Penbook editable HTML · format 1. The JSON source is authoritative; generated presentation is refreshed on save. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;unsafe-inline&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courtyard — paged notebook</title>
+<script type="application/json" id="document-source">
+{
+  "format": "penbook",
+  "schemaVersion": 1,
+  "id": "demo-04-paged-notebook",
+  "title": "Courtyard — paged notebook",
+  "metadata": {
+    "tags": [
+      "prototype-01",
+      "courtyard-study",
+      "04-paged-notebook"
+    ]
+  },
+  "root": {
+    "id": "root",
+    "kind": "container",
+    "common": {},
+    "placement": null,
+    "layout": {
+      "type": "flow",
+      "direction": "vertical",
+      "padding": 16,
+      "gap": 24
+    },
+    "extent": {
+      "x": {
+        "mode": "available"
+      },
+      "y": {
+        "mode": "auto"
+      }
+    },
+    "appearance": {
+      "background": "#ffffff"
+    },
+    "children": [
+      {
+        "id": "page-1",
+        "kind": "container",
+        "common": {
+          "name": "Page 1"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fixed",
+              "value": 600
+            },
+            "y": {
+              "mode": "fixed",
+              "value": 800
+            }
+          },
+          "byLayout": {
+            "flow": {}
+          }
+        },
+        "layout": {
+          "type": "grid",
+          "columns": 2,
+          "rows": 4,
+          "gap": 12,
+          "padding": 28
+        },
+        "extent": {
+          "x": {
+            "mode": "fixed",
+            "value": 600
+          },
+          "y": {
+            "mode": "fixed",
+            "value": 800
+          }
+        },
+        "appearance": {
+          "background": "#ffffff",
+          "border": "1px solid #ddd"
+        },
+        "children": [
+          {
+            "id": "page-1-title",
+            "kind": "content",
+            "type": "text",
+            "common": {
+              "name": "Page heading"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 1,
+                  "columnSpan": 2,
+                  "rowSpan": 1
+                }
+              }
+            },
+            "properties": {
+              "fontSize": 20,
+              "color": "#25323b"
+            },
+            "data": {
+              "markdown": "# 01 / Courtyard\n**Design notebook**"
+            }
+          },
+          {
+            "id": "page-1-drawing",
+            "kind": "content",
+            "type": "svg",
+            "common": {
+              "name": "Study diagram"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 2,
+                  "columnSpan": 2,
+                  "rowSpan": 2
+                }
+              }
+            },
+            "properties": {},
+            "data": {
+              "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 360\"\u003e\u003crect x=\"18\" y=\"18\" width=\"564\" height=\"324\" fill=\"#f5f2ec\"/\u003e\u003cpath d=\"M65 270 L65 92 L202 92 L202 62 L506 62 L506 275 L385 275 L385 300 L65 300 Z\" fill=\"#dce1df\" stroke=\"#25323b\" stroke-width=\"3\"/\u003e\u003cpath d=\"M65 170 H506 M202 92 V300 M385 62 V275\" stroke=\"#25323b\" stroke-width=\"2\" fill=\"none\"/\u003e\u003crect x=\"230\" y=\"108\" width=\"128\" height=\"120\" fill=\"#ffffff\" stroke=\"#25323b\" stroke-width=\"2\"/\u003e\u003cpath d=\"M244 122 H344 M244 145 H344 M244 168 H344 M244 191 H344 M244 214 H344\" stroke=\"#92a4ac\" stroke-width=\"2\"/\u003e\u003cpath d=\"M45 325 H555 M45 317 V333 M555 317 V333\" fill=\"none\" stroke=\"#66737b\"/\u003e\u003ctext x=\"250\" y=\"339\" font-size=\"12\" fill=\"#66737b\"\u003eCOURTYARD PLAN\u003c/text\u003e\u003cpath d=\"M544 52 V24 L537 35 M544 24 L551 35\" stroke=\"#25323b\" fill=\"none\" stroke-width=\"2\"/\u003e\u003ctext x=\"540\" y=\"18\" font-size=\"10\"\u003eN\u003c/text\u003e\u003c/svg\u003e"
+            }
+          },
+          {
+            "id": "page-1-notes",
+            "kind": "content",
+            "type": "text",
+            "common": {
+              "name": "Notes"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 4,
+                  "columnSpan": 2,
+                  "rowSpan": 1
+                }
+              }
+            },
+            "properties": {
+              "fontSize": 15
+            },
+            "data": {
+              "markdown": "## Observations\nPerimeter circulation and a central garden."
+            }
+          }
+        ]
+      },
+      {
+        "id": "page-2",
+        "kind": "container",
+        "common": {
+          "name": "Page 2"
+        },
+        "placement": {
+          "drawOrder": 0,
+          "size": {
+            "x": {
+              "mode": "fixed",
+              "value": 600
+            },
+            "y": {
+              "mode": "fixed",
+              "value": 800
+            }
+          },
+          "byLayout": {
+            "flow": {}
+          }
+        },
+        "layout": {
+          "type": "grid",
+          "columns": 2,
+          "rows": 4,
+          "gap": 12,
+          "padding": 28
+        },
+        "extent": {
+          "x": {
+            "mode": "fixed",
+            "value": 600
+          },
+          "y": {
+            "mode": "fixed",
+            "value": 800
+          }
+        },
+        "appearance": {
+          "background": "#ffffff",
+          "border": "1px solid #ddd"
+        },
+        "children": [
+          {
+            "id": "page-2-title",
+            "kind": "content",
+            "type": "text",
+            "common": {
+              "name": "Page heading"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 1,
+                  "columnSpan": 2,
+                  "rowSpan": 1
+                }
+              }
+            },
+            "properties": {
+              "fontSize": 20,
+              "color": "#25323b"
+            },
+            "data": {
+              "markdown": "# 02 / Section\n**Design notebook**"
+            }
+          },
+          {
+            "id": "page-2-drawing",
+            "kind": "content",
+            "type": "svg",
+            "common": {
+              "name": "Study diagram"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 2,
+                  "columnSpan": 2,
+                  "rowSpan": 2
+                }
+              }
+            },
+            "properties": {},
+            "data": {
+              "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\"\u003e\u003crect x=\"12\" y=\"12\" width=\"456\" height=\"196\" fill=\"#f5f2ec\"/\u003e\u003cpath d=\"M30 175 H450 M55 175 V58 H190 V102 H290 V58 H425 V175\" fill=\"none\" stroke=\"#25323b\" stroke-width=\"4\"/\u003e\u003cpath d=\"M55 102 H190 M55 139 H190 M290 102 H425 M290 139 H425\" stroke=\"#92a4ac\" stroke-width=\"3\"/\u003e\u003cpath d=\"M190 175 V102 H290 V175\" fill=\"#dce1df\" stroke=\"#25323b\" stroke-width=\"2\"/\u003e\u003ccircle cx=\"240\" cy=\"46\" r=\"20\" fill=\"#d7aa71\"/\u003e\u003cpath d=\"M240 67 V100\" stroke=\"#a9503a\" stroke-width=\"2\" stroke-dasharray=\"4 4\"/\u003e\u003ctext x=\"196\" y=\"198\" font-size=\"12\"\u003eSECTION AA\u003c/text\u003e\u003c/svg\u003e"
+            }
+          },
+          {
+            "id": "page-2-notes",
+            "kind": "content",
+            "type": "text",
+            "common": {
+              "name": "Notes"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 4,
+                  "columnSpan": 2,
+                  "rowSpan": 1
+                }
+              }
+            },
+            "properties": {
+              "fontSize": 15
+            },
+            "data": {
+              "markdown": "## Next iteration\nAdjust the building heights and courtyard width."
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preset": {
+    "view": "paged",
+    "mode": "content",
+    "panels": {
+      "hierarchy": true,
+      "properties": true,
+      "tools": true
+    },
+    "defaults": {
+      "container": {
+        "layout": {
+          "type": "flow",
+          "direction": "vertical",
+          "padding": 12,
+          "gap": 8
+        },
+        "extent": {
+          "x": {
+            "mode": "fixed",
+            "value": 240
+          },
+          "y": {
+            "mode": "fixed",
+            "value": 160
+          }
+        },
+        "appearance": {
+          "background": "#ffffff",
+          "border": "1px solid #cccccc"
+        }
+      },
+      "content": {}
+    },
+    "templates": {
+      "document": {
+        "id": "root",
+        "kind": "container",
+        "common": {},
+        "placement": null,
+        "layout": {
+          "type": "flow",
+          "direction": "vertical",
+          "padding": 16,
+          "gap": 24
+        },
+        "extent": {
+          "x": {
+            "mode": "available"
+          },
+          "y": {
+            "mode": "auto"
+          }
+        },
+        "appearance": {
+          "background": "#ffffff"
+        },
+        "children": [
+          {
+            "id": "page-1",
+            "kind": "container",
+            "common": {
+              "name": "Page 1"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fixed",
+                  "value": 600
+                },
+                "y": {
+                  "mode": "fixed",
+                  "value": 800
+                }
+              },
+              "byLayout": {
+                "flow": {}
+              }
+            },
+            "layout": {
+              "type": "grid",
+              "columns": 2,
+              "rows": 4,
+              "gap": 12,
+              "padding": 28
+            },
+            "extent": {
+              "x": {
+                "mode": "fixed",
+                "value": 600
+              },
+              "y": {
+                "mode": "fixed",
+                "value": 800
+              }
+            },
+            "appearance": {
+              "background": "#ffffff",
+              "border": "1px solid #ddd"
+            },
+            "children": [
+              {
+                "id": "page-1-title",
+                "kind": "content",
+                "type": "text",
+                "common": {
+                  "name": "Page heading"
+                },
+                "placement": {
+                  "drawOrder": 0,
+                  "size": {
+                    "x": {
+                      "mode": "fill"
+                    },
+                    "y": {
+                      "mode": "fill"
+                    }
+                  },
+                  "byLayout": {
+                    "grid": {
+                      "column": 1,
+                      "row": 1,
+                      "columnSpan": 2,
+                      "rowSpan": 1
+                    }
+                  }
+                },
+                "properties": {
+                  "fontSize": 20,
+                  "color": "#25323b"
+                },
+                "data": {
+                  "markdown": "# 01 / Courtyard\n**Design notebook**"
+                }
+              },
+              {
+                "id": "page-1-drawing",
+                "kind": "content",
+                "type": "svg",
+                "common": {
+                  "name": "Study diagram"
+                },
+                "placement": {
+                  "drawOrder": 0,
+                  "size": {
+                    "x": {
+                      "mode": "fill"
+                    },
+                    "y": {
+                      "mode": "fill"
+                    }
+                  },
+                  "byLayout": {
+                    "grid": {
+                      "column": 1,
+                      "row": 2,
+                      "columnSpan": 2,
+                      "rowSpan": 2
+                    }
+                  }
+                },
+                "properties": {},
+                "data": {
+                  "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 360\"\u003e\u003crect x=\"18\" y=\"18\" width=\"564\" height=\"324\" fill=\"#f5f2ec\"/\u003e\u003cpath d=\"M65 270 L65 92 L202 92 L202 62 L506 62 L506 275 L385 275 L385 300 L65 300 Z\" fill=\"#dce1df\" stroke=\"#25323b\" stroke-width=\"3\"/\u003e\u003cpath d=\"M65 170 H506 M202 92 V300 M385 62 V275\" stroke=\"#25323b\" stroke-width=\"2\" fill=\"none\"/\u003e\u003crect x=\"230\" y=\"108\" width=\"128\" height=\"120\" fill=\"#ffffff\" stroke=\"#25323b\" stroke-width=\"2\"/\u003e\u003cpath d=\"M244 122 H344 M244 145 H344 M244 168 H344 M244 191 H344 M244 214 H344\" stroke=\"#92a4ac\" stroke-width=\"2\"/\u003e\u003cpath d=\"M45 325 H555 M45 317 V333 M555 317 V333\" fill=\"none\" stroke=\"#66737b\"/\u003e\u003ctext x=\"250\" y=\"339\" font-size=\"12\" fill=\"#66737b\"\u003eCOURTYARD PLAN\u003c/text\u003e\u003cpath d=\"M544 52 V24 L537 35 M544 24 L551 35\" stroke=\"#25323b\" fill=\"none\" stroke-width=\"2\"/\u003e\u003ctext x=\"540\" y=\"18\" font-size=\"10\"\u003eN\u003c/text\u003e\u003c/svg\u003e"
+                }
+              },
+              {
+                "id": "page-1-notes",
+                "kind": "content",
+                "type": "text",
+                "common": {
+                  "name": "Notes"
+                },
+                "placement": {
+                  "drawOrder": 0,
+                  "size": {
+                    "x": {
+                      "mode": "fill"
+                    },
+                    "y": {
+                      "mode": "fill"
+                    }
+                  },
+                  "byLayout": {
+                    "grid": {
+                      "column": 1,
+                      "row": 4,
+                      "columnSpan": 2,
+                      "rowSpan": 1
+                    }
+                  }
+                },
+                "properties": {
+                  "fontSize": 15
+                },
+                "data": {
+                  "markdown": "## Observations\nPerimeter circulation and a central garden."
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "page": {
+        "id": "page-1",
+        "kind": "container",
+        "common": {
+          "name": "New study page"
+        },
+        "placement": null,
+        "layout": {
+          "type": "grid",
+          "columns": 2,
+          "rows": 4,
+          "gap": 12,
+          "padding": 28
+        },
+        "extent": {
+          "x": {
+            "mode": "fixed",
+            "value": 600
+          },
+          "y": {
+            "mode": "fixed",
+            "value": 800
+          }
+        },
+        "appearance": {
+          "background": "#ffffff",
+          "border": "1px solid #ddd"
+        },
+        "children": [
+          {
+            "id": "page-1-title",
+            "kind": "content",
+            "type": "text",
+            "common": {
+              "name": "Page heading"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 1,
+                  "columnSpan": 2,
+                  "rowSpan": 1
+                }
+              }
+            },
+            "properties": {
+              "fontSize": 20,
+              "color": "#25323b"
+            },
+            "data": {
+              "markdown": "# New study\n**Design notebook**"
+            }
+          },
+          {
+            "id": "page-1-drawing",
+            "kind": "content",
+            "type": "svg",
+            "common": {
+              "name": "Study diagram"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 2,
+                  "columnSpan": 2,
+                  "rowSpan": 2
+                }
+              }
+            },
+            "properties": {},
+            "data": {
+              "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 360\"\u003e\u003crect x=\"20\" y=\"20\" width=\"560\" height=\"320\" fill=\"#f5f2ec\" stroke=\"#92a4ac\" stroke-dasharray=\"6 6\"/\u003e\u003c/svg\u003e"
+            }
+          },
+          {
+            "id": "page-1-notes",
+            "kind": "content",
+            "type": "text",
+            "common": {
+              "name": "Notes"
+            },
+            "placement": {
+              "drawOrder": 0,
+              "size": {
+                "x": {
+                  "mode": "fill"
+                },
+                "y": {
+                  "mode": "fill"
+                }
+              },
+              "byLayout": {
+                "grid": {
+                  "column": 1,
+                  "row": 4,
+                  "columnSpan": 2,
+                  "rowSpan": 1
+                }
+              }
+            },
+            "properties": {
+              "fontSize": 15
+            },
+            "data": {
+              "markdown": "## Observations\nAdd notes here."
+            }
+          }
+        ]
+      }
+    }
+  },
+  "resources": {}
+}
+</script>
+<style>html,body{margin:0;min-height:100%;font:13px system-ui,sans-serif;color:#252525;background:#fff}main{position:relative;width:100%;height:100vh;box-sizing:border-box}.pb-stage,.pb-block,.pb-content,.pb-container{box-sizing:border-box}
+.pb-block[hidden]{display:none!important}
+.pb-block{position:relative;isolation:isolate;min-width:0;min-height:0}
+.pb-container{position:relative;isolation:isolate;box-sizing:border-box;min-width:0;min-height:0}
+.pb-content{min-width:0;min-height:0;max-width:100%;overflow-wrap:anywhere}
+.pb-text{font:15px/1.5 system-ui,sans-serif;color:#252525}
+.pb-text h1,.pb-text h2,.pb-text h3,.pb-text h4,.pb-text h5,.pb-text h6{line-height:1.15;margin:.5em 0}
+.pb-text p,.pb-text ul,.pb-text ol,.pb-text blockquote,.pb-text pre{margin:.5em 0}
+.pb-text>:first-child{margin-top:0}.pb-text>:last-child{margin-bottom:0}
+.pb-text ul,.pb-text ol{padding-left:1.5em}.pb-text pre{white-space:pre-wrap}
+.pb-text code{font-family:monospace;background:#eeeeee;padding:.08em .2em}
+.pb-text a{color:#315b94;text-decoration:underline}
+.pb-svg{width:100%;height:100%;min-width:0;min-height:0;display:block}
+.pb-svg svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden}
+.pb-placeholder{font:12px/1.4 system-ui,sans-serif;color:#666;border:1px dashed #aaa;padding:8px;box-sizing:border-box}</style>
+</head><body><main id="document-presentation">
+<div class="pb-block" data-block-id="root" data-kind="container" style="position: relative; width: 100%; height: max-content; min-width: 0px; min-height: 0px; display: block;"><div class="pb-container" style="width: 100%; height: max-content; min-width: 0px; min-height: 0px; box-sizing: border-box; position: relative; isolation: isolate; background-color: rgb(255, 255, 255); overflow: visible; display: flex; flex-direction: column; gap: 24px; padding: 16px; align-items: flex-start;"><div class="pb-block" data-block-id="page-1" data-kind="container" style="position: relative; min-width: 0px; min-height: 0px; width: 600px; height: 800px; z-index: 0; max-width: none; display: block; flex: 0 0 auto;"><div class="pb-container" style="width: 600px; height: 800px; min-width: 0px; min-height: 0px; box-sizing: border-box; position: relative; isolation: isolate; background-color: rgb(255, 255, 255); border: 1px solid rgb(221, 221, 221); overflow: visible; display: grid; gap: 12px; padding: 28px; grid-template-columns: repeat(2, minmax(0px, 1fr)); grid-template-rows: repeat(4, minmax(0px, 1fr)); place-items: start;"><div class="pb-block" data-block-id="page-1-title" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 1 / 1 / span 1 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 20px; color: rgb(37, 50, 59);"><h1>01 / Courtyard</h1><p><strong>Design notebook</strong></p></div></div></div><div class="pb-block" data-block-id="page-1-drawing" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 2 / 1 / span 2 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-svg"><svg viewBox="0 0 600 360" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><rect x="18" y="18" width="564" height="324" fill="#f5f2ec"></rect><path d="M65 270 L65 92 L202 92 L202 62 L506 62 L506 275 L385 275 L385 300 L65 300 Z" fill="#dce1df" stroke="#25323b" stroke-width="3"></path><path d="M65 170 H506 M202 92 V300 M385 62 V275" stroke="#25323b" stroke-width="2" fill="none"></path><rect x="230" y="108" width="128" height="120" fill="#ffffff" stroke="#25323b" stroke-width="2"></rect><path d="M244 122 H344 M244 145 H344 M244 168 H344 M244 191 H344 M244 214 H344" stroke="#92a4ac" stroke-width="2"></path><path d="M45 325 H555 M45 317 V333 M555 317 V333" fill="none" stroke="#66737b"></path><text x="250" y="339" font-size="12" fill="#66737b">COURTYARD PLAN</text><path d="M544 52 V24 L537 35 M544 24 L551 35" stroke="#25323b" fill="none" stroke-width="2"></path><text x="540" y="18" font-size="10">N</text></svg></div></div></div><div class="pb-block" data-block-id="page-1-notes" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 4 / 1 / span 1 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 15px; color: rgb(37, 37, 37);"><h2>Observations</h2><p>Perimeter circulation and a central garden.</p></div></div></div></div></div><div class="pb-block" data-block-id="page-2" data-kind="container" style="position: relative; min-width: 0px; min-height: 0px; width: 600px; height: 800px; z-index: 0; max-width: none; display: block; flex: 0 0 auto;"><div class="pb-container" style="width: 600px; height: 800px; min-width: 0px; min-height: 0px; box-sizing: border-box; position: relative; isolation: isolate; background-color: rgb(255, 255, 255); border: 1px solid rgb(221, 221, 221); overflow: visible; display: grid; gap: 12px; padding: 28px; grid-template-columns: repeat(2, minmax(0px, 1fr)); grid-template-rows: repeat(4, minmax(0px, 1fr)); place-items: start;"><div class="pb-block" data-block-id="page-2-title" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 1 / 1 / span 1 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 20px; color: rgb(37, 50, 59);"><h1>02 / Section</h1><p><strong>Design notebook</strong></p></div></div></div><div class="pb-block" data-block-id="page-2-drawing" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 2 / 1 / span 2 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-svg"><svg viewBox="0 0 480 220" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><rect x="12" y="12" width="456" height="196" fill="#f5f2ec"></rect><path d="M30 175 H450 M55 175 V58 H190 V102 H290 V58 H425 V175" fill="none" stroke="#25323b" stroke-width="4"></path><path d="M55 102 H190 M55 139 H190 M290 102 H425 M290 139 H425" stroke="#92a4ac" stroke-width="3"></path><path d="M190 175 V102 H290 V175" fill="#dce1df" stroke="#25323b" stroke-width="2"></path><circle cx="240" cy="46" r="20" fill="#d7aa71"></circle><path d="M240 67 V100" stroke="#a9503a" stroke-width="2" stroke-dasharray="4 4"></path><text x="196" y="198" font-size="12">SECTION AA</text></svg></div></div></div><div class="pb-block" data-block-id="page-2-notes" data-kind="content" style="position: relative; min-width: 0px; min-height: 0px; width: auto; height: auto; z-index: 0; max-width: none; display: block; grid-area: 4 / 1 / span 1 / span 2; place-self: stretch;"><div class="pb-content" style="width: 100%; height: 100%; max-width: 100%; box-sizing: border-box;"><div class="pb-text" style="font-size: 15px; color: rgb(37, 37, 37);"><h2>Next iteration</h2><p>Adjust the building heights and courtyard width.</p></div></div></div></div></div></div></div>
+</main>
+</body></html>

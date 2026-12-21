@@ -1,0 +1,26 @@
+/* Unstyled SDK parts: ordinary CSS, with no default skin or Tailwind. */
+ui-tabs,ui-accordion,ui-tree,ui-tree-group,ui-tree-item,ui-command,ui-combobox,ui-dialog,ui-command-list,ui-combobox-list,ui-accordion-item,ui-accordion-panel,ui-tabs-panel{display:block}
+ui-tabs-list{display:flex;gap:6px;align-items:center}ui-tabs-panel{margin-top:14px}
+ui-tabs-tab button{white-space:nowrap}
+ui-command-input,ui-combobox-input{display:block}ui-command-input input,ui-combobox-input input{width:100%}
+ui-command-list,ui-combobox-list{display:grid;gap:2px;margin-top:6px}
+ui-command-item,ui-combobox-item,ui-menu-item{display:block;cursor:pointer;border:1px solid var(--line);padding:6px 9px;border-radius:5px;color:var(--ink)}
+ui-command-item[data-highlighted],ui-combobox-item[data-highlighted],ui-menu-item[data-highlighted],ui-tree-item-label[data-selected]{background:var(--active)}
+ui-menu-content,ui-combobox-content{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px;border-radius:6px;box-shadow:0 4px 14px #0002}
+ui-menu-content{min-width:150px}ui-menu-item{border-color:transparent}
+ui-dialog-content{position:fixed;inset:0;margin:auto;width:min(280px,90%);height:max-content;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);z-index:11}
+ui-dialog-backdrop{position:fixed;inset:0;background:#0006;z-index:10}
+ui-dialog-title{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+ui-tooltip-content{background:var(--ink);color:var(--surface);padding:5px 8px;font-size:12px;border-radius:4px}
+ui-accordion{display:grid;gap:14px}ui-accordion-header h3{font:inherit}ui-accordion-trigger button{border:0;background:transparent;padding:0;text-align:left}
+ui-accordion-trigger button::before{content:"▸ ";}ui-accordion-trigger button[aria-expanded=true]::before{content:"▾ "}
+ui-tree-item-label{display:block;padding:6px 9px;border-radius:5px;cursor:pointer}
+ui-tree-group ui-tree-item-label{padding-left:22px}ui-tree-item-indicator::before{content:"▸ ";}ui-tree-item-indicator[data-expanded]::before{content:"▾ "}
+ui-resizable{display:flex;min-width:0;min-height:0}ui-resizable-panel{min-width:0;min-height:0;overflow:auto}ui-resizable-handle{width:7px;background:var(--muted);flex:none;cursor:col-resize;touch-action:none}
+.split ui-resizable-panel{padding:8px}ui-resizable-handle:focus-visible{background:var(--active)}
+.ide ui-tabs-list{padding:6px;border-bottom:1px solid var(--line);gap:5px}
+.ide ui-tabs-panel{margin:0}.ide ui-tree-item-label{font-size:12px;padding:4px 7px}.ide ui-tree-group ui-tree-item-label{padding-left:22px}
+.ide ui-resizable-panel .explorer,.ide ui-resizable-panel .properties{width:100%;max-width:none;min-width:0;height:100%}
+.ide ui-resizable-panel .viewport{height:100%}
+@media(max-width:480px){.ide ui-resizable-handle{width:5px}}
+#demo [hidden]{display:none!important}

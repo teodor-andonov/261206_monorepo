@@ -1,0 +1,9 @@
+node_modules/
+build/
+review/
+
+# Local outputs of the shadcn registry installer.
+/src/components/
+/src/app/dashboard/
+/src/hooks/use-mobile.ts
+/src/registry-scan.html

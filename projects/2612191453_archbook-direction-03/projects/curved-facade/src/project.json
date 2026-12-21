@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "id": "curved-facade-study",
+  "name": "Curved Facade",
+  "units": "mm",
+  "upAxis": "Z",
+  "groups": {
+    "Model": [
+      {
+        "id": "input",
+        "name": "Input and subdivision"
+      },
+      {
+        "id": "assembly",
+        "name": "Assembly"
+      }
+    ]
+  },
+  "objects": [
+    {
+      "id": "boundaries",
+      "name": "Rhino boundaries",
+      "type": "Model",
+      "stack": [
+        "boundary-import",
+        "grid"
+      ],
+      "groupId": "input"
+    },
+    {
+      "id": "host",
+      "name": "Ruled host",
+      "type": "Model",
+      "stack": [
+        "grid",
+        "panellisation"
+      ],
+      "groupId": "input"
+    },
+    {
+      "id": "edges",
+      "name": "Grid edges",
+      "type": "Model",
+      "stack": [
+        "grid",
+        "framing"
+      ],
+      "groupId": "input"
+    },
+    {
+      "id": "cells",
+      "name": "Grid cells",
+      "type": "Model",
+      "stack": [
+        "grid",
+        "classification",
+        "joint-assignment",
+        "panellisation"
+      ],
+      "groupId": "input"
+    },
+    {
+      "id": "panels",
+      "name": "Facade panels",
+      "type": "Model",
+      "stack": [
+        "panellisation",
+        "sheets"
+      ],
+      "groupId": "assembly"
+    },
+    {
+      "id": "frames",
+      "name": "Mullions and transoms",
+      "type": "Model",
+      "stack": [
+        "framing",
+        "sheets"
+      ],
+      "groupId": "assembly"
+    },
+    {
+      "id": "boundary-import",
+      "name": "Import Rhino boundaries",
+      "type": "Compute",
+      "source": "src/boundaries.ts",
+      "config": {
+        "target": "boundaries",
+        "reference": "src/references/boundaries.3dm"
+      }
+    },
+    {
+      "id": "grid",
+      "name": "Subdivide ruled surface",
+      "type": "Compute",
+      "source": "src/grid.ts",
+      "config": {
+        "boundaries": "boundaries",
+        "host": "host",
+        "edges": "edges",
+        "cells": "cells",
+        "floors": 3,
+        "bays": 6
+      }
+    },
+    {
+      "id": "classification",
+      "name": "Panel classification",
+      "type": "Compute",
+      "source": "src/analysis.ts",
+      "config": {
+        "cells": "cells",
+        "glazingLimit": 110
+      }
+    },
+    {
+      "id": "joint-assignment",
+      "name": "Joint assignments",
+      "type": "Compute",
+      "source": "src/joints.ts",
+      "config": {
+        "cells": "cells",
+        "joint": 30
+      }
+    },
+    {
+      "id": "panellisation",
+      "name": "Make panel solids",
+      "type": "Compute",
+      "source": "src/panels.ts",
+      "config": {
+        "cells": "cells",
+        "host": "host",
+        "panels": "panels",
+        "joint": 30
+      }
+    },
+    {
+      "id": "framing",
+      "name": "Sweep T-sections",
+      "type": "Compute",
+      "source": "src/framing.ts",
+      "config": {
+        "edges": "edges",
+        "frames": "frames",
+        "frameWidth": 60
+      }
+    },
+    {
+      "id": "sheets",
+      "name": "Compose facade sheets",
+      "type": "Compute",
+      "source": "src/sheets.ts",
+      "config": {
+        "panels": "panels",
+        "frames": "frames",
+        "study": "rationalisation",
+        "schedule": "schedule",
+        "detail": "assembly-sheet",
+        "elevation": "elevation",
+        "planarity": "planarity",
+        "closeUp": "detail"
+      }
+    },
+    {
+      "id": "perspective",
+      "name": "Facade perspective",
+      "type": "View",
+      "view": {
+        "models": [
+          "panels",
+          "frames"
+        ],
+        "camera": {
+          "projection": "perspective",
+          "target": [
+            7500,
+            -300,
+            5700
+          ],
+          "direction": [
+            12500,
+            -26700,
+            9300
+          ],
+          "distance": 30941
+        },
+        "properties": {
+          "panels": {
+            "material": "color"
+          },
+          "frames": {
+            "material": "color"
+          }
+        }
+      }
+    },
+    {
+      "id": "elevation",
+      "name": "Panel classification",
+      "type": "View",
+      "view": {
+        "models": [
+          "panels"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "target": [
+            7500,
+            -300,
+            5700
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "distance": 49700,
+          "scale": 13000,
+          "up": [
+            0,
+            0,
+            1
+          ]
+        },
+        "properties": {
+          "panels": {
+            "material": "color"
+          }
+        }
+      }
+    },
+    {
+      "id": "planarity",
+      "name": "Cell planarity deviation",
+      "type": "View",
+      "view": {
+        "models": [
+          "panels"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "target": [
+            7500,
+            -300,
+            5700
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "distance": 49700,
+          "scale": 13000,
+          "up": [
+            0,
+            0,
+            1
+          ]
+        },
+        "properties": {
+          "panels": {
+            "material": "planarityColor"
+          }
+        }
+      }
+    },
+    {
+      "id": "glazing",
+      "name": "Glazed panels",
+      "type": "View",
+      "view": {
+        "models": [
+          "panels"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "target": [
+            7500,
+            -300,
+            5700
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "distance": 49700,
+          "scale": 13000,
+          "up": [
+            0,
+            0,
+            1
+          ]
+        },
+        "properties": {
+          "panels": {
+            "visibility": "glazed",
+            "material": "color"
+          }
+        }
+      }
+    },
+    {
+      "id": "detail",
+      "name": "Typical panel close-up",
+      "type": "View",
+      "view": {
+        "models": [
+          "panels",
+          "frames"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "target": [
+            6220,
+            -1560,
+            5725
+          ],
+          "direction": [
+            1280,
+            -10440,
+            775
+          ],
+          "distance": 10546,
+          "scale": 4800
+        },
+        "properties": {
+          "panels": {
+            "material": "color"
+          },
+          "frames": {
+            "material": "color"
+          }
+        }
+      }
+    },
+    {
+      "id": "rationalisation",
+      "name": "Panel rationalisation",
+      "type": "Canvas",
+      "stack": [
+        "sheets"
+      ]
+    },
+    {
+      "id": "schedule",
+      "name": "Panel schedule",
+      "type": "Canvas",
+      "stack": [
+        "sheets"
+      ]
+    },
+    {
+      "id": "assembly-sheet",
+      "name": "Typical panel assembly",
+      "type": "Canvas",
+      "stack": [
+        "sheets"
+      ]
+    }
+  ]
+}

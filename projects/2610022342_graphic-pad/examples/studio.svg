@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+  <title>Studio studies</title>
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c7d8d2"/><stop offset="1" stop-color="#8fa9a0"/></linearGradient>
+    <clipPath id="circle-crop"><circle cx="995" cy="400" r="135"/></clipPath>
+    <symbol id="dot" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#a76b50"/></symbol>
+  </defs>
+  <!-- Artwork is ordinary SVG. Frames are standard named views. -->
+  <view id="study-01" viewBox="100 90 640 700"><title>01 — Spatial studies</title></view>
+  <view id="study-02" viewBox="800 90 480 700"><title>02 — Material notes</title></view>
+  <rect id="paper-one" x="100" y="90" width="640" height="700" rx="2" fill="#fff"/>
+  <rect id="paper-two" x="800" y="90" width="480" height="700" rx="2" fill="#fff"/>
+  <text id="eyebrow" x="155" y="155" fill="#777" font-family="Arial,sans-serif" font-size="12" letter-spacing="3">STUDIO / EXPLORATIONS</text>
+  <text id="headline" x="155" y="225" fill="#252a27" font-family="Georgia,serif" font-size="49">Room to think.</text>
+  <text id="subtitle" x="155" y="261" fill="#818581" font-family="Arial,sans-serif" font-size="15">A place for shapes, sketches, and possibilities.</text>
+  <g id="composition" transform="translate(155 310)">
+    <rect id="block" x="0" y="0" width="280" height="290" rx="4" fill="url(#wash)"/>
+    <path id="curve" d="M35 255 C40 110 215 280 230 45" fill="none" stroke="#f7f4e9" stroke-width="4"/>
+    <circle id="orb" cx="358" cy="112" r="96" fill="#e6d9c6"/>
+    <path id="sketch" d="M292 284 L375 227 L475 284 L391 341 Z M375 227 L375 173 L475 230 L475 284 M391 341 L391 287 L292 230 L292 284" fill="none" stroke="#626c64" stroke-width="1.7"/>
+  </g>
+  <text id="footer" x="155" y="731" fill="#8a8e89" font-family="Arial,sans-serif" font-size="12">01 / Form, light, and a little curiosity</text>
+  <text id="second-eyebrow" x="845" y="155" fill="#777" font-family="Arial,sans-serif" font-size="12" letter-spacing="3">MATERIAL NOTES</text>
+  <g id="material" clip-path="url(#circle-crop)"><rect x="845" y="250" width="300" height="300" fill="#c69b80"/><path d="M840 280 L1170 505 M810 325 L1140 550 M850 220 L1210 450" stroke="#eddfcc" stroke-width="32"/></g>
+  <text id="material-title" x="845" y="603" fill="#252a27" font-family="Georgia,serif" font-size="35">Quiet contrasts.</text>
+  <text id="material-body" x="845" y="642" fill="#818581" font-family="Arial,sans-serif" font-size="14"><tspan x="845">Draw directly. Edit the SVG.</tspan><tspan x="845" dy="23">Keep your ideas portable.</tspan></text>
+  <use id="accent" href="#dot" x="845" y="705" width="20" height="20"/>
+</svg>

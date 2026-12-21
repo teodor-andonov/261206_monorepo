@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "frame",
+  "name": "Edge frame",
+  "engine": "replicad",
+  "entry": {
+    "$ref": "file:./main.js"
+  },
+  "parameters": {
+    "width": 6
+  },
+  "buildScope": null,
+  "previewTolerance": 0.5
+}

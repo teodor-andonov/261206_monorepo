@@ -1,0 +1,14 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "./vendor/tailwind.css";
+@import "./vendor/theme.css";
+@import "./vendor/style-nova.css";
+@source "./app.jsx";
+@source "./vendor/radix";
+@custom-variant dark (&:is(.dark *));
+:root{--font-sans:ui-sans-serif,system-ui,sans-serif;--font-heading:var(--font-sans);--font-mono:ui-monospace,SFMono-Regular,monospace;color-scheme:light}
+:root.dark{color-scheme:dark}
+@layer base{*{@apply border-border outline-ring/50}html,body,#app{@apply h-full}body{@apply bg-muted text-foreground text-xs}}
+.viewer{min-height:60px;position:relative}.viewer canvas{width:100%;height:100%;display:block}
+.dock-stack[data-drop]{outline:2px solid var(--ring);outline-offset:-2px}
+.sheet{margin:auto;width:min(92%,700px);aspect-ratio:1.414;background:white;color:#333;box-shadow:0 2px 12px #0003;padding:14px;display:flex;flex-direction:column}.sheet svg{flex:1;min-height:0;width:100%}.sheet footer{border-top:1px solid #bbb;padding-top:5px}

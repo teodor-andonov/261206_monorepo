@@ -1,0 +1,24 @@
+{
+  "name": "Massing study",
+  "objects": [
+    {
+      "id": "massing",
+      "name": "Massing",
+      "type": "Model",
+      "stack": [
+        "build-mass"
+      ]
+    },
+    {
+      "id": "build-mass",
+      "name": "Build mass",
+      "type": "Compute",
+      "source": "src/massing.js",
+      "config": {
+        "width": 7,
+        "height": 3,
+        "model": "massing"
+      }
+    }
+  ]
+}

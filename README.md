@@ -1,9 +1,36 @@
-# Apps monorepo — publishing test
+# Development monorepo
 
-Private source. This proof of concept publishes only the two explicitly allowed HTML files to the public `apps-home` repository. No source history, documentation, workflow files or private data are copied.
+Independent browser projects with a shared npm install. [Projects](projects/) contains the Testlab prototypes, the unified launcher, and static demos. Run `npm run dev --workspace @monorepo/testlab` to open the [Testlab gallery](projects/2611142042_testlab/README.md) locally.
 
-## One-time setup
+## Development
 
-Create a fine-grained personal access token limited to `apps-home` with Contents: Read and write. Store it in this repository's Actions secrets as `PUBLISH_TOKEN`. In `apps-home`, enable Pages from branch `main`, folder `/ (root)`. Run the Publish demo workflow from main, or push a change to main. The token must not be committed or shared.
+Use Node.js 26 with npm to match the Pages workflow. Run these commands from the repository root.
 
-Source apps live under `apps/`; the launcher is published at the destination root and the test app under `apps/261206_test-app/`. The static HTML files require no compilation. The workflow stages only allowlisted runtime files.
+| Command | Purpose |
+| --- | --- |
+| `npm install` | Install workspace dependencies and update the root lockfile. |
+| `npm ci` | Install exactly what the root lockfile records. |
+| `npm run dev` | Preview the launcher and local projects. |
+| `npm test` | Run the workspace and static project tests without using cached results. |
+| `npm run build` | Test and build selected projects incrementally, then assemble `dist/`. |
+| `npm run preview` | Serve the assembled site locally. |
+| `npm run dev --workspace <name>` | Start a workspace's development server if it defines a `dev` script. |
+| `npm run build --workspace <name>` | Build one workspace using its existing build script. |
+
+Use `npm run build -- --force` to rerun preparation for every selected project. `npm run build:plan --silent` prints the current cache key. The ignored `.testlab-cache/` directory stores successful test receipts and raw compiled builds. Changes to a project or its declared shared inputs invalidate its receipt. Changes to the root lockfile, Node/npm toolchain, and build scripts invalidate all receipts. Use `npm ci` to match the lockfile. Project builds that fetch public dependencies still need access to those registries on a cold build.
+
+Open http://127.0.0.1:4173/ after starting the preview. Set `TESTLAB_PORT` to choose another port. The assembled site includes release metadata, legacy route redirects, and the gallery and standalone workers. Separate working-tree changes are marked in the release metadata and app badges. Static projects publish files tracked by Git.
+
+## Add or migrate a project
+
+Create `projects/YYMMDD_slug/` using the project's original start date. Keep its source, scripts and dependencies in that workspace. Run dependency installation at the root and commit the updated root lockfile. Keep generated output and local data out of Git.
+
+For a migration, copy the agreed source snapshot without Git history and record its provenance. Register the project in the [launcher catalog](projects/2611142042_testlab/README.md), set `publish` explicitly, and retain any established route, manifest identity and service-worker scope. Run the workspace checks, then build and preview the assembled site.
+
+## Publication
+
+GitHub Actions runs the root pipeline and deploys `dist/` directly to [GitHub Pages](https://teodor-andonov.github.io/261206_monorepo/). The workflow accepts pushes to `main` and the Stage A migration branch. The [release metadata](https://teodor-andonov.github.io/261206_monorepo/release.json) records the deployment SHA and each app's version, source SHA and build SHA. Publication selection comes from the launcher catalog.
+
+The [migration specification](https://github.com/teodor-andonov/261206_monorepo/issues/1) tracks delivery. See the [Testlab migration notes](docs/261220_testlab-migration.md) for the source snapshot, issue tracker relationship and Stage A verification.
+
+See [Architecture](docs/ARCHITECTURE.md) for the repository layout and publication design.

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade panels",
+  "entry": "evaluate.js",
+  "inputTypes": {
+    "classifiedCells": "classified-cells",
+    "host": "facade-grid"
+  },
+  "outputType": "facade-assembly",
+  "inputs": {
+    "classifiedCells": "Measured cells and the glazing decision.",
+    "host": "Ruled facade host."
+  },
+  "parameters": {
+    "joint": {
+      "type": "number",
+      "min": 0,
+      "default": 30,
+      "unit": "mm",
+      "description": "Panel clearance across a grid edge."
+    }
+  },
+  "exposedProperties": {
+    "joint": {
+      "type": "number",
+      "min": 0,
+      "unit": "mm"
+    }
+  },
+  "output": "Thickened native glazing and opaque cassette envelopes."
+}

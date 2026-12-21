@@ -1,0 +1,25 @@
+{
+  "name": "testlab-docx-editor",
+  "private": true,
+  "version": "0.5.2",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "prosemirror-model": "1.25.4",
+    "prosemirror-state": "1.4.3",
+    "prosemirror-view": "1.41.3",
+    "prosemirror-commands": "1.7.1",
+    "prosemirror-history": "1.4.1",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-schema-basic": "1.2.4",
+    "prosemirror-schema-list": "1.5.1",
+    "prosemirror-tables": "1.8.1",
+    "marked": "16.4.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

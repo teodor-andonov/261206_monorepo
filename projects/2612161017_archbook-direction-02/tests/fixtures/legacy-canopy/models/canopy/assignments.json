@@ -1,0 +1,20 @@
+[
+  {
+    "property": "finish",
+    "value": "anodised",
+    "refs": [
+      {
+        "$ref": "canopy/support-2"
+      }
+    ]
+  },
+  {
+    "property": "finish",
+    "value": "painted",
+    "refs": [
+      {
+        "$ref": "canopy/canopy"
+      }
+    ]
+  }
+]

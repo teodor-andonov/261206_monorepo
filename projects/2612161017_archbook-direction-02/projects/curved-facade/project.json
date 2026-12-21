@@ -1,0 +1,511 @@
+{
+  "schemaVersion": 1,
+  "id": "curved-facade-study",
+  "name": "Curved Facade",
+  "units": "mm",
+  "upAxis": "Z",
+  "defaultBrowserPreset": "facade",
+  "browserPresets": {
+    "facade": {
+      "name": "Facade assembly",
+      "perspective": "Model",
+      "components": [
+        "panels",
+        "framing"
+      ],
+      "query": {
+        "groupBy": [
+          [
+            "type"
+          ]
+        ],
+        "properties": [
+          [
+            "panelClass"
+          ],
+          [
+            "memberType"
+          ],
+          [
+            "thicknessMm"
+          ]
+        ]
+      }
+    },
+    "intermediate": {
+      "name": "Intermediate geometry",
+      "perspective": "Model",
+      "components": [
+        "boundaries",
+        "grid"
+      ],
+      "query": {
+        "groupBy": [
+          [
+            "type"
+          ]
+        ],
+        "properties": [
+          [
+            "degree"
+          ],
+          [
+            "planarityMm"
+          ],
+          [
+            "areaM2"
+          ]
+        ]
+      }
+    },
+    "glazed": {
+      "name": "Glazing by floor and bay",
+      "perspective": "Model",
+      "components": [
+        "panels"
+      ],
+      "query": {
+        "filter": [
+          {
+            "path": [
+              "panelClass"
+            ],
+            "value": "glazed"
+          }
+        ],
+        "groupBy": [
+          [
+            "floor"
+          ],
+          [
+            "bay"
+          ]
+        ],
+        "sortBy": [
+          [
+            "floor"
+          ],
+          [
+            "bay"
+          ]
+        ],
+        "properties": [
+          [
+            "joint"
+          ],
+          [
+            "cellPlanarityMm"
+          ],
+          [
+            "areaM2"
+          ]
+        ]
+      }
+    },
+    "analysis": {
+      "name": "Panel analysis by class and floor",
+      "perspective": "Model",
+      "components": [
+        "panels"
+      ],
+      "query": {
+        "groupBy": [
+          [
+            "panelClass"
+          ],
+          [
+            "floor"
+          ]
+        ],
+        "sortBy": [
+          [
+            "cellPlanarityMm"
+          ]
+        ],
+        "properties": [
+          [
+            "cellPlanarityMm"
+          ],
+          [
+            "widthMm"
+          ],
+          [
+            "heightMm"
+          ],
+          [
+            "areaM2"
+          ],
+          [
+            "azimuthDeg"
+          ]
+        ]
+      }
+    }
+  },
+  "defaultView": "perspective",
+  "views": {
+    "perspective": {
+      "name": "Facade perspective",
+      "camera": {
+        "projection": "perspective",
+        "position": [
+          20000,
+          -27000,
+          15000
+        ],
+        "target": [
+          7500,
+          -300,
+          5700
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "fov": 38,
+        "verticalSize": 16000
+      }
+    },
+    "elevation": {
+      "name": "Facade elevation",
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          7500,
+          -50000,
+          5700
+        ],
+        "target": [
+          7500,
+          -300,
+          5700
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "fov": 38,
+        "verticalSize": 13000
+      }
+    },
+    "detail": {
+      "name": "Typical panel close-up",
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          7500,
+          -12000,
+          6500
+        ],
+        "target": [
+          6220,
+          -1560,
+          5725
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "fov": 38,
+        "verticalSize": 4800
+      }
+    }
+  },
+  "defaultScene": "default",
+  "scenes": {
+    "assembly": {
+      "name": "Facade assembly",
+      "include": {
+        "filter": [
+          {
+            "path": [
+              "modelId"
+            ],
+            "operator": "in",
+            "value": [
+              "component:panels",
+              "component:framing"
+            ]
+          }
+        ]
+      },
+      "defaults": {
+        "surfaceEdges": {
+          "color": "#41525a",
+          "thickness": 1
+        }
+      },
+      "lenses": [
+        {
+          "name": "Glazing",
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "panelClass"
+                ],
+                "value": "glazed"
+              }
+            ]
+          },
+          "set": {
+            "material": {
+              "color": "#87b0bf"
+            }
+          }
+        },
+        {
+          "name": "Opaque cassettes",
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "panelClass"
+                ],
+                "value": "opaque"
+              }
+            ]
+          },
+          "set": {
+            "material": {
+              "color": "#b49e84"
+            }
+          }
+        },
+        {
+          "name": "Aluminium framing",
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "frame"
+              }
+            ]
+          },
+          "set": {
+            "material": {
+              "color": "#505c62"
+            }
+          }
+        }
+      ]
+    },
+    "technical": {
+      "name": "Technical linework",
+      "include": {
+        "filter": [
+          {
+            "path": [
+              "modelId"
+            ],
+            "operator": "in",
+            "value": [
+              "component:panels",
+              "component:framing"
+            ]
+          }
+        ]
+      },
+      "defaults": {
+        "background": {
+          "color": "#ffffff",
+          "opacity": 0
+        },
+        "surfaces": {
+          "unlit": true
+        },
+        "material": {
+          "color": "#e9eff0"
+        },
+        "surfaceEdges": {
+          "color": "#324d54",
+          "thickness": 1
+        }
+      },
+      "lenses": [
+        {
+          "name": "Framing profiles",
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "frame"
+              }
+            ]
+          },
+          "set": {
+            "material": {
+              "color": "#708690"
+            }
+          }
+        }
+      ]
+    },
+    "linework": {
+      "name": "Panel classification",
+      "include": {
+        "filter": [
+          {
+            "path": [
+              "modelId"
+            ],
+            "operator": "in",
+            "value": [
+              "component:panels",
+              "component:framing"
+            ]
+          }
+        ]
+      },
+      "defaults": {
+        "background": {
+          "color": "#ffffff",
+          "opacity": 0
+        },
+        "surfaces": {
+          "unlit": true
+        },
+        "material": {
+          "color": "#e9eff0"
+        },
+        "surfaceEdges": {
+          "color": "#324d54",
+          "thickness": 1
+        }
+      },
+      "lenses": [
+        {
+          "name": "Panel class",
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "panel"
+              }
+            ],
+            "groupBy": [
+              "panelClass"
+            ]
+          },
+          "set": {
+            "material": {
+              "color": {
+                "mode": "palette"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "planarity": {
+      "name": "Cell planarity deviation",
+      "include": {
+        "filter": [
+          {
+            "path": [
+              "modelId"
+            ],
+            "operator": "in",
+            "value": [
+              "component:panels",
+              "component:framing"
+            ]
+          }
+        ]
+      },
+      "defaults": {
+        "background": {
+          "color": "#ffffff",
+          "opacity": 0
+        },
+        "surfaces": {
+          "unlit": true
+        },
+        "material": {
+          "color": "#e9eff0"
+        },
+        "surfaceEdges": {
+          "color": "#324d54",
+          "thickness": 1
+        }
+      },
+      "lenses": [
+        {
+          "name": "Cell deviation (mm)",
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "panel"
+              }
+            ],
+            "groupBy": [
+              "cellPlanarityMm"
+            ]
+          },
+          "set": {
+            "material": {
+              "color": {
+                "mode": "ramp",
+                "range": [
+                  60,
+                  125
+                ],
+                "from": "#266c9d",
+                "to": "#e17440",
+                "steps": 5
+              }
+            }
+          }
+        }
+      ]
+    },
+    "default": {
+      "name": "default",
+      "include": {},
+      "defaults": {
+        "surfaceEdges": {
+          "color": "#000000",
+          "thickness": 1,
+          "opacity": 0.5
+        }
+      },
+      "lenses": [
+        {
+          "name": "Lens 1",
+          "set": {
+            "material": {
+              "color": {
+                "mode": "palette"
+              }
+            },
+            "surfaces": {
+              "opacity": 0.5
+            },
+            "curves": {
+              "thickness": 2,
+              "show": true,
+              "opacity": 0.5
+            }
+          },
+          "query": {
+            "groupBy": [
+              "layer"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

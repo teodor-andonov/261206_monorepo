@@ -1,0 +1,49 @@
+{
+  "name": "testlab-ui-showcase",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ui:install": "node scripts/install-ui.mjs",
+    "predev": "npm run ui:install",
+    "dev": "vite",
+    "prebuild": "npm run ui:install && npm run typecheck:vanilla",
+    "build": "vite build",
+    "preview": "vite preview",
+    "postbuild": "node scripts/check-css.mjs",
+    "review": "node scripts/review.mjs",
+    "typecheck:vanilla": "tsc --project tsconfig.vanilla.json"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.0.0",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/modifiers": "^9.0.0",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/geist": "^5.2.0",
+    "@tanstack/react-table": "^9.3.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "latest",
+    "lucide-react": "latest",
+    "next-themes": "^0.4.6",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-resizable-panels": "^4.0.13",
+    "recharts": "^3.8.0",
+    "shadcn": "^4.0.0",
+    "sonner": "^2.0.8",
+    "tw-animate-css": "^1.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "playwright": "^1.51.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "vite": "7.2.2"
+  }
+}

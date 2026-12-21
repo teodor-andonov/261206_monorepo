@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Archbook Prototype 02</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./testlab-theme.css">
+</head>
+<body>
+  <header>
+    <strong>Archbook Prototype 02</strong>
+    <span id="project-name"></span>
+    <button id="commands" type="button" aria-keyshortcuts="Control+K Meta+K">Commands <kbd>Ctrl K</kbd></button>
+  </header>
+  <main id="workspace">
+    <section id="explorer" aria-label="Explorer"><h2>Explorer</h2><div id="browse"></div></section>
+    <div class="splitter" data-splitter="explorer" role="separator" aria-label="Explorer width" aria-orientation="vertical" tabindex="0"></div>
+    <section id="model" aria-label="Model viewport">
+      <div class="viewport-heading"><h2 id="display-name">Model</h2><div id="viewport-tools"></div></div>
+      <p id="representation-status" aria-live="polite" hidden></p>
+      <div id="viewport"></div><div id="canvas" hidden></div>
+    </section>
+    <div class="splitter" data-splitter="inspector" role="separator" aria-label="Inspector width" aria-orientation="vertical" tabindex="0"></div>
+    <section id="inspector" aria-label="Inspector"><h2>Inspector</h2><div id="details"></div></section>
+    <div class="splitter" data-splitter="table" role="separator" aria-label="Elements height" aria-orientation="horizontal" tabindex="0"></div>
+    <section id="table" aria-label="Element table"><h2>Elements</h2><div id="elements"></div></section>
+  </main>
+  <footer id="status" role="status"></footer>
+  <dialog id="palette" aria-label="Commands">
+    <input id="query" type="search" placeholder="Search commands" aria-label="Search commands">
+    <div id="actions"></div>
+  </dialog>
+  <div id="context-menu" popover aria-label="Explorer actions"></div>
+  <dialog id="value-dialog" aria-label="Element property"></dialog>
+  <dialog id="stack-dialog" aria-label="Add compute"></dialog>
+  <input id="project-file" type="file" accept=".archbook,application/json" hidden>
+  <input id="source-files" type="file" multiple hidden>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

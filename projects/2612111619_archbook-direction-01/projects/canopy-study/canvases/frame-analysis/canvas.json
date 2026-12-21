@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "id": "frame-analysis",
+  "name": "Frame analysis",
+  "bounds": {
+    "width": 210,
+    "height": 160
+  },
+  "views": [
+    {
+      "id": "frame-plan",
+      "name": "Frame plan",
+      "scene": {
+        "$ref": "scene:frame"
+      },
+      "rect": {
+        "x": 5,
+        "y": 5,
+        "width": 200,
+        "height": 125
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          100,
+          75,
+          300
+        ],
+        "target": [
+          100,
+          75,
+          0
+        ],
+        "verticalSize": 220,
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "models": [
+        {
+          "$ref": "model:frame"
+        },
+        {
+          "$ref": "canvas:frame-analysis"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "frame",
+      "name": "Frame and clearance",
+      "rules": [
+        {
+          "set": {
+            "object": {
+              "visible": false
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "modelId"
+                ],
+                "value": "frame"
+              }
+            ]
+          },
+          "set": {
+            "object": {
+              "visible": true
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "modelId"
+                ],
+                "value": "canvas:frame-analysis"
+              }
+            ]
+          },
+          "set": {
+            "object": {
+              "visible": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "frame": {
+        "$ref": "model:frame"
+      }
+    },
+    "parameters": {
+      "clearance": 10
+    }
+  },
+  "elements": [
+    {
+      "id": "analysis-labels",
+      "name": "Analysis labels",
+      "type": "group",
+      "x": 10,
+      "y": 8,
+      "width": 100,
+      "height": 14,
+      "zIndex": 1,
+      "children": [
+        {
+          "id": "analysis-title",
+          "name": "Analysis title",
+          "type": "text",
+          "x": 0,
+          "y": 0,
+          "width": 90,
+          "height": 7,
+          "size": 5,
+          "text": "Rail clearance",
+          "bold": true
+        },
+        {
+          "id": "analysis-note",
+          "name": "Notes",
+          "type": "group",
+          "x": 0,
+          "y": 7,
+          "width": 100,
+          "height": 6,
+          "children": [
+            {
+              "id": "analysis-units",
+              "name": "Units",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 90,
+              "height": 6,
+              "size": 3,
+              "text": "Dimensions in mm"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

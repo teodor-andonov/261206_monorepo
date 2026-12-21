@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade boundaries",
+  "definition": "library/boundaries/definition.json"
+}

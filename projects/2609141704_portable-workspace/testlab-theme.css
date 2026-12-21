@@ -1,0 +1,13 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-surface: #1c1c1c;
+  --color-surface-muted: #252525;
+  --color-surface-hover: #333;
+  --color-border: #3d3d3d;
+  --color-border-strong: #555;
+  --color-text-subtle: #999;
+  --color-text-muted: #aaa;
+  --color-text-secondary: #ccc;
+  --color-text: #eaeaea;
+  --color-contrast-ink: #fff;
+}

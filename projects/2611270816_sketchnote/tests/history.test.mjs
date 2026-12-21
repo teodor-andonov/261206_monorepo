@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {TileHistory} from '../src/history.js';
+globalThis.ImageData=class {constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4)}};
+function fixture(){const im=new ImageData(8,8);const ctx={canvas:{width:8,height:8},getImageData(){const out=new ImageData(8,8);out.data.set(im.data);return out},putImageData(p,x,y){for(let r=0;r<p.height;r++)im.data.set(p.data.subarray(r*p.width*4,(r+1)*p.width*4),((y+r)*8+x)*4)}};return {im,ctx}}
+test('tile undo restores original image, redo restores edits',()=>{const {im,ctx}=fixture();im.data[0]=12;const h=new TileHistory(ctx,1024,50,2);im.data[0]=25;assert(h.commit());assert.equal(h.bytes,32);assert(h.undo());assert.equal(im.data[0],12);assert(h.redo());assert.equal(im.data[0],25);assert(!h.commit())});
+test('eviction preserves oldest retained baseline and branching clears redo',()=>{const {im,ctx}=fixture();const h=new TileHistory(ctx,32,50,2);im.data[0]=1;h.commit();im.data[0]=2;h.commit();assert(h.undo());assert.equal(im.data[0],1);assert(!h.undo());im.data[0]=3;h.commit();assert(!h.redo());assert.equal(h.bytes,32)});
+
+test('clear is undoable and redoable, including a clear exceeding the history budget',()=>{const {im,ctx}=fixture();im.data[0]=12;im.data[35]=255;const h=new TileHistory(ctx,32,50,2);assert(h.clear());assert.equal(h.bytes,256);assert(im.data.every(v=>v===0));assert(!h.clear());assert(h.undo());assert.equal(im.data[0],12);assert.equal(im.data[35],255);assert(h.redo());assert(im.data.every(v=>v===0));assert(h.undo());im.data[0]=99;assert(h.commit());assert(!h.redo());assert(h.undo());assert.equal(im.data[0],12)});
+test('clear preserves prior history when it fits',()=>{const {im,ctx}=fixture();const h=new TileHistory(ctx,1024,50,2);im.data[0]=7;h.commit();h.clear();assert(h.undo());assert.equal(im.data[0],7);assert(h.undo());assert.equal(im.data[0],0);assert(h.redo());assert.equal(im.data[0],7);assert(h.redo());assert.equal(im.data[0],0)});

@@ -1,0 +1,10 @@
+import {stageTest01} from "./stage-test01.mjs";
+import {cp,mkdir,rm} from "node:fs/promises";
+import {execFileSync} from "node:child_process";
+import {buildTest02} from "./02-test/build.mjs";
+await stageTest01();
+execFileSync(process.execPath,["build.mjs"],{cwd:".test01-work",stdio:"inherit"});
+await rm("build",{recursive:true,force:true});await mkdir("build",{recursive:true});
+await cp(".test01-work/build","build/01-test",{recursive:true});
+for(const file of ["index.html","shell.mjs","shell.css","testlab-theme.css"])await cp(file,"build/"+file);
+await buildTest02();

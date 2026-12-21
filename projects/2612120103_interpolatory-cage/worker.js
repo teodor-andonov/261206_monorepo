@@ -1,0 +1,1 @@
+importScripts("engine.js");self.onmessage=({data:{id,model,res}})=>{try{const t=performance.now(),result=Cage.build(model,res,12);self.postMessage({id,result,ms:performance.now()-t})}catch(e){self.postMessage({id,error:e.message})}};

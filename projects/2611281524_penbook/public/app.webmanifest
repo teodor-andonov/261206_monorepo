@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "Penbook",
+  "short_name": "Penbook",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ebebeb",
+  "theme_color": "#f7f7f7",
+  "icons": [
+    { "src": "icons/penbook-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/penbook-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,24 @@
+/* Neutral design adaptation of copied shadcn registry components. No Tailwind processor. */
+.cn-button,.cn-input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--surface);border-radius:5px;padding:6px 9px;box-shadow:none}
+.cn-button:hover{background:var(--muted)}.cn-button:disabled{opacity:.45}
+.cn-input-group{display:flex;align-items:center;gap:4px;width:100%}.cn-input-group input{flex:1;min-width:0}
+.cn-input-group-addon{display:flex;align-items:center}.cn-input-group-addon svg{width:14px;height:14px}
+.cn-combobox-input .cn-input-group-addon:empty{display:none}
+.cn-tabs{display:block}.cn-tabs-list{display:flex;gap:6px;align-items:center}.cn-tabs-trigger{font:inherit;padding:6px 9px}.cn-tabs-trigger[data-selected],.cn-tabs-trigger[data-active],.cn-tabs-trigger[aria-selected=true]{background:var(--active)}.cn-tabs-content{margin-top:14px}
+.ide .cn-tabs-list{padding:6px;gap:5px;border-bottom:1px solid var(--line);background:var(--surface)}
+.ide .cn-tabs-trigger,.ide-toolbar .cn-button{padding:4px 7px;font-size:12px}
+.ide .cn-tabs-content{margin:0}.cn-accordion{display:grid;gap:14px}.cn-accordion-item h3{font:inherit;margin:0}.cn-accordion-trigger{font:inherit;border:0;background:transparent;padding:0;cursor:pointer}.cn-accordion-trigger svg{width:12px;height:12px}.cn-accordion-trigger svg:last-child{display:none}.cn-accordion-trigger[aria-expanded=true] svg:first-of-type{transform:rotate(180deg)}
+.cn-dialog-overlay{position:fixed;inset:0;background:#0006;z-index:10}.cn-dialog-content{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(280px,90%);padding:16px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;z-index:11}.cn-dialog-title{font-size:13px;margin:0}.cn-dialog-content .stack{gap:6px}
+.cn-combobox-content,.cn-context-menu-content{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;box-shadow:0 4px 14px #0002;min-width:150px;z-index:20}
+.cn-combobox-list,.cn-command-list{display:grid;gap:2px;max-height:220px;overflow:auto}.cn-combobox-item,.cn-command-item,.cn-context-menu-item{display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.cn-combobox-item[data-highlighted],.cn-command-item[data-selected=true],.cn-command-item[data-highlighted],.cn-context-menu-item[data-highlighted]{background:var(--active)}
+.cn-command{display:grid;gap:6px}.cn-command-input{width:100%}.cn-command-item svg,.cn-combobox-item svg{margin-left:auto}.cn-command-item svg:not([data-visible]){display:none}
+.cn-context-menu-trigger{width:100%;display:block}.cn-context-menu-trigger button{width:100%}.cn-context-menu-item{border-color:transparent}
+.cn-tooltip-content{background:var(--ink);color:var(--surface);font-size:12px;padding:5px 8px;border-radius:4px;z-index:30}
+.cn-resizable-panel-group{width:100%;display:flex;min-width:0;min-height:0}.cn-resizable-handle{width:7px;flex:none;background:var(--muted);cursor:col-resize;touch-action:none}.cn-resizable-panel-group .explorer,.cn-resizable-panel-group .properties{width:100%;min-width:0;max-width:none;height:100%}.cn-resizable-panel-group .viewport{height:100%}.split .pane{padding:8px;min-width:0;overflow:auto}
+.ide .tree .child{padding-left:22px}.ide .tree [role=treeitem]{outline-offset:-2px}.ide .tree [data-slot=tree-label]{font-size:12px;padding:4px 7px}.tree [data-slot=tree-label]{display:block;padding:6px 9px;cursor:pointer;border-radius:5px}.tree [data-slot=tree-label][data-selected]{background:var(--active)}.tree [role=group] [data-slot=tree-label]{padding-left:22px}.tree [data-slot=tree-indicator]{margin-right:4px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+@media(max-width:480px){.cn-resizable-handle{width:5px}.ide-toolbar .cn-button{padding:3px 5px}}
+
+.library-tooltip-target{width:max-content}.cn-tooltip-arrow{display:none}.cn-tooltip-content{white-space:nowrap}

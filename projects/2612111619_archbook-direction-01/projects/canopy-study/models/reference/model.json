@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "reference",
+  "name": "Canopy reference",
+  "engine": "rhino",
+  "file": {
+    "$ref": "file:./canopy.3dm"
+  }
+}

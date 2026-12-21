@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade grid",
+  "entry": "evaluate.js",
+  "inputs": {
+    "boundaries": "Exact top and bottom NURBS edges."
+  },
+  "inputTypes": {
+    "boundaries": "facade-boundaries"
+  },
+  "outputType": "facade-grid",
+  "parameters": {
+    "floors": {
+      "type": "number",
+      "integer": true,
+      "min": 1,
+      "default": 3,
+      "max": 50
+    },
+    "bays": {
+      "type": "number",
+      "integer": true,
+      "min": 1,
+      "default": 6,
+      "max": 50
+    }
+  },
+  "output": "Ruled NURBS host, native isocurve segments and measured surface patches."
+}

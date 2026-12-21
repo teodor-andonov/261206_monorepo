@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "name": "Mullions and transoms",
+  "entry": "evaluate.js",
+  "inputTypes": { "grid": "facade-grid" },
+  "outputType": "facade-framing",
+  "inputs": { "grid": "Shared facade isocurve segments." },
+  "parameters": {
+    "frameWidth": { "type": "number", "min": 1, "default": 60, "unit": "mm" }
+  },
+  "output": "Swept aluminium T-section mullions and transoms as native solids."
+}

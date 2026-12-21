@@ -1,0 +1,17 @@
+node_modules/
+/dist/
+/build/
+/projects/*/dist/
+/projects/*/build/
+.test01-work/
+coverage/
+.vite/
+.npm/
+*.log
+.env
+.env.*
+!.env.example
+.codex/
+.DS_Store
+Thumbs.db
+/.testlab-cache/
