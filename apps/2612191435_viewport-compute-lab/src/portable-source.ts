@@ -1,0 +1,33 @@
+import ts from 'typescript';
+type Span={from:number;to:number;text:string};
+export type Argument=Span & {ref?:string;literal?:unknown;editable:boolean};
+export type Definition=Span & {name:string;command?:string;args:Argument[];value:Argument};
+function readLiteral(e:ts.Expression):{ok:true;value:unknown}|{ok:false}{
+ if(ts.isNumericLiteral(e))return {ok:true,value:Number(e.text)};
+ if(ts.isStringLiteral(e))return {ok:true,value:e.text};
+ if(ts.isPrefixUnaryExpression(e)&&e.operator===ts.SyntaxKind.MinusToken&&ts.isNumericLiteral(e.operand))return {ok:true,value:-Number(e.operand.text)};
+ if(e.kind===ts.SyntaxKind.TrueKeyword||e.kind===ts.SyntaxKind.FalseKeyword)return {ok:true,value:e.kind===ts.SyntaxKind.TrueKeyword};
+ if(e.kind===ts.SyntaxKind.NullKeyword)return {ok:true,value:null};
+ if(ts.isArrayLiteralExpression(e)){const a=e.elements.map(x=>readLiteral(x));return a.every(x=>x.ok)?{ok:true,value:a.map(x=>x.ok?x.value:null)}:{ok:false}}
+ if(ts.isObjectLiteralExpression(e)){const o=Object.create(null);for(const p of e.properties){if(!ts.isPropertyAssignment(p)||!p.name||!(ts.isIdentifier(p.name)||ts.isStringLiteral(p.name)||ts.isNumericLiteral(p.name)))return {ok:false};const v=readLiteral(p.initializer);if(!v.ok||Object.hasOwn(o,p.name.text))return {ok:false};o[p.name.text]=v.value}return {ok:true,value:o}}
+ return {ok:false};
+}
+export function definitions(source:string):Map<string,Definition>{
+ const f=ts.createSourceFile('project.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS),out=new Map<string,Definition>();
+ const span=(node:ts.Node)=>({from:node.getStart(f),to:node.getEnd(),text:node.getText(f)});
+ const arg=(e:ts.Expression):Argument=>{const l=readLiteral(e);return {...span(e),ref:ts.isIdentifier(e)?e.text:undefined,literal:l.ok?l.value:undefined,editable:l.ok||ts.isIdentifier(e)}};
+ for(const st of f.statements){if(!ts.isVariableStatement(st)||!st.modifiers?.some(x=>x.kind===ts.SyntaxKind.ExportKeyword))continue;for(const d of st.declarationList.declarations){if(!ts.isIdentifier(d.name)||!d.initializer)continue;const e=d.initializer,call=ts.isCallExpression(e)&&ts.isIdentifier(e.expression)?e:undefined;out.set(d.name.text,{...span(st),name:d.name.text,command:call?call.expression.getText(f):undefined,args:call?.arguments.map(arg)??[],value:arg(e)})}}
+ return out
+}
+export function replaceSpan(source:string,span:Span,value:string){if(source.slice(span.from,span.to)!==span.text)throw Error('Source changed; run it before editing');return source.slice(0,span.from)+value+source.slice(span.to)}
+export function editArgument(source:string,name:string,index:number,text:string){const a=definitions(source).get(name)?.args[index];if(!a?.editable)throw Error('This expression is not directly editable. Edit source or follow inputs.');return replaceSpan(source,a,text)}
+export function overrideMember(source:string,name:string,index:number,key:string,value:number|undefined){const a=definitions(source).get(name)?.args[index];if(!a?.editable||!a.literal||typeof a.literal!=='object'||Array.isArray(a.literal))throw Error('Override argument must be an editable object literal');const o={...a.literal as Record<string,unknown>};if(value===undefined)delete o[key];else if(Number.isFinite(value))o[key]=value;else throw Error('Use a finite number');return replaceSpan(source,a,JSON.stringify(o))}
+export function uniqueName(source:string,prefix:string){let n=1;const names=definitions(source);while(names.has(prefix+n)||new RegExp('\\b'+prefix+n+'\\b').test(source))n++;return prefix+n}
+export function editDisplay(source:string,names:string[]){const d=definitions(source).get('display');if(!d?.value.editable||!Array.isArray(d.value.literal))throw Error('Display membership is not directly editable in source');return replaceSpan(source,d.value,JSON.stringify([...new Set(names)]))}
+export function appendCommand(source:string,name:string,command:string,args:string[],pending:Record<string,[number,number,number]>={}){
+ if(!/^[A-Za-z_$][\w$]*$/.test(name)||definitions(source).has(name)||!args.every(Boolean))throw Error('Choose a unique name and complete all inputs');
+ const declarations=Object.entries(pending).map(([id,p])=>'export const '+id+' = point('+p.map(n=>Number(n.toFixed(4))).join(',')+');');
+ declarations.push('export const '+name+' = '+command+'('+args.join(', ')+');');
+ return source.trimEnd()+'\n'+declarations.join('\n')+'\n'
+}
+

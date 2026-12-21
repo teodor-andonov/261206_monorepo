@@ -1,31 +1,95 @@
 import type {Files,Evaluation} from './portable-eval.ts';
 import {starterFiles} from './portable-files.ts';
 import {makeViewport,type Pick} from './viewport.ts';
-import type {Value,Primitive} from '../portable-project/runtime.ts';
+import {definitions,replaceSpan,editArgument,editDisplay,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
+import type {Command,Port,Primitive,V} from '../portable-project/runtime.ts';
+import type {Gizmo} from './model.ts';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<header><h1>Executable projects</h1><a class="mode-link" href="./index.html">Command examples</a><span class="spacer"></span><button id="run">Run</button><button id="open">Open project</button><button id="save">Download project</button><button id="folder">Save folder</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
+root.innerHTML=`<header><h1>Executable projects</h1><a class="mode-link" href="./index.html">Command examples</a><span class="spacer"></span><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="open">Open project</button><button id="save">Download project</button><button id="folder">Save folder</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
 <div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><textarea id="code" spellcheck="false" aria-label="Project source"></textarea></div></div>
 <div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span></footer><input id="open-file" type="file" accept=".json,.ts,.md" multiple hidden>`;
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
 const button=(text:string,run:()=>void,cls='')=>{const b=el('button',text,cls);b.onclick=run;return b};
-let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,revision=0,ready=false,first=true;
+type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,V>};
+type PickTarget={port:Port;index:number;edit?:string};
+let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,revision=0,ready=false,first=true,busy=false;
+let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated:string|undefined,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
 const code=$<HTMLTextAreaElement>('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
+const source=()=>files['project.ts'];
 function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'error':'ok'}
-function setFiles(next:Files){files={...next};filename='project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;code.value=files[filename]??'';}
-function setSource(text:string){files[filename]=text;code.value=text}
+function setFiles(next:Files,focus=filename){files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;code.value=files[filename]??'';}
 function current(name:string){return model.values[name]}
-function choose(p:Pick){selection=p;render()}
-function marks(visible:string[],selected=selection):{pick:Pick;primitive:Primitive;label?:string}[]{
+function descriptor(name:string){const def=definitions(source()).get(name);return model.commands.find(c=>c.name===def?.command)}
+function choose(p:Pick){if(pickTarget){const port=pickTarget.port;if(current(p.name)&&compatible(p.name,port)){onPickReference(p.name);return}status('Choose a compatible '+port.label,true);return}selection=p;movePoint=false;render()}
+function compatible(name:string,port:Port){const g=current(name);return !!g&&(!port.accept?.length||port.accept.includes(g.kind));}
+function marks(evaluation:Evaluation,visible:string[]):{pick:Pick;primitive:Primitive;label?:string}[]{
  const result:{pick:Pick;primitive:Primitive;label?:string}[]=[];
- for(const name of visible){const v=current(name);if(!v)continue;v.geometry?.forEach((primitive,i)=>result.push({pick:{name},primitive,label:primitive.type!=='quad'&&i===0?name:undefined}));
+ for(const name of visible){const v=evaluation.values[name];if(!v)continue;v.geometry?.forEach((primitive,i)=>result.push({pick:{name},primitive,label:primitive.type!=='quad'&&i===0?name:undefined}));
  for(const member of v.members??[])member.geometry?.forEach(primitive=>result.push({pick:{name,member:member.id},primitive}));}
  return result;
 }
-const viewport=makeViewport($('#viewport'),choose,()=>{},()=>{});
+const viewport=makeViewport($('#viewport'),choose,()=>{},(phase,p)=>{
+ if(phase==='end'&&movePoint&&ready){try{let next=source();for(let i=0;i<3;i++)next=editArgument(next,selection.name,i,String(Number(p[i].toFixed(4))));void commit(next,selection)}catch(e){status(String(e),true)}}
+},p=>{
+ if(!draft||!pickTarget||!pickTarget.port.accept?.includes('point'))return;
+ const name=uniqueName(source()+Object.keys(draft.pending).join(' '),'point');draft.pending[name]=p;onPickReference(name);
+});
+function onPickReference(name:string){const target=pickTarget!;pickTarget=undefined;preview=undefined;if(target.edit){try{void commit(editArgument(source(),target.edit,target.index,name),{name:target.edit})}catch(e){status(String(e),true)}}else if(draft){draft.args[target.index]=name;nextPick();render()}}
+function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>p.kind==='reference'&&!draft!.args[i]);pickTarget=i>=0?{port:draft.descriptor.ports[i],index:i}:undefined}
+function start(c:Command){if(!ready||busy)return;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};preview=undefined;nextPick();render()}
+function cancel(){draft=undefined;pickTarget=undefined;preview=undefined;render()}
+function rawInput(port:Port,text:string):string{
+ if(port.kind==='number'){if(text.trim()===''||!Number.isFinite(Number(text)))throw Error('Enter a finite number');return String(Number(text))}
+ if(port.kind==='string')return JSON.stringify(text);
+ if(port.kind==='json')return JSON.stringify(JSON.parse(text));
+ return text;
+}
+function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{editable:boolean;pick:()=>void;follow?:()=>void;pending?:string[]}){
+ const box=el('div','','portable-edit'),label=el('label',port.label);box.append(label);
+ if(port.kind==='reference'){
+  const select=el('select');select.setAttribute('aria-label',port.label);const empty=el('option','Choose…');empty.value='';select.append(empty);
+  const names=[...Object.keys(model.values).filter(n=>compatible(n,port)),...(opts.pending??[])];for(const name of new Set(names)){const o=el('option',name);o.value=name;select.append(o)}
+  if(value&&!names.includes(value)){const o=el('option',value+' (expression)');o.value=value;select.append(o)}
+  select.value=value;select.disabled=!opts.editable;select.onchange=()=>update(select.value);box.append(select);
+  const actions=el('div','','portable-actions');const pick=button('Pick '+port.label,opts.pick);pick.disabled=!opts.editable;actions.append(pick);if(opts.follow)actions.append(button('Follow '+port.label,opts.follow));box.append(actions);
+ }else{
+  const input=el('input');input.setAttribute('aria-label',port.label);input.type=port.kind==='number'?'number':'text';input.step='any';
+  try{input.value=port.kind==='string'?JSON.parse(value):value}catch{input.value=value}
+  input.disabled=!opts.editable;input.onchange=()=>{try{update(rawInput(port,input.value))}catch(e){status(String(e),true)}};box.append(input)
+ }
+ return box
+}
+function renderInspector(){
+ const inspector=$('#inspect');inspector.replaceChildren(el('div',draft?'Creating':'Inspector','caps'));
+ if(draft){const d=draft;const form=el('div');form.id='command-form';form.append(el('h2',d.descriptor.label));
+ const name=el('input');name.setAttribute('aria-label','Object name');name.value=d.name;name.onchange=()=>{d.name=name.value;preview=undefined};form.append(el('label','Name'),name);
+ d.descriptor.ports.forEach((p,i)=>form.append(inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render()},{editable:true,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})));
+ const actions=el('div','','portable-actions');actions.append(button('Preview',()=>void previewDraft()),button('Apply',()=>void applyDraft(),'primary'),button('Cancel',cancel));form.append(actions);inspector.append(form);return
+ }
+ const v=current(selection.name);if(!v)return;const member=v.members?.find(m=>m.id===selection.member),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name);
+ inspector.append(el('h2',member?selection.name+' / '+member.id:selection.name),el('p',member?.kind??v.kind,'quiet'));
+  if(def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'){
+  const input=el('input');input.setAttribute('aria-label','Value');input.value=String(def.value.literal);input.disabled=!ready;
+  input.onchange=()=>{try{const value=v.kind==='number'?Number(input.value):v.kind==='boolean'?input.value==='true':input.value;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}};inspector.append(input);
+ }
+ if(def&&cmd){inspector.append(el('div',cmd.label,'caps'));
+ cmd.ports.forEach((p,i)=>{const a=def.args[i];if(!a)return;
+ const editable=ready&&!busy&&a.editable&&(p.kind==='reference'?!!a.ref:a.literal!==undefined);
+ inspector.append(inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,v=>{try{void commit(editArgument(source(),selection.name,i,v),selection)}catch(e){status(String(e),true)}},{editable,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>choose({name:a.ref!}):undefined}));if(!editable){inspector.append(el('small','Computed or unsupported expression · read-only','quiet'));if(a.ref&&current(a.ref)&&p.kind!=='reference')inspector.append(button('Follow '+p.label,()=>choose({name:a.ref!})))}});
+ const override=cmd.memberOverride;if(member&&override){const a=def.args[override.argument],allowed=ready&&!busy&&!!a?.literal&&typeof a.literal==='object'&&!Array.isArray(a.literal);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',override.label);field.value=String(member.properties[override.property]??'');field.disabled=!allowed;
+ const onChange=()=>{if(!field.value.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(field.value)),selection)}catch(e){status(String(e),true)}};field.onchange=onChange;const section=el('div','','portable-edit');section.append(el('label',override.label),field,button('Clear override',()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}));inspector.append(section)}
+ if(cmd.handle==='point'&&v.geometry?.[0]?.type==='point'&&def.args.every(a=>typeof a.literal==='number')){const b=button(movePoint?'Stop moving':'Move point',()=>{movePoint=!movePoint;render()});b.disabled=!ready;inspector.append(b)}
+ }
+ const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name)).map(d=>d.name);if(consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
+ if(member?.source)inspector.append(el('p','Source member: '+member.source,'quiet'));
+ for(const [k,val] of Object.entries(member?.properties??v.properties??{})){const row=el('div','','readout');row.append(el('strong',k+' '),el('span',typeof val==='object'?JSON.stringify(val):String(val)));inspector.append(row)}
+ const actions=el('div','','portable-actions');if(v.geometry?.length||v.members?.length){actions.append(button(revealed.has(selection.name)?'Stop reveal':'Reveal',()=>{if(revealed.has(selection.name))revealed.delete(selection.name);else revealed.add(selection.name);render()}),button(isolated===selection.name?'Restore':'Isolate',()=>{isolated=isolated===selection.name?undefined:selection.name;render()}))}
+ const show=model.display.includes(selection.name);const toggle=button(show?'Hide in view':'Show in view',()=>{try{void commit(editDisplay(source(),show?model.display.filter(n=>n!==selection.name):[...model.display,selection.name]),selection)}catch(e){status(String(e),true)}});toggle.disabled=!ready||!definitions(source()).get('display')?.value.editable;actions.append(toggle);inspector.append(actions)
+}
 function render(){
  const list=$('#entry-list');list.replaceChildren();
  const visible=new Set(model.display);const names=Object.keys(model.values);const grouped=new Set<string>();
@@ -34,41 +98,56 @@ function render(){
  }
  for(const [group,entries] of Object.entries(model.groups)){if(!Array.isArray(entries))continue;const subset=entries.filter(n=>names.includes(n)&&(!$<HTMLInputElement>('#visible-only').checked||visible.has(n)));if(subset.length){list.append(el('div',group,'explorer-group'));subset.forEach(row)}}
  const rest=names.filter(n=>!grouped.has(n));if(rest.some(n=>!$<HTMLInputElement>('#visible-only').checked||visible.has(n))){list.append(el('div','Definitions','explorer-group'));rest.forEach(row)}
- const inspector=$('#inspect');inspector.replaceChildren(el('div','Inspector','caps'));
- const v=current(selection.name);if(v){const member=v.members?.find(m=>m.id===selection.member);inspector.append(el('h2',member?selection.name+' / '+member.id:selection.name),el('p',member?.kind??v.kind,'quiet'));for(const [k,val] of Object.entries(member?.properties??v.properties??{})){const row=el('div','','readout');row.append(el('strong',k+' '),el('span',typeof val==='object'?JSON.stringify(val):String(val)));inspector.append(row)}}
- const choice=$('#choices');choice.replaceChildren();const q=$<HTMLInputElement>('#filter').value.toLowerCase();for(const c of model.commands.filter(c=>(c.label+' '+c.category).toLowerCase().includes(q))){const b=button(c.label,()=>status('Command previews arrive in the next editing slice.'),'portable-command');choice.append(b)}
- viewport.drawPrimitives(marks(model.display),selection);
+ renderInspector();
+ const choice=$('#choices');choice.replaceChildren();const q=$<HTMLInputElement>('#filter').value.toLowerCase();const categories=new Map<string,Command[]>();for(const c of model.commands.filter(c=>(c.label+' '+c.category).toLowerCase().includes(q))){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}for(const [category,commands] of categories){choice.append(el('div',category,'caps'));for(const c of commands){const b=button(c.label,()=>start(c),'portable-command');b.disabled=!ready||busy;choice.append(b)}}
+ const candidates=pickTarget?new Set(Object.keys(model.values).filter(n=>compatible(n,pickTarget!.port))):undefined;
+ const effective=isolated?[isolated]:[...model.display,...revealed];const visibleNames=[...new Set([...effective,...candidates??[]])];let draw=marks(model,visibleNames);
+ if(preview&&draft){draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name]))}
+ if(draft)for(const [name,p] of Object.entries(draft.pending))draw.push({pick:{name},primitive:{type:'point',points:[p],color:0xf0a02b},label:name});
+ const selected=current(selection.name);const pos=selected?.geometry?.[0]?.type==='point'?selected.geometry[0].points[0]:undefined;
+ const gizmo:Gizmo|undefined=movePoint&&pos?{label:'Move point',mode:'point',position:pos,edits:()=>[]}:undefined;
+ viewport.drawPrimitives(draw,selection,candidates,[],undefined);viewport.useGizmo(gizmo);
+ const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;bar.replaceChildren();if(!bar.hidden){bar.append(el('span',pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required references entered · Preview or Apply'),el('span','','spacer'),button('Cancel',cancel))}
+ $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
 }
-function evaluate(frame=false):Promise<boolean>{
- const id=++revision;worker?.terminate();ready=false;status('Evaluating project…');
- return new Promise(resolve=>{const w=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});worker=w;
- const end=(ok:boolean)=>{clearTimeout(timeout);w.terminate();if(worker===w)worker=undefined;resolve(ok)};
- const fail=(message:string)=>{if(id===revision){status(message,true);ready=false}end(false)};
+function runFiles(next:Files):Promise<Evaluation>{
+ const id=++revision;worker?.terminate();
+ return new Promise((resolve,reject)=>{const w=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});worker=w;
+ const end=()=>{clearTimeout(timeout);w.terminate();if(worker===w)worker=undefined};
+ const fail=(message:string)=>{end();reject(Error(message))};
  const timeout=window.setTimeout(()=>fail('Project evaluation timed out; last result retained'),12000);
  w.onerror=e=>fail(e.message||'Worker evaluation failed');
- w.onmessage=e=>{if(id!==revision){end(false);return}if(e.data.error){fail(e.data.error);return}model=e.data.result;ready=true;if(!current(selection.name))selection={name:Object.keys(model.values)[0]??''};render();if(first||frame){viewport.frameAll();first=false}status('Valid executable project · '+Object.keys(model.values).length+' definitions');end(true)};
- w.postMessage(files);
+ w.onmessage=e=>{if(id!==revision){fail('Evaluation superseded');return}if(e.data.error){fail(e.data.error);return}end();resolve(e.data.result)};
+ w.postMessage(next);
  });
 }
+function showResult(result:Evaluation,frame=false){model=result;ready=true;if(!current(selection.name))selection={name:Object.keys(model.values)[0]??''};render();if(first||frame){viewport.frameAll();first=false}status('Valid executable project · '+Object.keys(model.values).length+' definitions')}
+async function evaluate(frame=false,record=false){if(busy)return false;busy=true;ready=false;status('Evaluating project…');try{const result=await runFiles(files);if(record&&JSON.stringify(lastRun)!==JSON.stringify(files)){undoStack.push(lastRun);redoStack=[]}lastRun={...files};busy=false;showResult(result,frame);return true}catch(e){busy=false;status(String(e),true);render();return false}}
+async function commit(next:string,select=selection){if(busy||!ready){status('Run the source before editing',true);return false}if(next===source())return true;busy=true;status('Evaluating edit…');try{const changed={...files,'project.ts':next};const result=await runFiles(changed);undoStack.push({...files});redoStack=[];setFiles(changed,"project.ts");lastRun={...files};selection=select;draft=undefined;preview=undefined;pickTarget=undefined;busy=false;showResult(result);return true}catch(e){busy=false;status(String(e),true);return false}}
+function draftSource(){const d=draft!;return appendCommand(source(),d.name,d.descriptor.name,d.args,d.pending)}
+async function previewDraft(){if(!draft||busy)return;try{busy=true;preview=await runFiles({...files,'project.ts':draftSource()});pickTarget=undefined;busy=false;render();status('Preview only · source unchanged')}catch(e){busy=false;status(String(e),true)}}
+async function applyDraft(){if(!draft||busy)return;try{const d=draft,names=[...model.display,...Object.keys(d.pending),d.name],next=editDisplay(draftSource(),names);await commit(next,{name:d.name})}catch(e){status(String(e),true)}}
+async function history(back:boolean){if(busy)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;to.push({...files});setFiles(from.pop()!);cancel();await evaluate()}
 function download(name:string,data:string,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function validate(next:unknown):Files{if(!next||typeof next!=='object'||Array.isArray(next))throw Error('Invalid project files');const f=next as Files;if(!f['project.ts']||Object.entries(f).some(([name,value])=>!(/^[A-Za-z0-9_-]+\.(ts|json|md)$/.test(name))||typeof value!=='string'))throw Error('Project requires project.ts and safe local filenames');return f}
 $('#open').onclick=()=>{if(confirm('Only open project code you trust. This runs editable TypeScript in a browser worker.'))$<HTMLInputElement>('#open-file').click()};
-$<HTMLInputElement>('#open-file').onchange=async e=>{const picked=Array.from((e.target as HTMLInputElement).files??[]);try{if(picked.length===1&&picked[0].name.endsWith('.json'))setFiles(validate(JSON.parse(await picked[0].text()).files));else setFiles(validate(Object.fromEntries(await Promise.all(picked.map(async f=>[f.name,await f.text()])))));await evaluate(true)}catch(err){status(String(err),true)}};
+$<HTMLInputElement>('#open-file').onchange=async e=>{const picked=Array.from((e.target as HTMLInputElement).files??[]);try{const next=picked.length===1&&picked[0].name.endsWith('.json')?validate(JSON.parse(await picked[0].text()).files):validate(Object.fromEntries(await Promise.all(picked.map(async f=>[f.name,await f.text()]))));undoStack=[];redoStack=[];setFiles(next,'project.ts');isolated=undefined;revealed.clear();cancel();await evaluate(true)}catch(err){status(String(err),true)}};
 $('#save').onclick=()=>download('compute-project.json',JSON.stringify({format:1,files},null,2),'application/json');
 $('#download-file').onclick=()=>download(filename,files[filename]);
 $('#folder').onclick=async()=>{try{const picker=(window as unknown as {showDirectoryPicker?:()=>Promise<any>}).showDirectoryPicker;if(!picker){status('Folder access unavailable; download the project archive or files.',true);return}const dir=await picker();for(const [name,contents] of Object.entries(validate(files))){const file=await dir.getFileHandle(name,{create:true});const stream=await file.createWritable();await stream.write(contents);await stream.close()}status('Saved ordinary project files. Run node run.ts in that folder.')}catch(e){status(String(e),true)}};
 fileSelect.onchange=()=>{filename=fileSelect.value;code.value=files[filename]};
-code.oninput=()=>{files[filename]=code.value;ready=false;status('Source changed · Run to evaluate')};
-$('#run').onclick=()=>void evaluate();$('#filter').oninput=render;$('#visible-only').onchange=render;
-const stage=$('#stage'),palette=$('#palette'),sidebar=$('#model-sidebar'),source=$('#source');
-$('#source-toggle').onclick=()=>{source.hidden=!source.hidden;$('#source-resize').hidden=source.hidden};
+code.oninput=()=>{files[filename]=code.value;ready=false;draft=undefined;pickTarget=undefined;preview=undefined;status('Source changed · Run to evaluate');render()};
+$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=render;$('#visible-only').onchange=render;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input')){e.preventDefault();void history(!e.shiftKey)}});
+const stage=$('#stage'),palette=$('#palette'),sidebar=$('#model-sidebar'),sourceHost=$('#source');
+$('#source-toggle').onclick=()=>{sourceHost.hidden=!sourceHost.hidden;$('#source-resize').hidden=sourceHost.hidden};
 $('#command').onclick=()=>{palette.hidden=!palette.hidden;stage.classList.toggle('no-commands',palette.hidden)};
 $('#inspector-toggle').onclick=()=>{sidebar.hidden=!sidebar.hidden;stage.classList.toggle('no-inspector',sidebar.hidden)};
 function splitter(id:string,axis:'x'|'y',size:()=>number,apply:(v:number)=>void,sign=1){const bar=$(id);let start=0,old=0;bar.onpointerdown=e=>{start=axis==='x'?e.clientX:e.clientY;old=size();bar.setPointerCapture(e.pointerId)};bar.onpointermove=e=>{if(bar.hasPointerCapture(e.pointerId))apply(old+sign*((axis==='x'?e.clientX:e.clientY)-start))};bar.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))apply(size()+sign*(['ArrowLeft','ArrowUp'].includes(e.key)?-20:20))}}
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 splitter('#left-resize','x',()=>palette.clientWidth,n=>stage.style.setProperty('--left-size',clamp(n,155,stage.clientWidth*.42)+'px'));
 splitter('#right-resize','x',()=>sidebar.clientWidth,n=>stage.style.setProperty('--right-size',clamp(n,200,stage.clientWidth*.48)+'px'),-1);
-splitter('#source-resize','y',()=>source.clientHeight,n=>$('.scene-column').style.setProperty('--source-size',clamp(n,85,420)+'px'),-1);
+splitter('#source-resize','y',()=>sourceHost.clientHeight,n=>$('.scene-column').style.setProperty('--source-size',clamp(n,85,420)+'px'),-1);
 splitter('#explorer-resize','y',()=>$('.index').clientHeight,n=>sidebar.style.setProperty('--explorer-size',clamp(n,75,sidebar.clientHeight-100)+'px'));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
 window.addEventListener('testlab:themechange',theme);theme();setFiles(starterFiles);void evaluate(true);

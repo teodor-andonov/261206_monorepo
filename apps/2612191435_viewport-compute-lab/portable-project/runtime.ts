@@ -83,3 +83,13 @@ export const geometryCommands:Command[]=[
 ];
 export function isValue(value:unknown):value is Value{return !!value&&typeof value==='object'&&typeof (value as Value).kind==='string'}
 
+export function collectValues(exports:Record<string,unknown>):Record<string,Value>{
+ const reserved=new Set(['display','groups','commands']);
+ return Object.fromEntries(Object.entries(exports).flatMap(([name,v]):[string,Value][]=>{
+  if(reserved.has(name))return [];
+  if(isValue(v))return [[name,v]];
+  if(typeof v==='number'||typeof v==='string'||typeof v==='boolean')return [[name,{kind:typeof v,properties:{value:v}}]];
+  if(typeof v==='function')return [[name,{kind:'function',properties:{name:v.name}}]];
+  return [];
+ }));
+}

@@ -1,19 +1,59 @@
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
 import {chromium} from 'playwright';
 const edge=process.platform==='win32'?process.env['ProgramFiles(x86)']+'\\Microsoft\\Edge\\Application\\msedge.exe':'';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync(edge)?edge:undefined),args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1280,height:850}});page.setDefaultTimeout(20000);
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
+const select=(name)=>page.getByRole('option',{name,exact:true}).click();
+const click=(name)=>page.getByRole('button',{name,exact:true}).click();
+const source=()=>page.locator('#code').inputValue();
+const field=async(label,value)=>{const input=page.locator('#inspect').getByLabel(label,{exact:true});await input.fill(value);await input.press('Tab');await valid()};
 try{
- await page.goto(new URL('portable.html',process.argv[2]||'http://127.0.0.1:4382/').href);
- await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
- await page.getByRole('option',{name:'panels collection',exact:true}).click();
- await page.getByRole('button',{name:'middle/right',exact:true}).click();
+ await page.goto(new URL('portable.html',process.argv[2]||'http://127.0.0.1:4382/').href);await valid();
+ await select('panels collection');await click('middle/right');
  assert((await page.locator('#inspect').innerText()).includes('depthMm 200'));
- await page.getByRole('option',{name:'analysis table',exact:true}).click();
- assert((await page.locator('#inspect').innerText()).includes('totalDepthMm 400'));
- assert.equal(errors.length,0,errors.join('\n'));
- console.log('Portable project browser opened actual worker-evaluated geometry and analysis.');
+ const before=await source();
+ await field('Depth override (mm)','350');
+ assert((await source()).includes('makePanels(cells,200,{"middle/right":350})'));
+ assert.equal((await source()).replace('makePanels(cells,200,{"middle/right":350})','makePanels(cells,200,{})'),before);
+ await click('Undo');await valid();assert.equal(await source(),before);
+ await click('Redo');await valid();assert((await source()).includes('"middle/right":350'));
+ await select('analysis table');assert((await page.locator('#inspect').innerText()).includes('totalDepthMm 550'));
+ // New command: compatible point selection, then ground pick.
+ await click('Line through points');await select('A point');
+ assert((await page.locator('#pickbar').innerText()).includes('End'));
+ const b=await page.locator('#viewport canvas').boundingBox();
+ await page.mouse.click(b.x+b.width*.74,b.y+b.height*.8);
+ await page.waitForFunction(()=>document.querySelector('#pickbar')?.textContent.includes('All required'));
+ const original=await source();await click('Preview');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert.equal(await source(),original);
+ await click('Apply');await valid();assert.match(await source(),/export const point\d+ = point\(/);assert.match(await source(),/export const line\d+ = line\(A, point\d+\)/);
+ const created=await source();
+ await page.locator('#inspect').getByLabel('End',{exact:true}).selectOption('C');await valid();assert.match(await source(),/export const line\d+ = line\(A, C\)/);
+ await click('Undo');await valid();assert.equal(await source(),created);
+ await click('Undo');await valid();assert.equal(await source(),original);
+ await click('Redo');await valid();assert.equal(await source(),created);
+ await select('upper curve');assert.equal(await page.getByRole('button',{name:'Move point',exact:true}).count(),0);await click('Follow First plane');assert((await page.locator('#inspect h2').innerText()).includes('upperPlane'));
+ // A second loft may take both compatible curves.
+ await click('Loft between curves');await select('lower curve');await select('upper curve');await click('Apply');await valid();assert.match(await source(),/loft\(lower, upper\)/);
+ // Stable keys survive a guide movement; removal reports the now-invalid exception.
+ await select('cells collection');
+ await field('Guides','[{"id":"left","at":0},{"id":"middle","at":0.6},{"id":"right","at":1}]');
+ await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').innerText()).includes('depthMm 350'));
+ await select('cells collection');await field('Guides','[{"id":"left","at":0},{"id":"right","at":1}]');
+ await select('panels collection');assert((await page.locator('#inspect').innerText()).includes('middle/right'));
+ await click('Undo');await valid();
+ // Download, external execution, and reopen the same source archive.
+ const dPromise=page.waitForEvent('download');await click('Download project');const download=await dPromise;const path=await download.path();assert(path);
+ const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
+ try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8'});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
+ await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await valid();await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').innerText()).includes('depthMm 350'));
+ const noDescriptors=(await source()).replace('...panelCommands','');await page.locator('#code').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await click('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
+ await page.setViewportSize({width:390,height:844});await click('Source');assert(await page.locator('#viewport canvas').isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+ assert.equal(errors.length,0,errors.join('\n'));console.log('Portable browser: source-only override, history, compatible picking, preview/apply, dependency navigation, guide identity, external run, save/reopen, descriptor-free read-only, mobile layout.');
 }finally{await browser.close()}
 

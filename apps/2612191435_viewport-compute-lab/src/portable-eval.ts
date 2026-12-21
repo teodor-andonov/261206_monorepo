@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type {Command,Value} from '../portable-project/runtime.ts';
+import {collectValues,type Command,type Value} from '../portable-project/runtime.ts';
 export type Files=Record<string,string>;
 export type Evaluation={values:Record<string,Value>;commands:Command[];display:string[];groups:Record<string,string[]>};
 export function evaluate(files:Files):Evaluation{
@@ -19,7 +19,7 @@ export function evaluate(files:Files):Evaluation{
  };
  if(Object.values(files).reduce((s,t)=>s+t.length,0)>500000)throw Error('Project source exceeds 500 KB');
  const p=load('project.ts');
- const values=Object.fromEntries(Object.entries(p).filter(([,v])=>!!v&&typeof v==='object'&&typeof (v as Value).kind==='string')) as Record<string,Value>;
+ const values=collectValues(p);
  return {values,commands:Array.isArray(p.commands)?p.commands as Command[]:[],display:Array.isArray(p.display)?p.display as string[]:Object.keys(values),groups:p.groups&&typeof p.groups==='object'?p.groups as Record<string,string[]>:{}};
 }
 
