@@ -27,12 +27,18 @@ const excluded = path => path.split('/').some(part => part.startsWith('.') || sk
 export function validateCatalog(projects) {
   const folders = new Set();
   const routes = new Set();
+  const aliases = new Set();
   let launchers = 0;
   for (const project of projects) {
     const { folder, type, path, standalone, version } = project;
     if (typeof project.publish !== 'boolean') throw new Error(folder + ': expected explicit publication selection');
-    if (!/^\d{6}_[a-z0-9][a-z0-9-]*$/.test(folder) || folders.has(folder)) throw new Error('Invalid or duplicate project: ' + folder);
+    if (!/^\d{10}_[a-z0-9][a-z0-9-]*$/.test(folder) || folders.has(folder)) throw new Error('Invalid or duplicate project: ' + folder);
     folders.add(folder);
+    const alias = project.legacyFolder ?? folder;
+    if (!/^\d{6}(?:\d{4})?_[a-z0-9][a-z0-9-]*$/.test(alias) || aliases.has(alias)) {
+      throw new Error(folder + ': invalid or duplicate legacy route');
+    }
+    aliases.add(alias);
     if (!project.publish) continue;
     if (type === 'source') {
       if (path || standalone) throw new Error(folder + ': source entries cannot own routes');
@@ -47,7 +53,7 @@ export function validateCatalog(projects) {
       continue;
     }
     if (!['static', 'compiled'].includes(type) || !versionPattern.test(version)) throw new Error(folder + ': project type or version is invalid');
-    if (standalone ? path.includes('/') || !/^[a-z][a-z0-9-]*$/.test(path) || path === galleryRoute : path !== galleryRoute + '/' + folder) {
+    if (standalone ? path.includes('/') || !/^[a-z][a-z0-9-]*$/.test(path) || path === galleryRoute : !/^apps\/(?:\d{6}|\d{10})_[a-z0-9][a-z0-9-]*$/.test(path)) {
       throw new Error(folder + ': invalid route for its PWA scope');
     }
   }
@@ -137,6 +143,7 @@ async function finalizeOffline(target, gallery, files) {
 async function assembleProject(record, output, gallery, galleryId, ids) {
   const { project } = record;
   const target = join(output, project.path);
+  const legacyFolder = project.legacyFolder ?? project.folder;
   if (project.type === 'compiled') {
     await cp(record.output, target, {
       recursive: true,
@@ -178,11 +185,11 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
     if (!name.split('/').includes('assets') && (!shellPages || shellPages.includes(name))) {
       await injectShell(page, markup, record, gallery, target, hasTheme);
     }
-    await redirect(join(output, project.folder, name), page === index ? target : page, { directory: page === index });
+    await redirect(join(output, legacyFolder, name), page === index ? target : page, { directory: page === index });
   }
   if (project.standalone) await finalizeOffline(target, gallery, files);
   for (const worker of files.filter(file => file.endsWith(sep + 'sw.js'))) {
-    const alias = join(output, project.folder, relative(target, worker));
+    const alias = join(output, legacyFolder, relative(target, worker));
     await mkdir(dirname(alias), { recursive: true });
     await writeFile(alias, retireWorker);
   }
@@ -206,7 +213,10 @@ export async function assemble(output, prepared, deploymentCommit) {
     ...project, commit, sourceCommit, dirty, deploymentCommit,
   }));
   await writeJson(join(gallery, 'catalog.json'), { commit: deploymentCommit, projects });
-  const map = fn => Object.fromEntries(apps.map(record => [record.project.folder, fn(record)]));
+  const map = fn => Object.fromEntries(apps.flatMap(record => {
+    const { folder, legacyFolder } = record.project;
+    return [...new Set([folder, legacyFolder ?? folder])].map(key => [key, fn(record)]);
+  }));
   await writeJson(join(output, 'release.json'), {
     commit: deploymentCommit,
     projects: map(({ project }) => project.version),

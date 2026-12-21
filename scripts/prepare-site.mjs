@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const cache = join(root, '.testlab-cache');
 const sha = /^[0-9a-f]{40}$/;
-const projectFolder = /^\d{6}_[a-z0-9][a-z0-9-]*$/;
+const projectFolder = /^\d{10}_[a-z0-9][a-z0-9-]*$/;
 const npm = process.env.npm_execpath;
 
 export function git(...args) {

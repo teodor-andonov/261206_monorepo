@@ -1,6 +1,6 @@
 import { lstat, mkdtemp, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadCatalog } from '../projects/261114_testlab/catalog.mjs';
+import { loadCatalog } from '../projects/2611142042_testlab/catalog.mjs';
 import { assemble, validateCatalog } from './assemble-site.mjs';
 import { cache, inputPlan, prepare, root, testProject, withBuildLock } from './prepare-site.mjs';
 

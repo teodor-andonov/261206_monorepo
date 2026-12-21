@@ -10,6 +10,6 @@
     "build": "node scripts/site.mjs build",
     "build:plan": "node scripts/site.mjs plan",
     "test": "node scripts/site.mjs test",
-    "preview": "node projects/261114_testlab/dev.mjs --dist"
+    "preview": "node projects/2611142042_testlab/dev.mjs --dist"
   }
 }

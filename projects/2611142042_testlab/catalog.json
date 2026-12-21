@@ -1,7 +1,7 @@
 {
   "projects": [
     {
-      "folder": "260507_calendar",
+      "folder": "2605071234_calendar",
       "type": "static",
       "publish": true,
       "path": "apps/260507_calendar",
@@ -12,10 +12,11 @@
       "createdAt": "2026-05-07T12:34:00Z",
       "updatedAt": "2026-12-06T02:04:08Z",
       "status": "Active",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "legacyFolder": "260507_calendar"
     },
     {
-      "folder": "260914_portable-workspace",
+      "folder": "2609141704_portable-workspace",
       "type": "static",
       "publish": true,
       "path": "apps/260914_portable-workspace",
@@ -26,10 +27,11 @@
       "createdAt": "2026-09-14T17:04:00Z",
       "updatedAt": "2026-12-06T02:04:08Z",
       "status": "Active",
-      "version": "0.3.5"
+      "version": "0.3.5",
+      "legacyFolder": "260914_portable-workspace"
     },
     {
-      "folder": "261012_cad-graph",
+      "folder": "2610122132_cad-graph",
       "type": "static",
       "publish": true,
       "path": "apps/261012_cad-graph",
@@ -44,10 +46,11 @@
         "Python",
         "Graph"
       ],
-      "version": "0.1.1"
+      "version": "0.1.1",
+      "legacyFolder": "261012_cad-graph"
     },
     {
-      "folder": "261012_svg-viewer",
+      "folder": "2610122150_svg-viewer",
       "type": "static",
       "publish": true,
       "path": "apps/261012_svg-viewer",
@@ -62,10 +65,11 @@
         "SVG",
         "PWA"
       ],
-      "version": "0.1.1"
+      "version": "0.1.1",
+      "legacyFolder": "261012_svg-viewer"
     },
     {
-      "folder": "261013_file-explorer",
+      "folder": "2610131534_file-explorer",
       "type": "static",
       "publish": true,
       "path": "apps/261013_file-explorer",
@@ -79,10 +83,11 @@
       "tags": [
         "PWA",
         "File system"
-      ]
+      ],
+      "legacyFolder": "261013_file-explorer"
     },
     {
-      "folder": "261019_mindmap",
+      "folder": "2610191641_mindmap",
       "type": "static",
       "publish": true,
       "path": "apps/261019_mindmap",
@@ -97,10 +102,11 @@
         "Diagram",
         "PWA"
       ],
-      "version": "0.1.1"
+      "version": "0.1.1",
+      "legacyFolder": "261019_mindmap"
     },
     {
-      "folder": "261114_linkbook",
+      "folder": "2611142236_linkbook",
       "type": "static",
       "publish": true,
       "path": "apps/261114_linkbook",
@@ -115,10 +121,11 @@
         "Bookmarks",
         "Local-first",
         "Browser"
-      ]
+      ],
+      "legacyFolder": "261114_linkbook"
     },
     {
-      "folder": "261114_testlab",
+      "folder": "2611142042_testlab",
       "type": "launcher",
       "publish": true,
       "path": "apps",
@@ -127,10 +134,11 @@
       "category": "Web app",
       "icon": "flask-conical",
       "createdAt": "2026-11-14T20:42:10Z",
-      "updatedAt": "2026-12-13T11:55:33Z"
+      "updatedAt": "2026-12-13T11:55:33Z",
+      "legacyFolder": "261114_testlab"
     },
     {
-      "folder": "261114_transcribe",
+      "folder": "2611142354_transcribe",
       "type": "static",
       "publish": true,
       "path": "apps/261114_transcribe",
@@ -146,10 +154,11 @@
         "Whisper",
         "English",
         "On-device"
-      ]
+      ],
+      "legacyFolder": "261114_transcribe"
     },
     {
-      "folder": "261115_replicad-studio",
+      "folder": "2611151200_replicad-studio",
       "type": "compiled",
       "publish": true,
       "path": "apps/261115_replicad-studio",
@@ -165,10 +174,11 @@
         "Parametric",
         "Offline",
         "File-first"
-      ]
+      ],
+      "legacyFolder": "261115_replicad-studio"
     },
     {
-      "folder": "261116_modular-studio",
+      "folder": "2611161714_modular-studio",
       "type": "compiled",
       "publish": true,
       "path": "apps/261116_modular-studio",
@@ -185,10 +195,11 @@
         "Geometry formats",
         "Docking",
         "Local-first"
-      ]
+      ],
+      "legacyFolder": "261116_modular-studio"
     },
     {
-      "folder": "261118_html-notes",
+      "folder": "2611181348_html-notes",
       "type": "static",
       "publish": true,
       "path": "apps/261118_html-notes",
@@ -205,10 +216,11 @@
         "File-first",
         "Offline"
       ],
-      "version": "0.5.0"
+      "version": "0.5.0",
+      "legacyFolder": "261118_html-notes"
     },
     {
-      "folder": "261118_usd-studio",
+      "folder": "2611182340_usd-studio",
       "type": "compiled",
       "publish": true,
       "path": "apps/261118_usd-studio",
@@ -224,10 +236,11 @@
         "USD BRep",
         "WASM",
         "File-first"
-      ]
+      ],
+      "legacyFolder": "261118_usd-studio"
     },
     {
-      "folder": "261119_cad-studio-v03",
+      "folder": "2611190321_cad-studio-v03",
       "type": "compiled",
       "publish": true,
       "path": "apps/261119_cad-studio-v03",
@@ -244,10 +257,11 @@
         "CAD",
         "WASM",
         "Modular"
-      ]
+      ],
+      "legacyFolder": "261119_cad-studio-v03"
     },
     {
-      "folder": "261119_color-wheel",
+      "folder": "2611191106_color-wheel",
       "type": "static",
       "publish": true,
       "path": "apps/261119_color-wheel",
@@ -264,10 +278,11 @@
         "Parametric",
         "Browser-only"
       ],
-      "version": "0.3.1"
+      "version": "0.3.1",
+      "legacyFolder": "261119_color-wheel"
     },
     {
-      "folder": "261126_archbook-01",
+      "folder": "2611260303_archbook-01",
       "type": "compiled",
       "publish": true,
       "path": "apps/261126_archbook-01",
@@ -283,10 +298,11 @@
         "SMLib",
         "Replicad",
         "File-first"
-      ]
+      ],
+      "legacyFolder": "261126_archbook-01"
     },
     {
-      "folder": "261127_penbook-a",
+      "folder": "2611272013_penbook-a",
       "type": "static",
       "publish": true,
       "path": "apps/261127_penbook-a",
@@ -305,10 +321,11 @@
       "version": "0.1.0",
       "shellPages": [
         "index.html"
-      ]
+      ],
+      "legacyFolder": "261127_penbook-a"
     },
     {
-      "folder": "261127_penbook-b",
+      "folder": "2611272013_penbook-b",
       "type": "static",
       "publish": true,
       "path": "apps/261127_penbook-b",
@@ -328,10 +345,11 @@
       "version": "0.1.0",
       "shellPages": [
         "index.html"
-      ]
+      ],
+      "legacyFolder": "261127_penbook-b"
     },
     {
-      "folder": "261127_penbook-format-lab",
+      "folder": "2611272342_penbook-format-lab",
       "type": "static",
       "publish": true,
       "path": "apps/261127_penbook-format-lab",
@@ -350,10 +368,11 @@
       "version": "0.2.2",
       "shellPages": [
         "index.html"
-      ]
+      ],
+      "legacyFolder": "261127_penbook-format-lab"
     },
     {
-      "folder": "261128_penbook-01",
+      "folder": "2611281153_penbook-01",
       "type": "static",
       "publish": true,
       "path": "apps/261128_penbook-01",
@@ -371,10 +390,11 @@
       ],
       "shellPages": [
         "index.html"
-      ]
+      ],
+      "legacyFolder": "261128_penbook-01"
     },
     {
-      "folder": "261201_field-loom",
+      "folder": "2612010130_field-loom",
       "type": "static",
       "publish": true,
       "path": "apps/261201_field-loom",
@@ -393,10 +413,11 @@
         "DXF",
         "File-first"
       ],
-      "version": "0.2.0"
+      "version": "0.2.0",
+      "legacyFolder": "261201_field-loom"
     },
     {
-      "folder": "261202_boundary-geometry",
+      "folder": "2612022337_boundary-geometry",
       "type": "static",
       "publish": true,
       "path": "apps/261202_boundary-geometry",
@@ -410,10 +431,11 @@
         "CAD",
         "Research"
       ],
-      "version": "0.6.1"
+      "version": "0.6.1",
+      "legacyFolder": "261202_boundary-geometry"
     },
     {
-      "folder": "261203_cad-viewer-converter",
+      "folder": "2612032044_cad-viewer-converter",
       "type": "compiled",
       "publish": true,
       "path": "apps/261203_cad-viewer-converter",
@@ -429,10 +451,11 @@
         "3DM",
         "Maya",
         "IFC"
-      ]
+      ],
+      "legacyFolder": "261203_cad-viewer-converter"
     },
     {
-      "folder": "261203_format-lab",
+      "folder": "2612031658_format-lab",
       "type": "compiled",
       "publish": true,
       "path": "apps/261203_format-lab",
@@ -449,10 +472,11 @@
         "Tables",
         "YAML",
         "Serialization"
-      ]
+      ],
+      "legacyFolder": "261203_format-lab"
     },
     {
-      "folder": "261203_ribbon-surfaces",
+      "folder": "2612031337_ribbon-surfaces",
       "type": "static",
       "publish": true,
       "path": "apps/261203_ribbon-surfaces",
@@ -466,10 +490,11 @@
         "CAD",
         "Research"
       ],
-      "version": "0.5.2"
+      "version": "0.5.2",
+      "legacyFolder": "261203_ribbon-surfaces"
     },
     {
-      "folder": "261204_renderer-navigation",
+      "folder": "2612042208_renderer-navigation",
       "type": "compiled",
       "publish": true,
       "path": "apps/261204_renderer-navigation",
@@ -486,10 +511,11 @@
         "WebGPU",
         "Rhino",
         "Navigation"
-      ]
+      ],
+      "legacyFolder": "261204_renderer-navigation"
     },
     {
-      "folder": "261205_flat-backlog",
+      "folder": "2612051130_flat-backlog",
       "type": "compiled",
       "publish": true,
       "path": "apps/261205_flat-backlog",
@@ -507,10 +533,11 @@
       ],
       "sharedInputs": [
         "shared/storage/github.mjs"
-      ]
+      ],
+      "legacyFolder": "261205_flat-backlog"
     },
     {
-      "folder": "261206_home",
+      "folder": "2612062255_home",
       "type": "static",
       "publish": false,
       "path": "apps/261206_home",
@@ -519,10 +546,11 @@
       "category": "Web app",
       "icon": "box",
       "createdAt": "2026-12-06T22:55:36Z",
-      "updatedAt": "2026-12-06T22:55:36Z"
+      "updatedAt": "2026-12-06T22:55:36Z",
+      "legacyFolder": "261206_home"
     },
     {
-      "folder": "261206_test-app",
+      "folder": "2612062255_test-app",
       "type": "static",
       "publish": false,
       "path": "apps/261206_test-app",
@@ -531,10 +559,11 @@
       "category": "Web app",
       "icon": "box",
       "createdAt": "2026-12-06T22:55:38Z",
-      "updatedAt": "2026-12-06T23:23:07Z"
+      "updatedAt": "2026-12-06T23:23:07Z",
+      "legacyFolder": "261206_test-app"
     },
     {
-      "folder": "261206_unified-penbook",
+      "folder": "2612061402_unified-penbook",
       "type": "static",
       "publish": true,
       "path": "apps/261206_unified-penbook",
@@ -549,10 +578,11 @@
         "File-first",
         "JSON",
         "Composition"
-      ]
+      ],
+      "legacyFolder": "261206_unified-penbook"
     },
     {
-      "folder": "261210_inspector-lab",
+      "folder": "2612101907_inspector-lab",
       "type": "static",
       "publish": true,
       "path": "apps/261210_inspector-lab",
@@ -571,10 +601,11 @@
       "version": "0.2.0",
       "shellPages": [
         "index.html"
-      ]
+      ],
+      "legacyFolder": "261210_inspector-lab"
     },
     {
-      "folder": "261211_docx-editor",
+      "folder": "2612111719_docx-editor",
       "type": "compiled",
       "publish": true,
       "path": "docx-editor",
@@ -590,10 +621,11 @@
         "Local-first",
         "Editor"
       ],
-      "standalone": true
+      "standalone": true,
+      "legacyFolder": "261211_docx-editor"
     },
     {
-      "folder": "261211_graph-layout-lab",
+      "folder": "2612111549_graph-layout-lab",
       "type": "static",
       "publish": true,
       "path": "apps/261211_graph-layout-lab",
@@ -609,10 +641,11 @@
         "Computational design",
         "Layout"
       ],
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "legacyFolder": "261211_graph-layout-lab"
     },
     {
-      "folder": "261212_interpolatory-cage",
+      "folder": "2612120103_interpolatory-cage",
       "type": "static",
       "publish": true,
       "path": "apps/261212_interpolatory-cage",
@@ -626,10 +659,11 @@
         "CAD",
         "Research"
       ],
-      "version": "0.3.0"
+      "version": "0.3.0",
+      "legacyFolder": "261212_interpolatory-cage"
     },
     {
-      "folder": "261213_ui-architecture-lab",
+      "folder": "2612140510_ui-architecture-lab",
       "type": "compiled",
       "publish": true,
       "path": "apps/261213_ui-architecture-lab",
@@ -644,10 +678,11 @@
         "UI",
         "JavaScript",
         "Learning"
-      ]
+      ],
+      "legacyFolder": "261213_ui-architecture-lab"
     },
     {
-      "folder": "261215_archbook-02",
+      "folder": "2612151051_archbook-02",
       "type": "compiled",
       "publish": true,
       "path": "apps/261215_archbook-02",
@@ -662,10 +697,11 @@
         "CAD",
         "Rhino",
         "File-first"
-      ]
+      ],
+      "legacyFolder": "261215_archbook-02"
     },
     {
-      "folder": "261217_chairbook",
+      "folder": "2612170000_chairbook",
       "type": "static",
       "publish": true,
       "path": "apps/261217_chairbook",
@@ -682,10 +718,11 @@
         "WebGL",
         "Canvas"
       ],
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "legacyFolder": "261217_chairbook"
     },
     {
-      "folder": "261217_ui-showcase",
+      "folder": "2612171650_ui-showcase",
       "type": "compiled",
       "publish": true,
       "path": "apps/261217_ui-showcase",
@@ -702,10 +739,11 @@
         "React",
         "Tailwind",
         "shadcn/ui"
-      ]
+      ],
+      "legacyFolder": "261217_ui-showcase"
     },
     {
-      "folder": "261218_archbook-ui",
+      "folder": "2612180000_archbook-ui",
       "type": "compiled",
       "publish": true,
       "path": "apps/261218_archbook-ui",
@@ -722,10 +760,11 @@
         "Base UI",
         "shadcn/ui",
         "Three.js"
-      ]
+      ],
+      "legacyFolder": "261218_archbook-ui"
     },
     {
-      "folder": "261219_viewport-compute-lab",
+      "folder": "2612191435_viewport-compute-lab",
       "type": "compiled",
       "publish": true,
       "path": "apps/261219_viewport-compute-lab",
@@ -740,7 +779,8 @@
         "Computational design",
         "Three.js",
         "TypeScript"
-      ]
+      ],
+      "legacyFolder": "261219_viewport-compute-lab"
     }
   ]
 }

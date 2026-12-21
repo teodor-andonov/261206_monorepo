@@ -35,6 +35,7 @@ standaloneViewControls.addEventListener('click', event => {
   render();
 });
 const PIN_KEY = 'testlab-pinned-prototypes';
+const pinId = project => project.legacyFolder ?? project.folder;
 let pinned = new Set();
 try {
   const stored = JSON.parse(localStorage.getItem(PIN_KEY) || '[]');
@@ -182,13 +183,13 @@ function pinButton(project) {
   const pin = document.createElement('button');
   pin.type = 'button';
   pin.className = 'pin-button';
-  pin.dataset.folder = project.folder;
-  const isPinned = pinned.has(project.folder);
+  pin.dataset.folder = pinId(project);
+  const isPinned = pinned.has(pinId(project));
   pin.setAttribute('aria-pressed', String(isPinned));
   pin.setAttribute('aria-label', (isPinned ? 'Unpin ' : 'Pin ') + project.title);
   pin.title = (isPinned ? 'Unpin ' : 'Pin ') + project.title;
   pin.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5-3 1-4 4v4l-2 2-7-7 2-2h4l4-4 1-3Z"/><path d="m8.5 15.5-5 5"/></svg>';
-  pin.addEventListener('click', event => togglePin(project.folder, event.detail === 0));
+  pin.addEventListener('click', event => togglePin(pinId(project), event.detail === 0));
   return pin;
 }
 function projectTable(items) {
@@ -308,7 +309,7 @@ const STANDALONE_CACHE_KEY = 'testlab-standalone-pages-v1';
 function renderGrid(items, grid, counter, filter, controls, selectedView) {
   const needle = filter.value.trim().toLocaleLowerCase();
   const displayed = items.filter(project => [project.title, project.description, project.repository, project.folder, project.category, project.status, ...(project.tags || [])].some(value => String(value || '').toLocaleLowerCase().includes(needle)));
-  displayed.sort((a,b) => Number(pinned.has(b.folder)) - Number(pinned.has(a.folder))
+  displayed.sort((a,b) => Number(pinned.has(pinId(b))) - Number(pinned.has(pinId(a)))
     || String(b.date).localeCompare(String(a.date))
     || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
     || a.folder.localeCompare(b.folder));
