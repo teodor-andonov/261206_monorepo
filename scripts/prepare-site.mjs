@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { workspaceLockInputs } from './lock-inputs.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const cache = join(root, '.testlab-cache');
@@ -53,7 +54,10 @@ export async function inputPlan(projects) {
     process.env.NODE_ENV ?? '', process.env.NODE_OPTIONS ?? '',
     Object.entries(process.env).filter(([name]) => name.startsWith('VITE_')).sort(),
   ];
-  const isCommon = path => ['scripts', '.github/workflows', 'package.json', 'package-lock.json', '.npmrc'].some(base => startsWithPath(path, base));
+  const isCommon = path => [
+    'scripts/prepare-site.mjs', 'scripts/lock-inputs.mjs', 'scripts/workspace-dependencies.mjs',
+    'scripts/site.mjs', 'package.json', '.npmrc',
+  ].some(base => startsWithPath(path, base));
   const commonPaths = paths.filter(isCommon);
   const commonDirty = [...changed].some(isCommon) || commonPaths.some(path => !tracked.has(path));
   const hashes = new Map();
@@ -70,6 +74,10 @@ export async function inputPlan(projects) {
     return result;
   }
   const common = await inputs(commonPaths);
+  const lock = await readJson(join(root, 'package-lock.json'));
+  const lockDirty = changed.has('package-lock.json') || !tracked.has('package-lock.json');
+  const committedLock = lockDirty && tracked.has('package-lock.json')
+    ? JSON.parse(git('show', 'HEAD:package-lock.json')) : lock;
   const records = [];
   for (const project of projects) {
     if (!projectFolder.test(project.folder)) throw new Error('Invalid project folder: ' + project.folder);
@@ -84,12 +92,17 @@ export async function inputPlan(projects) {
     const ignoredEnv = [];
     for (const path of envPaths) if (!paths.includes(path) && await isFile(join(root, path))) ignoredEnv.push(path);
     const files = [...paths.filter(path => startsWithPath(path, base)), ...ignoredEnv];
+    const scope = workspaceLockInputs(lock, base, { hasManifest: await isFile(join(root, base, 'package.json')) });
+    const lockChanged = lockDirty && digest(JSON.stringify(scope.records)) !== digest(JSON.stringify(workspaceLockInputs(committedLock, base, { hasManifest: await isFile(join(root, base, 'package.json')) }).records));
+    const dependencyFiles = paths.filter(path => scope.workspaceSources.some(dep => startsWithPath(path, dep)));
+    const dependencyInputs = await inputs(dependencyFiles);
+    if (scope.conservative) console.warn('Conservative dependency fingerprint for ' + project.folder + ': ' + scope.conservative);
     const ownInputs = await inputs(files);
     const sharedInputs = await inputs([...new Set(shared)].sort());
     if (sharedInputs.some(([, hash]) => !hash)) throw new Error(project.folder + ': missing shared input');
-    const dirty = commonDirty || [...changed].some(path => startsWithPath(path, base) || shared.includes(path))
-      || [...files, ...shared].some(path => !tracked.has(path));
-    const fingerprint = digest(JSON.stringify([common, toolchain, project.type, ownInputs, sharedInputs, dirty]));
+    const dirty = commonDirty || lockChanged || [...changed].some(path => startsWithPath(path, base) || shared.includes(path) || dependencyFiles.includes(path))
+      || [...files, ...shared, ...dependencyFiles].some(path => !tracked.has(path));
+    const fingerprint = digest(JSON.stringify([common, toolchain, project.type, project.outputDirectory ?? "build", ownInputs, sharedInputs, scope.records, dependencyInputs, dirty]));
     records.push({ project, fingerprint, dirty, files: files.filter(path => tracked.has(path) && hashes.get(path)) });
   }
   return { head, records, key: digest(JSON.stringify(records.map(({ project, fingerprint }) => [project.folder, fingerprint]))) };
