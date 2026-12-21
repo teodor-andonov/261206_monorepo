@@ -62,3 +62,6 @@ Separate merging code from releasing the site. Use GitHub Actions workflow_dispa
 ## D015 - Select a source branch for manual Testlab review
 
 Keep the workflow and GitHub Pages environment restricted to main. A manually selected source branch defaults to main and may temporarily replace the single live gallery without merging the branch. Restore main with a new dispatch. Keep source branch and actual commit in release metadata; retain separate preview cache keys so preview output caches are not used by production. No automatic deployment or second gallery.
+## D016 - Scope incremental build receipts to workspace dependencies
+
+Keep the small existing npm workspace build pipeline rather than adding a second orchestrator. Hash npm lockfile v3 records reachable from each app (including root tooling, dev, peer, optional and actual nested resolutions) and tracked internal dependency sources. Unknown layouts fall back conservatively. Hash build implementation and toolchain globally, not deployment YAML or issue-import tooling. The full static site is still freshly assembled from valid app receipts. A cache schema/algorithm change requires a cold rebuild once. Keep root npm ci per workflow for reproducibility.
