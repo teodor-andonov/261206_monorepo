@@ -77,7 +77,7 @@ let commit = 'local';
 try { commit = execFileSync('git', ['describe', '--always', '--dirty'], { encoding: 'utf8' }).trim(); } catch {}
 export default defineConfig({
   base: './',
-  resolve: { alias: { '@': resolve('src') } },
+  resolve: { alias: { '@': resolve('src') }, dedupe: ['react', 'react-dom'] },
   build: { target: 'esnext' },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@classcad/smlibwasm', 'replicad-opencascadejs', 'rhino3dm'] },
