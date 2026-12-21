@@ -1,0 +1,450 @@
+{
+  "schemaVersion": 1,
+  "id": "02-facade-detail",
+  "name": "02 3D façade detail",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "exterior",
+      "name": "Exterior",
+      "scene": {
+        "$ref": "scene:exterior"
+      },
+      "rect": {
+        "x": 10,
+        "y": 39,
+        "width": 148,
+        "height": 109
+      },
+      "camera": {
+        "projection": "perspective",
+        "position": [
+          135000,
+          720,
+          27100
+        ],
+        "target": [
+          90000,
+          0,
+          23500
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "fov": 39,
+        "verticalSize": 17200
+      },
+      "models": [
+        {
+          "$ref": "canvas:02-facade-detail"
+        }
+      ]
+    },
+    {
+      "id": "interior",
+      "name": "Interior",
+      "scene": {
+        "$ref": "scene:interior"
+      },
+      "rect": {
+        "x": 163,
+        "y": 37,
+        "width": 149,
+        "height": 111
+      },
+      "camera": {
+        "projection": "perspective",
+        "position": [
+          55500,
+          -20500,
+          30800
+        ],
+        "target": [
+          85800,
+          0,
+          19700
+        ],
+        "up": [
+          0,
+          0.08,
+          1
+        ],
+        "fov": 50,
+        "verticalSize": 17800
+      },
+      "models": [
+        {
+          "$ref": "canvas:02-facade-detail"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "exterior",
+      "name": "Exterior",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#101010",
+              "thickness": 0.65,
+              "opacity": 0.93
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "grid cell"
+              }
+            ]
+          },
+          "set": {
+            "surfaces": {
+              "opacity": 0.78
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "beam"
+              }
+            ]
+          },
+          "set": {
+            "surfaces": {
+              "color": "#53565a"
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "lower-main-fin"
+              }
+            ]
+          },
+          "set": {
+            "surfaceEdges": {
+              "show": true,
+              "color": "#131313",
+              "thickness": 0.8,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "interior",
+      "name": "Interior",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#101010",
+              "thickness": 0.65,
+              "opacity": 0.93
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "grid cell"
+              }
+            ]
+          },
+          "set": {
+            "surfaces": {
+              "opacity": 0.66
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "beam"
+              }
+            ]
+          },
+          "set": {
+            "surfaces": {
+              "color": "#383b3f"
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "lower-main-fin"
+              }
+            ]
+          },
+          "set": {
+            "surfaceEdges": {
+              "show": true,
+              "color": "#131313",
+              "thickness": 0.8,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE SYSTEM",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - 3D Detail",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "The aluminium stick curtain wall uses vertical mullions and horizontal transoms to support the glazing.\nExternal fins provide shading.",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "exterior-caption",
+      "name": "exterior-caption",
+      "type": "text",
+      "x": 10,
+      "y": 149,
+      "width": 125,
+      "height": 6,
+      "text": "EXTERIOR VIEW",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "interior-caption",
+      "name": "interior-caption",
+      "type": "text",
+      "x": 162,
+      "y": 149,
+      "width": 125,
+      "height": 6,
+      "text": "INTERIOR VIEW",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "grid": {
+        "$ref": "model:main-facade-grid"
+      },
+      "details": {
+        "$ref": "model:main-facade-details"
+      },
+      "source": {
+        "$ref": "model:facade-inputs"
+      }
+    },
+    "inputPreviews": [
+      "grid",
+      "details"
+    ],
+    "inputGeometry": {
+      "grid": [],
+      "details": [],
+      "source": []
+    },
+    "parameters": {
+      "calloutViews": [
+        {
+          "id": "exterior",
+          "camera": {
+            "projection": "perspective",
+            "position": [
+              135000,
+              720,
+              27100
+            ],
+            "target": [
+              90000,
+              0,
+              23500
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "fov": 39,
+            "verticalSize": 17200
+          },
+          "rect": {
+            "x": 10,
+            "y": 39,
+            "width": 148,
+            "height": 109
+          }
+        },
+        {
+          "id": "interior",
+          "camera": {
+            "projection": "perspective",
+            "position": [
+              55500,
+              -20500,
+              30800
+            ],
+            "target": [
+              85800,
+              0,
+              19700
+            ],
+            "up": [
+              0,
+              0.08,
+              1
+            ],
+            "fov": 50,
+            "verticalSize": 17800
+          },
+          "rect": {
+            "x": 163,
+            "y": 37,
+            "width": 149,
+            "height": 111
+          }
+        }
+      ],
+      "bayCount": 9,
+      "direction": [
+        1,
+        0
+      ]
+    }
+  }
+}

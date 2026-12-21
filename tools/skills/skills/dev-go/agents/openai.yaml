@@ -1,0 +1,5 @@
+interface:
+  display_name: "dev-go"
+  short_description: "Implement agreed development work"
+policy:
+  allow_implicit_invocation: false

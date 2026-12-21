@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "id": "01-cone-grids",
+  "name": "01 Conical geometry",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "combined-axon",
+      "name": "Upper and lower cone geometry",
+      "scene": {
+        "$ref": "scene:combined-grid"
+      },
+      "models": [
+        {
+          "$ref": "canvas:01-cone-grids"
+        }
+      ],
+      "rect": {
+        "x": 12,
+        "y": 37,
+        "width": 150,
+        "height": 110
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          130000,
+          153000
+        ],
+        "target": [
+          7000,
+          0,
+          31500
+        ],
+        "verticalSize": 180000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "combined-plan",
+      "name": "Upper and lower guide plan",
+      "scene": {
+        "$ref": "scene:combined-grid"
+      },
+      "models": [
+        {
+          "$ref": "canvas:01-cone-grids"
+        }
+      ],
+      "rect": {
+        "x": 166,
+        "y": 35,
+        "width": 142,
+        "height": 102
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          7000,
+          0,
+          220000
+        ],
+        "target": [
+          7000,
+          0,
+          0
+        ],
+        "verticalSize": 195000,
+        "up": [
+          0,
+          1,
+          0
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "combined-grid",
+      "name": "Combined upper and lower grids",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "base-srf"
+              }
+            ]
+          },
+          "set": {
+            "surfaces": {
+              "color": "#929292",
+              "unlit": true,
+              "opacity": 0.17
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#414141",
+              "opacity": 0.66,
+              "thickness": 0.6
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "guideClass"
+                ],
+                "value": "primary"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#007d52",
+              "thickness": 1.1,
+              "opacity": 0.92
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "guideClass"
+                ],
+                "value": "lower-secondary"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#41454a",
+              "thickness": 0.72,
+              "opacity": 0.92
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "guideClass"
+                ],
+                "value": "upper-secondary"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#856048",
+              "thickness": 0.85,
+              "opacity": 0.92
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "guideClass"
+                ],
+                "value": "upper-tertiary"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#486d85",
+              "thickness": 0.7,
+              "opacity": 0.92
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE DESIGN CONCEPT",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - Conical Geometry",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "The two cones use separate radial grids. The combined views show their relationship and the four guide classes.",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "source": {
+        "$ref": "model:facade-inputs"
+      }
+    },
+    "inputPreviews": [
+      "source"
+    ],
+    "inputGeometry": {
+      "source": []
+    }
+  }
+}

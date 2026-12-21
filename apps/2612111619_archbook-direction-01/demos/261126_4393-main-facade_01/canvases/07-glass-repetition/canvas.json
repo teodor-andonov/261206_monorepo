@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "id": "07-glass-repetition",
+  "name": "07 Glass panel repetition",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "scene": {
+        "$ref": "scene:perspective"
+      },
+      "models": [
+        {
+          "$ref": "canvas:07-glass-repetition"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 38,
+        "width": 167,
+        "height": 92
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          155000,
+          151000
+        ],
+        "target": [
+          0,
+          0,
+          18500
+        ],
+        "verticalSize": 124000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "aligned-outlines",
+      "name": "Aligned glass outlines",
+      "scene": {
+        "$ref": "scene:aligned-outlines"
+      },
+      "models": [
+        {
+          "$ref": "canvas:07-glass-repetition"
+        }
+      ],
+      "rect": {
+        "x": 178,
+        "y": 43,
+        "width": 56,
+        "height": 87
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          760,
+          2430,
+          14000
+        ],
+        "target": [
+          760,
+          2430,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "verticalSize": 5500
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#151515",
+              "opacity": 0.72,
+              "thickness": 0.58
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "aligned glass outline"
+              }
+            ]
+          },
+          "set": {
+            "object": {
+              "visible": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "aligned-outlines",
+      "name": "Aligned glass outlines",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "object": {
+              "visible": false
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "type"
+                ],
+                "value": "aligned glass outline"
+              }
+            ]
+          },
+          "set": {
+            "object": {
+              "visible": true
+            },
+            "curves": {
+              "color": "#6b6b6b",
+              "opacity": 0.09,
+              "thickness": 0.48
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "highlight"
+                ],
+                "value": true
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              },
+              "opacity": 0.9,
+              "thickness": 2.25
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "highlight"
+                ],
+                "value": "minor"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              },
+              "opacity": 0.2,
+              "thickness": 0.7
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE ANALYSIS",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - Glass panel repetition",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "Glazed panel outlines are aligned at the lower-left corner. Repeated families use 3 mm and 0.1° tolerances.",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "perspective-caption",
+      "name": "perspective-caption",
+      "type": "text",
+      "x": 10,
+      "y": 132,
+      "width": 125,
+      "height": 6,
+      "text": "Perspective",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "outlines-caption",
+      "name": "Aligned glass outlines",
+      "type": "text",
+      "x": 178,
+      "y": 132,
+      "width": 56,
+      "height": 6,
+      "text": "Aligned glass outlines",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "grid": {
+        "$ref": "model:main-facade-grid"
+      },
+      "source": {
+        "$ref": "model:facade-inputs"
+      }
+    },
+    "inputPreviews": [
+      "grid",
+      "source"
+    ],
+    "inputGeometry": {
+      "grid": [],
+      "source": []
+    }
+  }
+}

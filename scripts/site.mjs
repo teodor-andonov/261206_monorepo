@@ -1,6 +1,6 @@
 import { lstat, mkdtemp, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadCatalog } from '../projects/2611142042_testlab/catalog.mjs';
+import { loadCatalog } from '../apps/2611142042_testlab/catalog.mjs';
 import { assemble, validateCatalog } from './assemble-site.mjs';
 import { cache, inputPlan, prepare, root, testProject, withBuildLock } from './prepare-site.mjs';
 
@@ -13,7 +13,7 @@ async function publishDist(prepared, plan) {
   const dist = join(root, 'dist');
   let preservePrevious = false;
   try {
-    await assemble(next, prepared, plan.head);
+    await assemble(next, prepared, plan.head, catalog.externalApps);
     const final = await inputPlan((await loadCatalog()).projects);
     if (plan.head !== final.head || plan.key !== final.key) {
       throw new Error('Build inputs changed during assembly. Run the build again.');

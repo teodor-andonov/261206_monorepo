@@ -33,7 +33,7 @@ export async function isFile(path) {
   }))?.isFile() ?? false;
 }
 
-const projectPath = project => 'projects/' + project.folder;
+const projectPath = project => 'apps/' + project.folder;
 const nulList = output => output.split('\0').filter(Boolean);
 const startsWithPath = (path, base) => path === base || path.startsWith(base + '/');
 

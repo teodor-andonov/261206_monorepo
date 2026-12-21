@@ -1,0 +1,5 @@
+interface:
+  display_name: "dev-go-auto"
+  short_description: "Run a spec queue in fresh Codex sessions"
+policy:
+  allow_implicit_invocation: false

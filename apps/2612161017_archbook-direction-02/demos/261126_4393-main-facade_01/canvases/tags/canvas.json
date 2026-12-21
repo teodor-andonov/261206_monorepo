@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "id": "f914b0dc-720a-46d7-83b6-8f74e57e1202",
+  "name": "tags",
+  "bounds": {
+    "width": 297,
+    "height": 210
+  },
+  "views": [
+    {
+      "id": "a268aed8-e1bf-4102-8a4b-05e605b55a60",
+      "name": "View 1",
+      "scene": {
+        "$ref": "scene:50325229-7271-480d-a488-e50dfffde52a"
+      },
+      "camera": {
+        "projection": "perspective",
+        "position": [
+          360,
+          -340,
+          260
+        ],
+        "target": [
+          100,
+          75,
+          0
+        ],
+        "verticalSize": 220
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "50325229-7271-480d-a488-e50dfffde52a",
+      "name": "Scene 1",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#f8f7f3",
+              "opacity": 1,
+              "show": true
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "lengthColor"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "lengthColor"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "color": "#454a4f",
+              "opacity": 0.65
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

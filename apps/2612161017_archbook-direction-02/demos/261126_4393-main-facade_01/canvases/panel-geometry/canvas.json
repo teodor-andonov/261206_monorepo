@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "panel-geometry",
+  "name": "Maximum panel side length",
+  "bounds": {
+    "width": 297,
+    "height": 210
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "facade",
+      "name": "Maximum panel side length",
+      "scene": {
+        "$ref": "scene:facade"
+      },
+      "models": [
+        {
+          "$ref": "canvas:panel-geometry"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 10,
+        "width": 277,
+        "height": 132
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          155000,
+          154000
+        ],
+        "target": [
+          0,
+          0,
+          19000
+        ],
+        "verticalSize": 156000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "facade",
+      "name": "Maximum panel side length",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#f8f7f3",
+              "opacity": 1,
+              "show": true
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "lengthColor"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "lengthColor"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "color": "#454a4f",
+              "opacity": 0.65
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "grid": {
+        "$ref": "model:main-facade-grid"
+      }
+    },
+    "inputPreviews": [
+      "grid"
+    ]
+  }
+}

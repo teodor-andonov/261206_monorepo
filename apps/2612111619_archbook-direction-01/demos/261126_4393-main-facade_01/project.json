@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "facade-route-verification",
+  "name": "Facade grid project",
+  "units": "mm",
+  "upAxis": "Z",
+  "defaultViewId": "facade-route-verification:working-view"
+}

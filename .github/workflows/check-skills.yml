@@ -1,0 +1,33 @@
+name: Check skills
+on:
+  push:
+    paths:
+      - 'tools/skills/**'
+      - '.github/workflows/check-skills.yml'
+  pull_request:
+    paths:
+      - 'tools/skills/**'
+      - '.github/workflows/check-skills.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tools/skills
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python scripts/sync_standard.py --check
+      - run: python -m unittest discover -s tests -v
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/test_dev_go_auto.ps1

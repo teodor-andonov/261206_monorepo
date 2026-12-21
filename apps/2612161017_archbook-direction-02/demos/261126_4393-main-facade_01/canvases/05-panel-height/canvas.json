@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "id": "05-panel-height",
+  "name": "05 Maximum panel height",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "scene": {
+        "$ref": "scene:perspective"
+      },
+      "models": [
+        {
+          "$ref": "canvas:05-panel-height"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 38,
+        "width": 189,
+        "height": 92
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          155000,
+          151000
+        ],
+        "target": [
+          0,
+          0,
+          18500
+        ],
+        "verticalSize": 142000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#151515",
+              "opacity": 0.72,
+              "thickness": 0.58
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE ANALYSIS",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - Maximum Height Analysis",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "Panel height is measured along the longer of the two vertical side edges.",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "perspective-caption",
+      "name": "perspective-caption",
+      "type": "text",
+      "x": 10,
+      "y": 132,
+      "width": 125,
+      "height": 6,
+      "text": "Perspective",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "grid": {
+        "$ref": "model:main-facade-grid"
+      },
+      "source": {
+        "$ref": "model:facade-inputs"
+      }
+    },
+    "inputPreviews": [
+      "grid",
+      "source"
+    ],
+    "inputGeometry": {
+      "grid": [],
+      "source": []
+    }
+  }
+}

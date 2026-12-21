@@ -74,7 +74,7 @@ async function filesIn(directory) {
 }
 
 async function copySource({ project, files }, target) {
-  const base = 'projects/' + project.folder + '/';
+  const base = 'apps/' + project.folder + '/';
   const launcher = project.type === 'launcher';
   for (const path of files) {
     const name = path.slice(base.length);
@@ -155,7 +155,7 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
   } else {
     await copySource(record, target);
   }
-  const appTheme = join(root, 'projects', project.folder, themeFile);
+  const appTheme = join(root, 'apps', project.folder, themeFile);
   const hasTheme = await isFile(appTheme);
   if (hasTheme) await copyFile(appTheme, join(target, themeFile));
   const files = await filesIn(target);
@@ -206,7 +206,7 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
   }
 }
 
-export async function assemble(output, prepared, deploymentCommit) {
+export async function assemble(output, prepared, deploymentCommit, externalApps) {
   const launcher = prepared.find(({ project }) => project.type === 'launcher');
   const gallery = join(output, launcher.project.path);
   await copySource(launcher, gallery);
@@ -223,7 +223,7 @@ export async function assemble(output, prepared, deploymentCommit) {
   const projects = prepared.map(({ project, commit, sourceCommit, dirty }) => ({
     ...project, commit, sourceCommit, dirty, deploymentCommit,
   }));
-  await writeJson(join(gallery, 'catalog.json'), { commit: deploymentCommit, projects });
+  await writeJson(join(gallery, 'catalog.json'), { commit: deploymentCommit, projects, externalApps });
   const map = fn => Object.fromEntries(apps.flatMap(record => {
     const { folder, legacyFolder } = record.project;
     return [...new Set([folder, legacyFolder ?? folder])].map(key => [key, fn(record)]);

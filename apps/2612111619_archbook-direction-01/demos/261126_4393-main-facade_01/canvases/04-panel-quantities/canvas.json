@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "id": "04-panel-quantities",
+  "name": "04 Panel quantities",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "south-elevation",
+      "name": "South elevation",
+      "scene": {
+        "$ref": "scene:south-elevation"
+      },
+      "models": [
+        {
+          "$ref": "canvas:04-panel-quantities"
+        }
+      ],
+      "rect": {
+        "x": 17,
+        "y": 39,
+        "width": 286,
+        "height": 63
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          7000,
+          -230000,
+          26200
+        ],
+        "target": [
+          7000,
+          0,
+          26200
+        ],
+        "verticalSize": 42400,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "scene": {
+        "$ref": "scene:perspective"
+      },
+      "models": [
+        {
+          "$ref": "canvas:04-panel-quantities"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 112,
+        "width": 150,
+        "height": 57
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          155000,
+          151000
+        ],
+        "target": [
+          7000,
+          0,
+          24700
+        ],
+        "verticalSize": 111000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "south-elevation",
+      "name": "South elevation",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              },
+              "unlit": true,
+              "opacity": 1
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#292929",
+              "opacity": 0.77,
+              "thickness": 0.52
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              },
+              "unlit": true,
+              "opacity": 1
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#292929",
+              "opacity": 0.77,
+              "thickness": 0.52
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE QUANTITIES",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - Mixed Glazed and Aluminium Facade",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "Panel counts and surface areas are grouped by the current model classification.",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "south-caption",
+      "name": "south-caption",
+      "type": "text",
+      "x": 10,
+      "y": 104,
+      "width": 125,
+      "height": 6,
+      "text": "South elevation",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "perspective-caption",
+      "name": "perspective-caption",
+      "type": "text",
+      "x": 10,
+      "y": 170,
+      "width": 125,
+      "height": 6,
+      "text": "Perspective",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "grid": {
+        "$ref": "model:main-facade-grid"
+      }
+    },
+    "inputPreviews": [
+      "grid"
+    ],
+    "inputGeometry": {
+      "grid": []
+    }
+  }
+}

@@ -1,0 +1,1204 @@
+{
+  "schemaVersion": 1,
+  "id": "facade-route-verification",
+  "name": "4393_01",
+  "units": "mm",
+  "upAxis": "Z",
+  "groups": {
+    "Model": [
+      {
+        "id": "source",
+        "name": "Conical input and grid"
+      },
+      {
+        "id": "detail",
+        "name": "Facade details",
+        "children": [
+          {
+            "id": "members",
+            "name": "Members"
+          },
+          {
+            "id": "fins",
+            "name": "Fins"
+          },
+          {
+            "id": "caps",
+            "name": "Capping"
+          },
+          {
+            "id": "fao",
+            "name": "FAO"
+          }
+        ]
+      }
+    ],
+    "Compute": [
+      {
+        "id": "grid",
+        "name": "Input and subdivision"
+      },
+      {
+        "id": "detail",
+        "name": "Detail operations"
+      },
+      {
+        "id": "study",
+        "name": "Analysis and presentation"
+      }
+    ]
+  },
+  "objects": [
+    {
+      "id": "facade-inputs",
+      "name": "Facade Rhino inputs",
+      "type": "Model",
+      "stack": [
+        "rhino-input",
+        "subdivide",
+        "compose-studies"
+      ],
+      "groupId": "source"
+    },
+    {
+      "id": "main-facade-grid",
+      "name": "Conical grid",
+      "type": "Model",
+      "stack": [
+        "subdivide",
+        "assign-tags",
+        "build-beams",
+        "build-mullions",
+        "build-transoms",
+        "build-upper-main-fins",
+        "build-upper-small-fins",
+        "build-lower-main-fins",
+        "build-canopy-fins",
+        "build-glazing-caps",
+        "build-band-caps",
+        "build-capping-panels",
+        "build-facade-fao",
+        "build-ramp-fao",
+        "panel-analysis",
+        "compose-studies"
+      ],
+      "groupId": "source"
+    },
+    {
+      "id": "beams",
+      "name": "Beams",
+      "type": "Model",
+      "stack": [
+        "build-beams"
+      ],
+      "groupId": "members"
+    },
+    {
+      "id": "mullions",
+      "name": "Mullions",
+      "type": "Model",
+      "stack": [
+        "build-mullions"
+      ],
+      "groupId": "members"
+    },
+    {
+      "id": "transoms",
+      "name": "Transoms",
+      "type": "Model",
+      "stack": [
+        "build-transoms"
+      ],
+      "groupId": "members"
+    },
+    {
+      "id": "upper-main-fins",
+      "name": "Upper main fins",
+      "type": "Model",
+      "stack": [
+        "build-upper-main-fins"
+      ],
+      "groupId": "fins"
+    },
+    {
+      "id": "upper-small-fins",
+      "name": "Upper small fins",
+      "type": "Model",
+      "stack": [
+        "build-upper-small-fins"
+      ],
+      "groupId": "fins"
+    },
+    {
+      "id": "lower-main-fins",
+      "name": "Lower main fins",
+      "type": "Model",
+      "stack": [
+        "build-lower-main-fins"
+      ],
+      "groupId": "fins"
+    },
+    {
+      "id": "canopy-fins",
+      "name": "Canopy fins",
+      "type": "Model",
+      "stack": [
+        "build-canopy-fins"
+      ],
+      "groupId": "fins"
+    },
+    {
+      "id": "glazing-caps",
+      "name": "Glazing caps",
+      "type": "Model",
+      "stack": [
+        "build-glazing-caps"
+      ],
+      "groupId": "caps"
+    },
+    {
+      "id": "band-caps",
+      "name": "Band caps",
+      "type": "Model",
+      "stack": [
+        "build-band-caps"
+      ],
+      "groupId": "caps"
+    },
+    {
+      "id": "capping-panels",
+      "name": "Capping panels",
+      "type": "Model",
+      "stack": [
+        "build-capping-panels"
+      ],
+      "groupId": "caps"
+    },
+    {
+      "id": "facade-fao",
+      "name": "Facade FAO",
+      "type": "Model",
+      "stack": [
+        "build-facade-fao"
+      ],
+      "groupId": "fao"
+    },
+    {
+      "id": "ramp-fao",
+      "name": "Ramp FAO",
+      "type": "Model",
+      "stack": [
+        "build-ramp-fao"
+      ],
+      "groupId": "fao"
+    },
+    {
+      "id": "fin-study-profiles",
+      "name": "Full-facade fin profiles",
+      "type": "Model",
+      "groupId": "fins",
+      "stack": [
+        "build-upper-main-fins",
+        "build-lower-main-fins",
+        "build-canopy-fins",
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "rhino-input",
+      "name": "Import Rhino guide geometry",
+      "type": "Compute",
+      "source": "src/import-rhino.js",
+      "config": {
+        "target": "facade-inputs",
+        "file": "src/references/facade-inputs.3dm"
+      },
+      "groupId": "grid"
+    },
+    {
+      "id": "subdivide",
+      "name": "Build conical grid",
+      "type": "Compute",
+      "source": "src/grid/compute-grid.js",
+      "config": {
+        "source": "facade-inputs",
+        "grid": "main-facade-grid",
+        "tolerance": 1
+      },
+      "groupId": "grid"
+    },
+    {
+      "id": "assign-tags",
+      "name": "Apply authored grid tags",
+      "type": "Compute",
+      "source": "src/grid/tags.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "file": "src/authored/grid-tags.json"
+      },
+      "groupId": "grid"
+    },
+    {
+      "id": "build-beams",
+      "name": "Build beams",
+      "type": "Compute",
+      "source": "src/details/beams.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "beams",
+        "scope": "assembly"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-mullions",
+      "name": "Build mullions",
+      "type": "Compute",
+      "source": "src/details/mullions.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "mullions",
+        "scope": "assembly"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-transoms",
+      "name": "Build transoms",
+      "type": "Compute",
+      "source": "src/details/transoms.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "transoms",
+        "scope": "assembly"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-upper-main-fins",
+      "name": "Build upper main fins",
+      "type": "Compute",
+      "source": "src/details/fins-upper-main.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "upper-main-fins",
+        "scope": "window",
+        "studyTarget": "fin-study-profiles"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-upper-small-fins",
+      "name": "Build upper small fins",
+      "type": "Compute",
+      "source": "src/details/fins-upper-small.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "upper-small-fins",
+        "scope": "window"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-lower-main-fins",
+      "name": "Build lower main fins",
+      "type": "Compute",
+      "source": "src/details/fins-lower-main.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "lower-main-fins",
+        "scope": "assembly",
+        "studyTarget": "fin-study-profiles"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-canopy-fins",
+      "name": "Build canopy fins",
+      "type": "Compute",
+      "source": "src/details/fins-canopy.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "canopy-fins",
+        "scope": "full",
+        "studyTarget": "fin-study-profiles"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-glazing-caps",
+      "name": "Build glazing caps",
+      "type": "Compute",
+      "source": "src/details/caps-glazing.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "glazing-caps",
+        "scope": "assembly"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-band-caps",
+      "name": "Build band caps",
+      "type": "Compute",
+      "source": "src/details/caps-top-band.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "band-caps",
+        "scope": "window"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-capping-panels",
+      "name": "Build capping panels",
+      "type": "Compute",
+      "source": "src/details/cladding-capping.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "capping-panels",
+        "scope": "window"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-facade-fao",
+      "name": "Build facade fao",
+      "type": "Compute",
+      "source": "src/details/fao-module-facade.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "facade-fao",
+        "scope": "assembly"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "build-ramp-fao",
+      "name": "Build ramp fao",
+      "type": "Compute",
+      "source": "src/details/fao-module-ramp.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "target": "ramp-fao",
+        "scope": "full"
+      },
+      "groupId": "detail"
+    },
+    {
+      "id": "panel-analysis",
+      "name": "Analyse facade panels",
+      "type": "Compute",
+      "source": "src/studies/analyse.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "heightLimit": 4880,
+        "deviationLimit": 5
+      },
+      "groupId": "study"
+    },
+    {
+      "id": "compose-studies",
+      "name": "Compose review sheets",
+      "type": "Compute",
+      "source": "src/studies/sheets.js",
+      "config": {
+        "grid": "main-facade-grid",
+        "views": {
+          "conical": "view-conical",
+          "detail": "view-detail",
+          "panelization": "view-panelization",
+          "quantities": "view-quantities",
+          "height": "view-height",
+          "planarity": "view-planarity",
+          "glass": "view-glass",
+          "fins": "view-fins",
+          "colors": "view-colors",
+          "conical-plan": "view-conical-plan",
+          "detail-interior": "view-detail-interior",
+          "panelization-west": "view-panelization-west",
+          "panelization-south": "view-panelization-south",
+          "quantities-south": "view-quantities-south",
+          "colors-grid": "view-colors-grid"
+        },
+        "sheets": {
+          "conical": "sheet-conical",
+          "detail": "sheet-detail",
+          "panelization": "sheet-panelization",
+          "quantities": "sheet-quantities",
+          "height": "sheet-height",
+          "planarity": "sheet-planarity",
+          "glass": "sheet-glass",
+          "fins": "sheet-fins",
+          "colors": "sheet-colors"
+        },
+        "fins": "fin-study-profiles",
+        "inputs": "facade-inputs"
+      },
+      "groupId": "study"
+    },
+    {
+      "id": "view-conical",
+      "name": "Conical geometry",
+      "type": "View",
+      "view": {
+        "models": [
+          "facade-inputs",
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            7000,
+            0,
+            31500
+          ],
+          "distance": 297163.6754383012,
+          "direction": [
+            0.80090543,
+            0.43746935,
+            0.40886559
+          ],
+          "scale": 180000
+        },
+        "properties": {
+          "facade-inputs": {
+            "material": "finish",
+            "visibility": "conicalGuide"
+          },
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "divisionColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-detail",
+      "name": "3D facade detail",
+      "type": "View",
+      "view": {
+        "models": [
+          "beams",
+          "mullions",
+          "transoms",
+          "lower-main-fins",
+          "glazing-caps",
+          "facade-fao",
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "perspective",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "fov": 39,
+          "target": [
+            90000,
+            0,
+            22200
+          ],
+          "distance": 51018.94813655021,
+          "direction": [
+            0.99668852,
+            0.01594702,
+            0.07973508
+          ],
+          "scale": 17200
+        },
+        "properties": {
+          "beams": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "mullions": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "transoms": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "lower-main-fins": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "glazing-caps": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "facade-fao": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "main-facade-grid": {
+            "visibility": "detailGlass",
+            "material": "glazingFinish"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-panelization",
+      "name": "Panelization",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            7000,
+            0,
+            26800
+          ],
+          "distance": 309991.3547181598,
+          "direction": [
+            0.76776335,
+            0.50001394,
+            0.40065633
+          ],
+          "scale": 100000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "panelization",
+            "material": "divisionColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff",
+          "defaultColor": "#dfe3e5"
+        }
+      }
+    },
+    {
+      "id": "view-height",
+      "name": "Maximum panel height",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            0,
+            0,
+            18500
+          ],
+          "distance": 318757.3528563694,
+          "direction": [
+            0.76860972,
+            0.48626329,
+            0.41567669
+          ],
+          "scale": 111000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "heightColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-planarity",
+      "name": "Panel planarity",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            0,
+            0,
+            18500
+          ],
+          "distance": 318757.3528563694,
+          "direction": [
+            0.76860972,
+            0.48626329,
+            0.41567669
+          ],
+          "scale": 111000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "deviationColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-glass",
+      "name": "Glass panel repetition",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            0,
+            0,
+            18500
+          ],
+          "distance": 318757.3528563694,
+          "direction": [
+            0.76860972,
+            0.48626329,
+            0.41567669
+          ],
+          "scale": 124000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "glassColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-fins",
+      "name": "Fin depth and spacing",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid",
+          "fin-study-profiles"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            0,
+            0,
+            18500
+          ],
+          "distance": 318757.3528563694,
+          "direction": [
+            0.76860972,
+            0.48626329,
+            0.41567669
+          ],
+          "scale": 142000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "isPanel"
+          },
+          "fin-study-profiles": {
+            "material": "finish"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff",
+          "defaultColor": "#dfe3e5",
+          "edges": false,
+          "defaultOpacity": 0.22
+        }
+      }
+    },
+    {
+      "id": "view-colors",
+      "name": "Object type colors",
+      "type": "View",
+      "view": {
+        "models": [
+          "beams",
+          "mullions",
+          "transoms",
+          "lower-main-fins",
+          "glazing-caps",
+          "facade-fao"
+        ],
+        "camera": {
+          "projection": "perspective",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "fov": 39,
+          "target": [
+            90000,
+            0,
+            20700
+          ],
+          "distance": 45149.51162526567,
+          "direction": [
+            0.99668852,
+            0.01594702,
+            0.07973508
+          ],
+          "scale": 17200
+        },
+        "properties": {
+          "beams": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "mullions": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "transoms": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "lower-main-fins": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "glazing-caps": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "facade-fao": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-conical-plan",
+      "name": "Conical geometry plan",
+      "type": "View",
+      "view": {
+        "models": [
+          "facade-inputs",
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "target": [
+            7000,
+            0,
+            0
+          ],
+          "distance": 220000,
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "scale": 195000
+        },
+        "properties": {
+          "facade-inputs": {
+            "material": "finish",
+            "visibility": "conicalGuide"
+          },
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "divisionColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-detail-interior",
+      "name": "Facade detail interior",
+      "type": "View",
+      "view": {
+        "models": [
+          "beams",
+          "mullions",
+          "transoms",
+          "lower-main-fins",
+          "glazing-caps",
+          "facade-fao",
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "perspective",
+          "up": [
+            0,
+            0.08,
+            1
+          ],
+          "fov": 50,
+          "target": [
+            85800,
+            0,
+            18400
+          ],
+          "distance": 43200.152719637466,
+          "direction": [
+            -0.79256664,
+            -0.53622496,
+            0.2903462
+          ],
+          "scale": 17800
+        },
+        "properties": {
+          "beams": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "mullions": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "transoms": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "lower-main-fins": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "glazing-caps": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "facade-fao": {
+            "material": "color",
+            "visibility": "lowerAssembly"
+          },
+          "main-facade-grid": {
+            "visibility": "detailGlass",
+            "material": "glazingFinish"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-panelization-west",
+      "name": "Panelization west",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            7000,
+            0,
+            26800
+          ],
+          "distance": 237000,
+          "direction": [
+            -1,
+            0,
+            0
+          ],
+          "scale": 72000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "panelization",
+            "material": "divisionColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff",
+          "defaultColor": "#dfe3e5"
+        }
+      }
+    },
+    {
+      "id": "view-panelization-south",
+      "name": "Panelization south",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            7000,
+            0,
+            26800
+          ],
+          "distance": 230000,
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "scale": 51000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "panelization",
+            "material": "divisionColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff",
+          "defaultColor": "#dfe3e5"
+        }
+      }
+    },
+    {
+      "id": "view-quantities",
+      "name": "Panel quantities",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            7000,
+            0,
+            24700
+          ],
+          "distance": 310838.68806826475,
+          "direction": [
+            0.76567046,
+            0.49865093,
+            0.40632008
+          ],
+          "scale": 111000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "categoryColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-quantities-south",
+      "name": "Panel quantities south",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            7000,
+            0,
+            26200
+          ],
+          "distance": 230000,
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "scale": 42400
+        },
+        "properties": {
+          "main-facade-grid": {
+            "visibility": "isPanel",
+            "material": "categoryColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "view-colors-grid",
+      "name": "Grid object type colours",
+      "type": "View",
+      "view": {
+        "models": [
+          "main-facade-grid"
+        ],
+        "camera": {
+          "projection": "orthographic",
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "target": [
+            0,
+            0,
+            18500
+          ],
+          "distance": 318757.3528563694,
+          "direction": [
+            0.76860972,
+            0.48626329,
+            0.41567669
+          ],
+          "scale": 175000
+        },
+        "properties": {
+          "main-facade-grid": {
+            "material": "typeColor"
+          }
+        },
+        "rendering": {
+          "background": "#ffffff"
+        }
+      }
+    },
+    {
+      "id": "sheet-conical",
+      "name": "Conical geometry",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-detail",
+      "name": "3D facade detail",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-panelization",
+      "name": "Panelization",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-quantities",
+      "name": "Panel quantities",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-height",
+      "name": "Maximum panel height",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-planarity",
+      "name": "Panel planarity",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-glass",
+      "name": "Glass panel repetition",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-fins",
+      "name": "Fin depth and spacing",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    },
+    {
+      "id": "sheet-colors",
+      "name": "Object type colors",
+      "type": "Canvas",
+      "stack": [
+        "compose-studies"
+      ]
+    }
+  ]
+}

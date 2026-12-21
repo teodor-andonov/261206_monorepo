@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "id": "object-type-colors",
+  "name": "Object type colors",
+  "bounds": { "width": 420, "height": 210 },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "grid",
+      "name": "Facade grid",
+      "scene": { "$ref": "scene:types" },
+      "models": [{ "$ref": "model:main-facade-grid" }],
+      "rect": { "x": 10, "y": 35, "width": 195, "height": 155 },
+      "camera": {
+        "projection": "orthographic",
+        "position": [245000, 155000, 151000],
+        "target": [0, 0, 18500],
+        "verticalSize": 142000,
+        "up": [0, 0, 1]
+      }
+    },
+    {
+      "id": "details",
+      "name": "Facade details",
+      "scene": { "$ref": "scene:types" },
+      "models": [{ "$ref": "model:main-facade-details" }],
+      "rect": { "x": 215, "y": 35, "width": 195, "height": 155 },
+      "camera": {
+        "projection": "orthographic",
+        "position": [245000, 155000, 151000],
+        "target": [0, 0, 18500],
+        "verticalSize": 142000,
+        "up": [0, 0, 1]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "types",
+      "name": "Color by Object type",
+      "rules": [
+        {
+          "set": {
+            "background": { "color": "#ffffff", "opacity": 0, "show": false },
+            "surfaces": { "unlit": true },
+            "surfaceEdges": { "show": true, "color": "#454a4f", "opacity": 0.65 }
+          }
+        },
+        {
+          "query": { "groupBy": ["type"] },
+          "set": { "material": { "color": { "mode": "random", "seed": 1 } } }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "Section",
+      "type": "text",
+      "x": 10, "y": 8, "width": 300, "height": 10,
+      "text": "FAÇADE ANALYSIS",
+      "size": 8, "color": "#111111", "bold": true
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "x": 10, "y": 19, "width": 300, "height": 7,
+      "text": "Object type colors",
+      "size": 5.1, "color": "#111111"
+    },
+    {
+      "id": "grid-caption",
+      "name": "Grid caption",
+      "type": "text",
+      "x": 10, "y": 29, "width": 195, "height": 6,
+      "text": "Facade grid",
+      "size": 3.2, "color": "#111111"
+    },
+    {
+      "id": "details-caption",
+      "name": "Details caption",
+      "type": "text",
+      "x": 215, "y": 29, "width": 195, "height": 6,
+      "text": "Facade details",
+      "size": 3.2, "color": "#111111"
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "text",
+      "x": 10, "y": 195, "width": 390, "height": 7,
+      "text": "Objects with the same type share a randomly assigned color.",
+      "size": 3.2, "color": "#111111"
+    }
+  ]
+}

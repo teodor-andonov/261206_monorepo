@@ -6,9 +6,10 @@ Consolidate independent development projects so they can share dependency instal
 
 ## WHAT
 
-- `projects/` holds dated projects, including the launcher. Each project owns its source, dependencies and project-specific checks.
+- `apps/` holds dated projects, including the launcher. Each project owns its source, dependencies and project-specific checks.
 - `shared/` is for common resources. Add a workspace under `packages/` when multiple consumers justify a reusable library.
 - `scripts/` holds repository automation written in Node.js.
+- `tools/skills/` contains the installable Codex skills and the shared development and documentation standards.
 - The launcher owns a JSON catalog with explicit publication selection. The Testlab migration preserves gallery behavior, routes, PWA scopes and version/build provenance.
 
 ## HOW

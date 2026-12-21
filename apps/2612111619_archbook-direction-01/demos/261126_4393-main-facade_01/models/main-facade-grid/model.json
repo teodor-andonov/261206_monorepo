@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "main-facade-grid",
+  "name": "main-facade-grid",
+  "engine": "smlib",
+  "entry": {
+    "$ref": "file:./main.js"
+  },
+  "parameters": {
+    "tolerance": 1
+  },
+  "buildScope": null,
+  "previewTolerance": 1.5,
+  "inputs": {
+    "source": {
+      "$ref": "model:facade-inputs"
+    }
+  },
+  "scopes": [
+    {
+      "id": "comparison-window",
+      "label": "Six-bay evaluation (both areas)"
+    }
+  ]
+}

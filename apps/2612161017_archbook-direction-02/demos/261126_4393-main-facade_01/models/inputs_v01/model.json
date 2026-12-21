@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "facade-inputs",
+  "name": "Facade Rhino inputs",
+  "engine": "rhino",
+  "file": {
+    "$ref": "file:./model.3dm"
+  },
+  "previewTolerance": 1.5
+}

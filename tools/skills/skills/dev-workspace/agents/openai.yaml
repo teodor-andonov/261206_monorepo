@@ -1,0 +1,5 @@
+interface:
+  display_name: "dev-workspace"
+  short_description: "Review and improve the development environment"
+policy:
+  allow_implicit_invocation: false

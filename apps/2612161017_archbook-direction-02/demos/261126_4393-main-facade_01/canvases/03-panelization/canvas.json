@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 1,
+  "id": "03-panelization",
+  "name": "03 Panelization",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "west-elevation",
+      "name": "West elevation",
+      "scene": {
+        "$ref": "scene:west-elevation"
+      },
+      "models": [
+        {
+          "$ref": "canvas:03-panelization"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 38,
+        "width": 148,
+        "height": 50
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          -230000,
+          0,
+          26800
+        ],
+        "target": [
+          7000,
+          0,
+          26800
+        ],
+        "verticalSize": 72000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "scene": {
+        "$ref": "scene:perspective"
+      },
+      "models": [
+        {
+          "$ref": "canvas:03-panelization"
+        }
+      ],
+      "rect": {
+        "x": 162,
+        "y": 38,
+        "width": 148,
+        "height": 50
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          155000,
+          151000
+        ],
+        "target": [
+          7000,
+          0,
+          26800
+        ],
+        "verticalSize": 100000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "south-elevation",
+      "name": "South elevation",
+      "scene": {
+        "$ref": "scene:south-elevation"
+      },
+      "models": [
+        {
+          "$ref": "canvas:03-panelization"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 98,
+        "width": 300,
+        "height": 61
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          7000,
+          -230000,
+          26800
+        ],
+        "target": [
+          7000,
+          0,
+          26800
+        ],
+        "verticalSize": 51000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "west-elevation",
+      "name": "West elevation",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "curves": {
+              "color": "#747474",
+              "opacity": 0.72,
+              "thickness": 0.6
+            },
+            "surfaces": {
+              "color": "#ebebeb",
+              "opacity": 0.87,
+              "unlit": true
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "a"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#dd006e",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "b"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#334bea",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "c"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#36ad8b",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "perspective",
+      "name": "Perspective",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "curves": {
+              "color": "#747474",
+              "opacity": 0.72,
+              "thickness": 0.6
+            },
+            "surfaces": {
+              "color": "#ebebeb",
+              "opacity": 0.87,
+              "unlit": true
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "a"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#dd006e",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "b"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#334bea",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "c"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#36ad8b",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "south-elevation",
+      "name": "South elevation",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "curves": {
+              "color": "#747474",
+              "opacity": 0.72,
+              "thickness": 0.6
+            },
+            "surfaces": {
+              "color": "#ebebeb",
+              "opacity": 0.87,
+              "unlit": true
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "a"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#dd006e",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "b"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#334bea",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "priority"
+                ],
+                "value": "c"
+              }
+            ]
+          },
+          "set": {
+            "curves": {
+              "color": "#36ad8b",
+              "opacity": 1,
+              "thickness": 1.45
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE SYSTEM",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - Panelization",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "Primary, secondary and tertiary divisions follow the priorities assigned to the model’s source guides.",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "west-elevation-caption",
+      "name": "west-elevation-caption",
+      "type": "text",
+      "x": 10,
+      "y": 90,
+      "width": 125,
+      "height": 6,
+      "text": "West elevation",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "perspective-caption",
+      "name": "perspective-caption",
+      "type": "text",
+      "x": 162,
+      "y": 90,
+      "width": 125,
+      "height": 6,
+      "text": "Perspective",
+      "size": 3.2,
+      "color": "#111111"
+    },
+    {
+      "id": "south-caption",
+      "name": "south-caption",
+      "type": "text",
+      "x": 10,
+      "y": 161,
+      "width": 125,
+      "height": 6,
+      "text": "South elevation",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "grid": {
+        "$ref": "model:main-facade-grid"
+      }
+    },
+    "inputPreviews": [
+      "grid"
+    ],
+    "inputGeometry": {
+      "grid": []
+    }
+  }
+}

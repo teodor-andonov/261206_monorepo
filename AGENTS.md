@@ -1,6 +1,6 @@
 # Monorepo guidance
 
-- Put each independent project in `projects/YYMMDDHHmm_slug/`, using its original start date. Keep repository automation in `scripts/`.
+- Put each independent project in `apps/YYMMDDHHmm_slug/`, using its original start date. Keep repository automation in `scripts/`.
 - Install from the root. Declare dependencies in the workspace that uses them, align compatible versions, and commit the root lockfile. Keep generated outputs, local data and credentials out of Git.
 - Keep published apps browser-only. Preserve app routes, PWA identities and scopes, user data behavior, and source/build provenance during migration.
 - Copy agreed source snapshots without Git history. Follow the parent specification for source repository archival and deployment cutover.

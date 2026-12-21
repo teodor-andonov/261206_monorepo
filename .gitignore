@@ -1,8 +1,8 @@
 node_modules/
 /dist/
 /build/
-/projects/*/dist/
-/projects/*/build/
+/apps/*/dist/
+/apps/*/build/
 .test01-work/
 coverage/
 .vite/
