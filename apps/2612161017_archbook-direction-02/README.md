@@ -2,7 +2,7 @@
 
 Archbook is a local-first architectural project environment for computational design and presentation. Humans and agents work on the same independent project folders.
 
-Run the application locally in desktop Chrome or Edge. Choose **Copy curved facade to an empty folder** from Commands to try the component workflow, or **Create project folder** to start with an editable library and Rhino reference.
+Run the application locally in desktop Chrome or Edge. Choose **Open demo** from Commands to try the component workflow, or **Create project folder** to start with an editable library and Rhino reference.
 
 ## Try the sample
 
@@ -14,7 +14,7 @@ The [project guide](docs/ARCHBOOK.md#curved-facade-study) describes the measurem
 
 ## Legacy projects
 
-Open existing Model and Canvas packages with **Open project folder**. The private 4393 project uses its existing packages and local CAD references. See the project guide for loading and migration limits. [Legacy Model and Canvas workflow](docs/ARCHBOOK.md#working-with-legacy-model-and-canvas-packages)
+Open existing Model and Canvas packages with **Open project folder**. The 4393 demo uses its original packages and included CAD reference. See the project guide for loading and migration limits. [Legacy Model and Canvas workflow](docs/ARCHBOOK.md#working-with-legacy-model-and-canvas-packages)
 
 ## Development
 
@@ -37,7 +37,7 @@ Open [the UI catalogue](http://localhost:5173/ui-catalogue.html) on the developm
 
 Private GitHub Actions verifies tests, builds and browser startup without publishing. The locally served PWA is the development interface.
 
-Use `demos/curved-facade/` for component development. The Pages build includes the curved facade demo. Open the tagged 4393 demo from disk.
+Use `demos/curved-facade/` for component development. The Pages build includes Curved facade and 4393. Choose **Open demo → 4393** to load the facade in memory.
 
 ## Work with an agent
 

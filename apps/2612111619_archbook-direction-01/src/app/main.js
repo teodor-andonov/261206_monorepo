@@ -346,23 +346,11 @@ add('project.create', 'Create project folder', FolderPlus, async () => {
     await session.change(() => createProject(browserProjectFiles(handle), nonempty(result[0]), projectGuidanceFiles));
   }
 }, undefined, { headerId:'new-project' });
-add('project.sample', 'Copy sample project to an empty folder', Copy, async () => {
-  const handle = await chooseFolder();
-  if (!handle) return;
-  if (!await confirmProjectSwitch()) return;
-  await session.change(async () => {
-    const files = browserProjectFiles(handle);
-    if ((await files.list('.')).length) throw new Error('Choose an empty folder for the sample project.');
-    await loadCanopy(files);
-    for (const [path, content] of Object.entries(projectGuidanceFiles)) await files.write(path, content);
-    return openProject(files);
-  });
-});
-async function loadCanopy(files) {
-  const manifest = await fetch(demoBase + 'manifest.json');
+async function loadDemo(files, base) {
+  const manifest = await fetch(base + 'manifest.json');
   if (!manifest.ok) throw new Error('Could not load the sample project.');
   for (const path of await manifest.json()) {
-    const response = await fetch(demoBase + projectPath(path).map(encodeURIComponent).join('/'));
+    const response = await fetch(base + projectPath(path).map(encodeURIComponent).join('/'));
     if (!response.ok) throw new Error('Could not load the sample file ' + path);
     await files.write(path, await response.arrayBuffer());
   }
@@ -375,7 +363,7 @@ async function confirmProjectSwitch() {
 
 add('project.openDemo', 'Open demo', FolderOpen, async () => {
   const choice = await ask('Open demo', [['Demo', select([
-    ['bundled', 'Canopy study'], ['local', 'Choose a local demo folder…'],
+    ['bundled', 'Canopy study'], ['4393', '4393'], ['local', 'Choose a local demo folder…'],
   ])]], 'Open in memory');
   if (!choice) return;
   const folder = choice[0] === 'local' ? await chooseFolder() : undefined;
@@ -385,8 +373,10 @@ add('project.openDemo', 'Open demo', FolderOpen, async () => {
     const files = memoryProjectFiles(projectPath);
     if (folder) await copyTree(browserProjectFiles(folder), files, '.', '.');
     else {
-      await loadCanopy(files);
-      for (const [path, content] of Object.entries(projectGuidanceFiles)) await files.write(path, content);
+      await loadDemo(files, choice[0] === '4393' ? './projects/4393/' : demoBase);
+      for (const [path, content] of Object.entries(projectGuidanceFiles)) {
+        if (choice[0] !== '4393' || path !== 'AGENTS.md') await files.write(path, content);
+      }
     }
     const project = await openProject(files);
     inMemoryDemos.add(files);

@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { ModelProperties, ObjectRef, ObjectType, ViewSettings } from '../engine/client.ts'
 import { isComputeSource, objectTypes } from '../tools/project/objects/project.ts'
-import { chooseFolder, copySample, createProject, openDemoFiles, openProject, saveDemoFiles, type BrowserProject } from './browser.ts'
+import { chooseFolder, createProject, openDemoFiles, openProject, saveDemoFiles, type BrowserProject, type BundledDemo } from './browser.ts'
 import { Commands, type Command } from './commands.tsx'
 import { Explorer } from './explorer.tsx'
 import { ComputeInspector, Participation } from './compute.tsx'
@@ -147,15 +147,15 @@ function App() {
     return !demo.current || window.confirm('Leave the in-memory demo? Use Save demo to folder to keep your work.')
   }
 
-  async function openDemo(local: boolean) {
+  async function openDemo(demo: BundledDemo | 'local') {
     setDemoPickerOpen(false)
     if (!canSwitchProject()) return
     setBusy(true)
     setMessage('')
     setNotice('')
     try {
-      const folder = local ? await chooseFolder() : undefined
-      await useFolder(await openDemoFiles(folder?.files), true)
+      const source = demo === 'local' ? (await chooseFolder()).files : demo
+      await useFolder(await openDemoFiles(source), true)
     } catch (error) {
       report(error)
     } finally {
@@ -186,7 +186,7 @@ function App() {
     }
   }
 
-  async function open(mode: 'open' | 'sample' | 'new') {
+  async function open(mode: 'open' | 'new') {
     if (!canSwitchProject()) return
     setBusy(true)
     setMessage('')
@@ -197,21 +197,16 @@ function App() {
         setPendingFolder(folder)
         return
       }
-      if (mode === 'open') {
-        setConfirmation({
-          title: 'Open project',
-          description: 'Archbook will evaluate the Compute modules in this folder.',
-          action: 'Open and evaluate',
-          async run() {
-            setBusy(true)
-            try { await useFolder(folder.files) }
-            finally { setBusy(false) }
-          },
-        })
-        return
-      }
-      await copySample(folder.files)
-      await useFolder(folder.files)
+      setConfirmation({
+        title: 'Open project',
+        description: 'Archbook will evaluate the Compute modules in this folder.',
+        action: 'Open and evaluate',
+        async run() {
+          setBusy(true)
+          try { await useFolder(folder.files) }
+          finally { setBusy(false) }
+        },
+      })
     } catch (error) {
       report(error)
     } finally {
@@ -276,7 +271,6 @@ function App() {
       { label: 'Open project', run: () => void open('open') },
       { label: 'New project', run: () => void open('new') },
       { label: 'Open demo', run: () => setDemoPickerOpen(true) },
-      { label: 'Copy curved facade', run: () => void open('sample') },
       ...(demo.current ? [{ label: 'Save demo to folder', run: () => void saveDemo() }] : []),
     ]),
     { label: dark ? 'Switch to light theme' : 'Switch to dark theme', run: () => setDark(!dark) },
@@ -323,8 +317,9 @@ function App() {
           <DialogTitle>Open demo</DialogTitle>
           <DialogDescription>Open an editable copy in browser memory. Save to a folder to keep your work.</DialogDescription>
         </DialogHeader>
-        <Button onClick={() => void openDemo(false)}>Curved facade</Button>
-        <Button variant="outline" onClick={() => void openDemo(true)}>Choose a local demo folder…</Button>
+        <Button onClick={() => void openDemo('curved-facade')}>Curved facade</Button>
+        <Button variant="outline" onClick={() => void openDemo('4393')}>4393</Button>
+        <Button variant="outline" onClick={() => void openDemo('local')}>Choose a local demo folder…</Button>
       </DialogContent>
     </Dialog>
     <AlertDialog open={!!confirmation} onOpenChange={open => { if (!open) setConfirmation(undefined) }}>
@@ -388,7 +383,6 @@ function App() {
         <CardHeader><CardTitle>Open an Archbook project</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <Button disabled={busy} onClick={() => setDemoPickerOpen(true)}>Open demo</Button>
-          <Button variant="outline" disabled={busy} onClick={() => void open('sample')}>Copy curved facade</Button>
         </CardContent>
       </Card> :
         <>

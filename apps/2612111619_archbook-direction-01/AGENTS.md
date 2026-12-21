@@ -26,8 +26,8 @@
 
 ## Development and delivery
 
-- The monorepo publishes this app and the tagged 4393 demo source. Bundle only the existing synthetic demo in the Pages build. Keep generated outputs out of Git and preserve dependency notices.
+- Bundle both 4393 and the synthetic demo for the Pages build. Keep generated outputs out of Git and preserve dependency notices.
 - This workspace contains the application and the tagged 4393 demo. Use `npm run dev` and open `demos/261126_4393-main-facade_01/` in the local browser PWA. The original projects repository remains a historical safety copy; do not edit it as part of development here. The linked Rhino file supplies the exact facade inputs. Retain `demos/canopy-study/` as a synthetic verification fixture.
-- Use npm scripts dev, build, preview, test and verify:browser where relevant. The browser verification script runs one integrated sample-project workflow against the preview server (or a supplied URL); the old --explorer flag is an alias. Keep the 4393 demo out of dist/.
+- Use npm scripts dev, build, preview, test and verify:browser where relevant. The browser verification script runs one integrated sample-project workflow against the preview server (or a supplied URL); the old --explorer flag is an alias.
 - Use the existing checkouts without creating additional worktrees or clones for tasks. Checkpoint user changes separately. Use one persistent `spec/YYMMDD-HHmm_short-title` branch and one draft PR per affected repository. Use the same branch name across repositories and work sequentially. Keep unrelated work out of delivery.
 - Verify agreed slices proportionally, including a representative browser check for meaningful UI changes. Prefer the real 4393 workflow and focused checks; avoid elaborate test/report requirements. Verify integrated changes locally before merging.

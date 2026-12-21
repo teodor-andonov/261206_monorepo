@@ -2,7 +2,7 @@
 
 Archbook is a local-first architectural project environment for computational design and presentation. Humans and agents work on the same independent project folders.
 
-Run the application locally (see Development) in desktop Chrome or Edge. Use **Copy sample project to an empty folder** to try the synthetic Canopy Study.
+Run the application locally (see Development) in desktop Chrome or Edge. Use **Open demo** to try Canopy Study in memory, and **Save demo to folder** to keep a copy.
 
 ## Try the sample
 
@@ -33,7 +33,7 @@ npm run dev
 
 Private GitHub Actions verifies tests, builds and browser startup without publishing. The locally served PWA is the development interface.
 
-The synthetic fixture is tracked at `demos/canopy-study/`. For combined app and 4393 façade development, open `demos/261126_4393-main-facade_01/` in the local app. Follow the project's `AGENTS.md` for project-specific work and exact Rhino input. The Pages build includes the existing synthetic demo. Open the tagged 4393 demo from disk.
+The synthetic fixture is tracked at `demos/canopy-study/`. For combined app and 4393 façade development, open `demos/261126_4393-main-facade_01/` in the local app. Follow the project's `AGENTS.md` for project-specific work and exact Rhino input. The Pages build includes Canopy Study and 4393. Choose **Open demo → 4393** to load the facade in memory.
 
 ## Work with an agent
 

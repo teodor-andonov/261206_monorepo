@@ -9,7 +9,7 @@ Project `AGENTS.md` files point here and record project-specific instructions. R
 
 ## Open the project
 
-Run `npm run dev` in the Archbook workspace, then open a project folder in desktop Chrome or Edge. Open `demos/curved-facade/` or choose **Copy curved facade to an empty folder** in Commands (Ctrl+P or Cmd+P). Choose **Create project folder** to start with the same library and Rhino reference and add your own component instances.
+Run `npm run dev` in the Archbook workspace, then open a project folder in desktop Chrome or Edge. Open `demos/curved-facade/` or choose **Open demo → Curved facade** in Commands (Ctrl+P or Cmd+P). Choose **Create project folder** to start with the same library and Rhino reference and add your own component instances.
 
 A person grants the browser folder access by opening the project. Edit authored files directly and save them before requesting computation. Keep one Archbook workspace open for the project while requests run. Share write access only with trusted agents because a request can execute the project’s model code.
 
@@ -50,7 +50,7 @@ On the development machine, Chromium evaluated and inspected the baseline in abo
 
 ## Working with legacy Model and Canvas packages
 
-Existing package folders open in the same app with their legacy commands. Archbook leaves package sources in place and has no Model/Canvas-to-component migration. The private 4393 project still requires the external inputs documented in its own `AGENTS.md`. Its geometry and drawings have not been revalidated under the component workflow. For historical projects with standalone Views or Pages, use **Convert saved Views and Pages to Canvases** at the [migration revision](https://github.com/teodor-andonov/261126_archbook/tree/923fe59) on a copy before reopening it in the current app.
+Existing package folders open in the same app with their legacy commands. Archbook leaves package sources in place and has no Model/Canvas-to-component migration. The 4393 demo uses the linked Rhino input documented in its own `AGENTS.md`. Its geometry and drawings have not been revalidated under the component workflow. For historical projects with standalone Views or Pages, use **Convert saved Views and Pages to Canvases** at the [migration revision](https://github.com/teodor-andonov/261126_archbook/tree/923fe59) on a copy before reopening it in the current app.
 
 Link a Rhino Model by setting its descriptor's `engine` to `rhino` and `file` to a package-relative `.3dm` path. Save changes in Rhino and use Rebuild or Build All to refresh its results. Keep authored files beside their Model or Canvas descriptor or in its subfolders. Rebuild keeps results in memory. Export writes deliverables under `exports/`.
 

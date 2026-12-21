@@ -129,8 +129,14 @@ try {
 
   await page.evaluate(() => window.pickTestFolder('facade'));
   await page.keyboard.press('Control+k');
-  await page.getByLabel('Search commands').fill('copy curved');
+  await page.getByLabel('Search commands').fill('Open demo');
   await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Curved facade', exact: true }).click();
+  await page.getByText('In memory', { exact: true }).waitFor();
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Search commands').fill('Save demo to folder');
+  await page.keyboard.press('Enter');
+  await page.getByText('Demo saved to facade', { exact: true }).waitFor();
   await page.getByRole('status').filter({ hasText: 'Evaluated' }).waitFor({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Facade panels', exact: true }).click();
   const table = page.getByRole('table', { name: 'Facade panels Elements' });

@@ -45,8 +45,8 @@
 
 ## Development and delivery
 
-- The monorepo publishes this app and the tagged 4393 demo source. Bundle only the existing synthetic demo in the Pages build. Keep generated outputs out of Git and preserve dependency notices.
+- Bundle both 4393 and the synthetic demo for the Pages build. Keep generated outputs out of Git and preserve dependency notices.
 - Use `npm run dev` and open the owning project folder in the local browser PWA. The original projects repository remains a historical safety copy. Keep the legacy canopy fixture in `tests/` and outside distribution assets.
-- Use npm scripts dev, build, preview, test and verify:browser where relevant. Browser verification covers project creation, the curved facade and legacy package compatibility against the preview server or a supplied URL. Keep the 4393 demo out of dist/.
+- Use npm scripts dev, build, preview, test and verify:browser where relevant. Browser verification covers project creation, the curved facade and legacy package compatibility against the preview server or a supplied URL.
 - Use the existing checkouts without creating additional worktrees or clones for tasks. Checkpoint user changes separately. Use one persistent `spec/YYMMDD-HHmm_short-title` branch and one draft PR per affected repository. Use the same branch name across repositories and work sequentially. Keep unrelated work out of delivery.
 - Verify agreed slices proportionally, including a representative browser check for meaningful UI changes. Verify integrated changes locally before merging.
