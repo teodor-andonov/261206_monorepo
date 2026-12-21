@@ -115,7 +115,7 @@ test('tracked development Scenes use the canonical rule contract', async () => {
     }
   }
   for (const path of ['canopy-study']) {
-    const source = JSON.parse(await readFile(new URL('../projects/' + path + '/workspace.json', import.meta.url), 'utf8'));
+    const source = JSON.parse(await readFile(new URL('../demos/' + path + '/workspace.json', import.meta.url), 'utf8'));
     assert.equal(validateScene(source.workingScene), source.workingScene);
     assert(!Object.hasOwn(source.workingScene, 'overrides'));
     assert(!Object.hasOwn(source.workingScene, 'defaults'));
