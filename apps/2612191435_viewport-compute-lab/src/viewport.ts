@@ -182,6 +182,23 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
       if(i!==activeIndex && !picking)dot(g.position,g.mode==='length'?amber:teal,{name:pick!.name,handle:i},0.105,decorations);
     });
   }
+  // Generic primitive adapter used by independently executable projects.
+  function drawPrimitives(marks:{pick:Pick;primitive:import('../portable-project/runtime.ts').Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number){
+    candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
+    for(const {pick:hit,primitive:p,label:title} of marks){
+      const selected=pick?.name===hit.name&&(!pick.member||hit.member===pick.member);
+      const c=selected?blue:eligible?.has(hit.name)?amber:p.color??color.text;
+      if(p.type==='point')dot(p.points[0],c,hit,.085);
+      if(p.type==='line')stroke(p.points,c,hit,p.opacity??1);
+      if(p.type==='quad')quad(p.points as Quad,c,hit,p.opacity??1,true);
+      if(title)label(title,p.points[Math.floor(p.points.length/2)],selected);
+    }
+    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,teal,{name:pick.name,handle:i},.105,decorations)});
+  }
+  function setCamera(preset:string){
+    const target=orbit.target.clone(),distance=camera.position.distanceTo(target);
+    camera.position.copy(target).addScaledVector(preset==='front'?new T.Vector3(0,0,1):new T.Vector3(.09,.58,1).normalize(),distance);orbit.update();
+  }
   function useGizmo(g?:Gizmo){
     if(isDragging)return;
     active=g;
@@ -220,7 +237,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
     }
   });
   theme();
-  return {draw,useGizmo,theme,cancel,frameAll(){
+  return {draw,drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(){
     const box=new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);

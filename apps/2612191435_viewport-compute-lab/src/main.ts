@@ -19,7 +19,7 @@ import './style.css';
 const root=document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML=`<header>
   <div class="brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5L3 7m9 5v10"/></svg></div>
-  <h1>Viewport Compute Lab</h1>
+  <h1>Viewport Compute Lab</h1><a class="mode-link" href="./portable.html">Executable projects</a>
   <span class="spacer"></span>
   <select id="demo" aria-label="Demo"><option value="examples">Command examples</option><option value="lines">Geometry study</option><option value="facade">Façade study</option><option value="guided">Guide-driven façade</option></select>
   <button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button>

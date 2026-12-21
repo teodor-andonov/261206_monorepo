@@ -39,3 +39,7 @@ Choose **Guide-driven façade** in the study selector. The rail control points, 
 - Open **Review** for three views and the analysis count. The cutoff button opens its source-backed parameter. The over-cutoff count highlights the matching glazing in 3D; select a panel to read the flatness value and follow its grid guides. For a view card, **Placement** edits the position on the page and **View** edits camera preset, display mode and member visibility independently.
 
 This fixture is synthetic. The loft uses quadratic rails. A grid member's key records its guide construction, not its position in an evaluated buffer. Flatness is the largest distance from the four corners to their best-fit plane, reported in mm. It is not a fabrication check. Use `node test/study-browser.mjs` with a dev server at port 4364 (or pass the URL) for the integrated check.
+
+## Executable projects (experimental)
+
+Open **Executable projects** from the command gallery. The two-panel project is ordinary TypeScript in portable-project/ with project-owned recipes, a local runtime module and run.ts. Copy that directory anywhere and run node run.ts with Node 26. No global CLI or install is needed. The Lab uses a worker to evaluate the same local module files, with optional command descriptors and named exports; arbitrary local functions may run independently of the visual editing contract. Only open trusted source. External package resolution, broad CAD functionality and a universal source transformer are not part of this experiment.
