@@ -56,6 +56,9 @@ Assign existing projects sequential four-digit IDs in current catalog order. Ass
 
 Each direction publishes its own tagged 4393 project and linked Rhino input alongside its synthetic demo. Both open through the same picker in memory. Keep local requests, inbox material and generated review outputs out of distribution.
 
-## D014 - Publish Pages manually from main only
+## D014 - Publish Pages manually from main only (source selection amended by D015)
 
 Separate merging code from releasing the site. Use GitHub Actions workflow_dispatch from main, with no push trigger. Both build and deploy jobs refuse other refs, and the github-pages environment allows only main. A human or an authorized agent can dispatch the workflow when a release is wanted. The launcher catalog and build provenance remain unchanged.
+## D015 - Select a source branch for manual Testlab review
+
+Keep the workflow and GitHub Pages environment restricted to main. A manually selected source branch defaults to main and may temporarily replace the single live gallery without merging the branch. Restore main with a new dispatch. Keep source branch and actual commit in release metadata; retain separate preview cache keys so preview output caches are not used by production. No automatic deployment or second gallery.

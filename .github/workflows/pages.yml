@@ -1,7 +1,14 @@
 name: Deploy GitHub Pages
+run-name: Deploy Testlab from ${{ inputs.source_branch }}
 
 on:
   workflow_dispatch:
+    inputs:
+      source_branch:
+        description: 'Branch to build and publish (main restores the regular site)'
+        required: true
+        default: main
+        type: string
 
 permissions:
   contents: read
@@ -15,9 +22,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - name: Check source branch name
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: git check-ref-format "refs/heads/$SOURCE_BRANCH"
       - uses: actions/checkout@v6
         with:
+          ref: refs/heads/${{ inputs.source_branch }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
@@ -27,11 +40,27 @@ jobs:
         id: plan
         run: echo "key=$(npm run --silent build:plan)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
+        if: inputs.source_branch == 'main'
         with:
           path: .testlab-cache
           key: pages-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.plan.outputs.key }}
           restore-keys: pages-build-v1-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/cache@v4
+        if: inputs.source_branch != 'main'
+        with:
+          path: .testlab-cache
+          key: pages-preview-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.source_branch }}-${{ steps.plan.outputs.key }}
+          restore-keys: |
+            pages-preview-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.source_branch }}-
+            pages-build-v1-${{ runner.os }}-${{ runner.arch }}-
       - run: npm run build
+      - name: Record deployed source
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; const p="dist/release.json"; const r=JSON.parse(readFileSync(p,"utf8")); r.sourceBranch=process.env.SOURCE_BRANCH; writeFileSync(p,JSON.stringify(r,null,2)+"\n");'
+          echo "Source branch: $SOURCE_BRANCH" >> "$GITHUB_STEP_SUMMARY"
+          echo "Source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
