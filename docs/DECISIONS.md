@@ -51,3 +51,7 @@ Publish Archbook Directions 1–3, Notebook POS, Sourcebook 7 and Graphic Pad un
 ## D012 - Use permanent app IDs across the gallery and issue tracker
 
 Assign existing projects sequential four-digit IDs in current catalog order. Assign new projects the next unused ID and keep IDs stable when an app is renamed, moved or archived. App-specific issue titles start with one or more IDs in brackets. Repository-wide issue titles keep their existing format.
+
+## D013 - Bundle 4393 with the Archbook demos
+
+Each direction publishes its own tagged 4393 project and linked Rhino input alongside its synthetic demo. Both open through the same picker in memory. Keep local requests, inbox material and generated review outputs out of distribution.

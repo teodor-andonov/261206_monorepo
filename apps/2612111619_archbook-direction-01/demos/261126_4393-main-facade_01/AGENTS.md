@@ -2,8 +2,8 @@
 
 ## Working locally
 
-- Run `npm run dev` at the root of the private Archbook checkout, then open this project folder in the local app. Read `../../docs/ARCHBOOK.md` for shared project contracts and agent guidance.
-- This project is the active development project. Keep project-specific work in its Model or Canvas packages and application work outside this folder. Follow the repository development standard; no public release.
+- Choose **Open demo → 4393** for an in-memory copy, or open this source folder in the local app. Read `../../docs/ARCHBOOK.md` for shared project contracts and agent guidance.
+- Keep project-specific work in its Model or Canvas packages and application work outside this folder. Follow the repository development standard.
 - See the [facade grid migration specification](https://github.com/teodor-andonov/261126_archbook/blob/main/docs/specs/261130-2218_facade-grid-migration.md) for historical scope. Use the [project glossary](GLOSSARY.md) for facade terminology. Keep generated Model outputs, comparison artifacts and browser captures local.
 - Preserve any local `inbox/python-gh-modules/` as reference material for the grid and member geometry; it is not tracked.
 - Keep grid generation in `models/main-facade-grid/`, authored Object properties in `models/main-facade-grid/properties.json` and member geometry in `models/main-facade-details/`. The packages are authoritative and use declared Model inputs and relative JavaScript imports.

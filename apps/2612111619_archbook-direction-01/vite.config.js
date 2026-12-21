@@ -6,11 +6,16 @@ import { writeNotices } from './scripts/write-notices.js';
 
 const { version } = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
 const lock = JSON.parse(await readFile(new URL('../../package-lock.json', import.meta.url), 'utf8')).packages;
-const demoPath = 'projects/canopy-study';
-const demo = resolve('demos/canopy-study');
+const demos = [
+  { route: 'projects/canopy-study', root: resolve('demos/canopy-study') },
+  { route: 'projects/4393', root: resolve('demos/261126_4393-main-facade_01') },
+];
 const demoManifest = 'manifest.json';
-const demoIgnores = new Set(['.agents', '.archbook', 'exports', 'outputs', '.git', 'node_modules', demoManifest]);
+const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'inbox', 'output', 'outputs', '.git', 'node_modules', demoManifest]);
 const demoExport = /^(?:models\/(canopy|frame|check)\/(?:output\/)?\1\.(?:step|3dm|objects\.json)|canvases\/([^/]+)\/\2\.(?:png|pdf))$/;
+
+const demoFiles = async (root) => (await inventory(root, demoIgnores))
+  .filter(path => !demoExport.test(path));
 
 async function inventory(root, ignored = new Set(), prefix = '') {
   const result = [];
@@ -27,27 +32,31 @@ function staticRelease() {
   return {
     name: 'archbook-static-release',
     configureServer(server) {
-      server.middlewares.use('/' + demoPath, async (request, response, next) => {
-        const path = new URL(request.url, 'http://localhost').pathname.slice(1);
-        try {
-          const files = (await inventory(demo, demoIgnores)).filter((path) => !demoExport.test(path));
-          if (path === demoManifest) {
-            response.setHeader('content-type', 'application/json');
-            response.end(JSON.stringify(files));
-          } else if (files.includes(path)) response.end(await readFile(join(demo, path)));
-          else next();
-        } catch (error) { next(error); }
-      });
+      for (const { route, root } of demos) {
+        server.middlewares.use('/' + route, async (request, response, next) => {
+          try {
+            const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname.slice(1));
+            const files = await demoFiles(root);
+            if (path === demoManifest) {
+              response.setHeader('content-type', 'application/json');
+              response.end(JSON.stringify(files));
+            } else if (files.includes(path)) response.end(await readFile(join(root, path)));
+            else next();
+          } catch (error) { next(error); }
+        });
+      }
     },
     async writeBundle({ dir }) {
-      const destination = join(dir, demoPath);
-      const files = (await inventory(demo, demoIgnores)).filter((path) => !demoExport.test(path));
-      for (const path of files) {
-        const target = join(destination, path);
-        await mkdir(dirname(target), { recursive: true });
-        await cp(join(demo, path), target);
+      for (const { route, root } of demos) {
+        const destination = join(dir, route);
+        const files = await demoFiles(root);
+        for (const path of files) {
+          const target = join(destination, path);
+          await mkdir(dirname(target), { recursive: true });
+          await cp(join(root, path), target);
+        }
+        await writeFile(join(destination, demoManifest), JSON.stringify(files));
       }
-      await writeFile(join(destination, demoManifest), JSON.stringify(files));
       await writeNotices(dir, lock);
       const assets = await inventory(dir);
       const script =

@@ -53,6 +53,6 @@ Folder access uses the browser's filesystem permissions. Archbook monitors sourc
 
 The release service worker provisions all application assets, the curved-facade sample and dependency notices in a cache keyed by the registration scope and build version. The editor and PDF generator load when used. Both are provisioned alongside CAD WASM and the diagnostics worker for offline use. Private projects and independent fixtures stay outside the distribution.
 
-The supported application and its [contracts](archbook-contracts.md) were consolidated under [spec #92](https://github.com/teodor-andonov/261126_archbook/issues/92). Curved-facade is the small verification workflow for precise geometry, analysis and drawing exchange. The private 4393_01 project verifies architectural development at larger scale. Direction checkpoints remain in the annotated direction-01 and direction-02 tags.
+The supported application and its [contracts](archbook-contracts.md) were consolidated under [spec #92](https://github.com/teodor-andonov/261126_archbook/issues/92). Curved-facade is the small verification workflow for precise geometry, analysis and drawing exchange. The bundled 4393 project verifies architectural development at larger scale. Direction checkpoints remain in the annotated direction-01 and direction-02 tags.
 
 Parallel scheduling, kernel changes, multiple Viewer instances and direct CAD modelling remain deferred.

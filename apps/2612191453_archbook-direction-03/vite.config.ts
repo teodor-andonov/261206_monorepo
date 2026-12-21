@@ -12,11 +12,13 @@ if (typeof metadata !== 'object' || metadata === null || !('version' in metadata
   throw new Error('Missing package version');
 }
 const { version } = metadata;
-const demoPath = 'projects/curved-facade';
-const demoRoot = resolve('demos/curved-facade');
+const demos = [
+  { route: 'projects/curved-facade', root: resolve('demos/curved-facade') },
+  { route: 'projects/4393', root: resolve('demos/4393_01') },
+];
 const demoManifest = 'manifest.json';
-const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'output', 'outputs', '.git', 'node_modules', demoManifest]);
-const demoFiles = async () => (await inventory(demoRoot, demoIgnores)).filter(path => path !== 'workspace.json');
+const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'inbox', 'output', 'outputs', '.git', 'node_modules', demoManifest]);
+const demoFiles = async (root: string) => (await inventory(root, demoIgnores)).filter(path => path !== 'workspace.json');
 
 async function inventory(root: string, ignored = new Set<string>(), prefix = ''): Promise<string[]> {
   const result = [];
@@ -33,28 +35,32 @@ function staticRelease(): Plugin {
   return {
     name: 'archbook-static-release',
     configureServer(server) {
-      server.middlewares.use('/' + demoPath, async (request, response, next) => {
-        const path = new URL(request.url ?? '/', 'http://localhost').pathname.slice(1);
-        try {
-          const files = await demoFiles();
-          if (path === demoManifest) {
-            response.setHeader('content-type', 'application/json');
-            response.end(JSON.stringify(files));
-          } else if (files.includes(path)) response.end(await readFile(join(demoRoot, path)));
-          else next();
-        } catch (error) { next(error); }
-      });
+      for (const { route, root } of demos) {
+        server.middlewares.use('/' + route, async (request, response, next) => {
+          try {
+            const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname.slice(1));
+            const files = await demoFiles(root);
+            if (path === demoManifest) {
+              response.setHeader('content-type', 'application/json');
+              response.end(JSON.stringify(files));
+            } else if (files.includes(path)) response.end(await readFile(join(root, path)));
+            else next();
+          } catch (error) { next(error); }
+        });
+      }
     },
     async writeBundle({ dir }) {
       if (!dir) throw new Error('The static release requires a build output directory');
-      const destination = join(dir, demoPath);
-      const files = await demoFiles();
-      for (const path of files) {
-        const target = join(destination, path);
-        await mkdir(dirname(target), { recursive: true });
-        await cp(join(demoRoot, path), target);
+      for (const { route, root } of demos) {
+        const destination = join(dir, route);
+        const files = await demoFiles(root);
+        for (const path of files) {
+          const target = join(destination, path);
+          await mkdir(dirname(target), { recursive: true });
+          await cp(join(root, path), target);
+        }
+        await writeFile(join(destination, demoManifest), JSON.stringify(files));
       }
-      await writeFile(join(destination, demoManifest), JSON.stringify(files));
       await writeNotices(dir, lock);
       const assets = await inventory(dir);
       const script =

@@ -5,7 +5,7 @@
 - Maintain the unified Object architecture defined in [spec #92](https://github.com/teodor-andonov/261126_archbook/issues/92). Follow the [source and evaluation contracts](docs/archbook-contracts.md) and [file requests](docs/archbook-requests.md). Keep the PWA browser-only and projects portable.
 - Keep authoritative project files under src/ and explicit deliverables under output/. Keep local requests, results and work under ignored .agents/ subfolders. Preserve stable identities, explicit Save, draft conflict handling, and shared operations for humans and agents.
 - Keep the geometry engines outside the domain. Preserve the worker, native CAD fidelity and Three.js navigation. The experimental frontend uses stock neutral shadcn/ui Base UI components, imported by the [UI catalogue](ui-catalogue.html). Verify meaningful interaction changes in the browser.
-- Application development maintains reusable contracts and verifies representative workflows. Project development serves architectural intent through ordinary project code and proportionate checks. Use the [curved facade](docs/ARCHBOOK.md#curved-facade-study) for precise CAD, analysis and drawing verification. Keep the tagged 4393 demo outside Pages distribution assets.
+- Application development maintains reusable contracts and verifies representative workflows. Project development serves architectural intent through ordinary project code and proportionate checks. Use the [curved facade](docs/ARCHBOOK.md#curved-facade-study) for precise CAD, analysis and drawing verification.
 - Keep the PWA manifest ID stable and scope the service worker, storage and caches.
 
 ## Documentation and issues
@@ -21,4 +21,4 @@
 - Integrate unified development into main. Preserve the annotated direction-01 and direction-02 history tags. Complete spec #92 delivery only after the requested final user review.
 - Use this workspace and checkpoint user changes separately. Use a persistent spec/YYMMDD-HHmm_short-title branch and one draft PR per affected repository. Work through unblocked tasks in order. Close verified tasks after commits are available and update the parent checklist. Close the specification after integrated delivery.
 - Run npm test, npm run build and npm run verify:browser where relevant. Browser verification covers blank project authoring and the precise curved-facade workflow against preview or a supplied URL. Verify integrated changes before merge.
-- Keep the tagged 4393 demo and test fixtures outside Pages distribution assets. Preserve dependency notices and corresponding source.
+- Bundle 4393 and the curved facade in Pages. Keep test fixtures outside distribution assets. Preserve dependency notices and corresponding source.

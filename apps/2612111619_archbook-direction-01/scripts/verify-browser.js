@@ -99,7 +99,10 @@ async function verify() {
     }
     throw new Error('Timed out waiting for ' + path + '. Status: ' + await status.textContent());
   }
-  await command('Copy sample project to an empty folder');
+  await command('Open demo');
+  await page.getByRole('button', { name: 'Open in memory', exact: true }).click();
+  await waitStatus(/Demo is in memory/);
+  await command('Save demo to folder');
   await waitStatus(/Opened Canopy Study/);
   await verifyGuidance();
   await projectFile('models/canopy/properties.json', JSON.stringify({

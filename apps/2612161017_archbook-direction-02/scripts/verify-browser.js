@@ -462,7 +462,10 @@ async function verify() {
   await page.keyboard.press('Escape');
 
   await chooseTestFolder('facade-study');
-  await command('Copy curved facade to an empty folder');
+  await command('Open demo');
+  await page.getByRole('button', { name: 'Open in memory', exact: true }).click();
+  await waitStatus(/Demo is in memory/);
+  await command('Save demo to folder');
   await waitStatus(/Opened Curved Facade/);
   const splitter = page.locator('.split-grip[aria-orientation=vertical]').first();
   const grip = await splitter.boundingBox();

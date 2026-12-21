@@ -410,7 +410,7 @@ async function sampleFiles(base, include = () => true) {
   const manifest = await fetch(base + 'manifest.json');
   if (!manifest.ok) throw new Error('Could not load the sample project.');
   return Object.fromEntries(await Promise.all((await manifest.json()).filter(include).map(async path => {
-    const response = await fetch(base + path);
+    const response = await fetch(base + projectPath(path).map(encodeURIComponent).join('/'));
     if (!response.ok) throw new Error('Could not copy the sample file ' + path);
     return [path, await response.arrayBuffer()];
   })));
@@ -425,20 +425,6 @@ add('project.create', 'Create project folder', FolderPlus, async () => {
       await sampleFiles(facadeBase, path => path === 'project.json' || path.startsWith('library/') || path.startsWith('references/'))));
   }
 }, undefined, { headerId:'new-project' });
-async function copySample(base) {
-  const handle = await chooseFolder();
-  if (!handle) return;
-  if (!await confirmProjectSwitch()) return;
-  await session.change(async () => {
-    const files = browserProjectFiles(handle);
-    if ((await files.list('.')).length) throw new Error('Choose an empty folder for the sample project.');
-    for (const [path, content] of Object.entries({ ...await sampleFiles(base), ...projectGuidanceFiles })) {
-      await files.write(path, content);
-    }
-    return openProject(files);
-  });
-}
-add('project.facadeSample', 'Copy curved facade to an empty folder', Copy, () => copySample(facadeBase));
 async function confirmProjectSwitch() {
   if (!await confirmDrafts('switching projects')) return false;
   if (!inMemoryDemos.has(state.project?.files)) return true;
@@ -447,7 +433,7 @@ async function confirmProjectSwitch() {
 
 add('project.openDemo', 'Open demo', FolderOpen, async () => {
   const choice = await ask('Open demo', [['Demo', select([
-    ['bundled', 'Curved facade'], ['local', 'Choose a local demo folder…'],
+    ['bundled', 'Curved facade'], ['4393', '4393'], ['local', 'Choose a local demo folder…'],
   ])]], 'Open in memory');
   if (!choice) return;
   const folder = choice[0] === 'local' ? await chooseFolder() : undefined;
@@ -457,10 +443,12 @@ add('project.openDemo', 'Open demo', FolderOpen, async () => {
     const files = memoryProjectFiles(projectPath);
     if (folder) await copyTree(browserProjectFiles(folder), files, '.', '.');
     else {
-      for (const [path, content] of Object.entries(await sampleFiles(facadeBase))) {
+      for (const [path, content] of Object.entries(await sampleFiles(choice[0] === '4393' ? './projects/4393/' : facadeBase))) {
         await files.write(path, content);
       }
-      for (const [path, content] of Object.entries(projectGuidanceFiles)) await files.write(path, content);
+      for (const [path, content] of Object.entries(projectGuidanceFiles)) {
+        if (choice[0] !== '4393' || path !== 'AGENTS.md') await files.write(path, content);
+      }
     }
     const project = await openProject(files);
     inMemoryDemos.add(files);

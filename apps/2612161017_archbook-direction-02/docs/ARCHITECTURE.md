@@ -84,7 +84,7 @@ Archbook is a local-first computational architectural design workspace. Designer
 
 The immediate goal is a usable architectural computational design workflow, not full direct CAD modelling, fine-grained visual programming, a BIM catalogue or a universal data format. The designer can compose a system with planned components, hand the readable project to an external agent, implement, evaluate, inspect, adjust, present and export. Long-term architectural information ambitions remain broader than geometry.
 
-The current delivery increment is [#80](https://github.com/teodor-andonov/261126_archbook/issues/80), retaining the core of #73 but redesigning interaction from a clean slate. Develop the existing small curved facade (distinct top/bottom curves, three floors and six bays) into precise CAD geometry, meaningful analysis and architectural Canvases. Do not investigate or migrate private 4393. Retain both SMLib and Replicad; use SMLib for the demo where appropriate. Component version management, advanced graph layouts, custom query languages and Notebook integration are deferred.
+The current delivery increment is [#80](https://github.com/teodor-andonov/261126_archbook/issues/80), retaining the core of #73 but redesigning interaction from a clean slate. Develop the existing small curved facade (distinct top/bottom curves, three floors and six bays) into precise CAD geometry, meaningful analysis and architectural Canvases. The tagged 4393 project is available alongside the synthetic demo. Retain both SMLib and Replicad; use SMLib for the demo where appropriate. Component version management, advanced graph layouts, custom query languages and Notebook integration are deferred.
 
 ## HOW
 

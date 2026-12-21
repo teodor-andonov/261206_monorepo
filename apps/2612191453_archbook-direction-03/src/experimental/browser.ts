@@ -16,9 +16,10 @@ export async function chooseFolder() {
   return { files: browserProjectFiles(handle), name: handle.name }
 }
 
-export async function copySample(files: Files) {
-  if ((await files.list('.')).length) throw new Error('Choose an empty folder for the sample.')
-  const base = new URL('./projects/curved-facade/', location.href)
+export type BundledDemo = 'curved-facade' | '4393'
+
+async function loadSample(files: Files, demo: BundledDemo) {
+  const base = new URL('./projects/' + demo + '/', location.href)
   const manifest = await fetch(new URL('manifest.json', base))
   if (!manifest.ok) throw new Error('Could not load the sample project.')
   const paths: unknown = await manifest.json()
@@ -39,10 +40,10 @@ export async function copySample(files: Files) {
   }
 }
 
-export async function openDemoFiles(local?: Files) {
+export async function openDemoFiles(demo: BundledDemo | Files) {
   const files = memoryProjectFiles(projectPath)
-  if (local) await copyTree(local, files, '.', '.')
-  else await copySample(files)
+  if (typeof demo === 'string') await loadSample(files, demo)
+  else await copyTree(demo, files, '.', '.')
   return files
 }
 

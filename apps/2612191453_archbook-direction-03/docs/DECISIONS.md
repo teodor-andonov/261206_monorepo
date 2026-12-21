@@ -97,6 +97,8 @@ Maintain general project contracts, file requests and CAD guidance in the app re
 
 ## D023 — Integrated private development (2026-12-09)
 
+> The current monorepo publishes 4393 as a bundled demo. See [monorepo decision D013](../../../docs/DECISIONS.md#d013---bundle-4393-with-the-archbook-demos) for the current publication policy.
+
 Consolidate the application and active 4393 development project into one private repository, with the project under projects/. Preserve independent project identity, portability and ordinary folder access (D001). Use the local development PWA and suspend public publishing. Retain synthetic fixtures where useful; never include private project assets in public distribution. Keep the previous private checkout intact until migration is verified.
 
 ## D024 — Universal authored Object properties (legacy Models)
