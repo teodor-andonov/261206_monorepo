@@ -9,7 +9,7 @@ const versionPattern = /^\d+\.\d+\.\d+$/;
 const skipped = new Set(['node_modules', 'tests', '__pycache__']);
 const shellFiles = ['prototype-shell.js', 'prototype-shell.css'];
 const themeFile = 'testlab-theme.css';
-const retireWorker = "self.addEventListener('activate', event => {\n  event.waitUntil(self.registration.unregister());\n});\n";
+const retireWorker = "self.addEventListener('install', () => self.skipWaiting());\nself.addEventListener('activate', event => {\n  event.waitUntil(self.registration.unregister());\n});\n";
 const themeBoot = `<script>
 (() => {
   let preference;
@@ -28,9 +28,14 @@ export function validateCatalog(projects) {
   const folders = new Set();
   const routes = new Set();
   const aliases = new Set();
+  const appIds = new Set();
   let launchers = 0;
   for (const project of projects) {
-    const { folder, type, path, standalone, version } = project;
+    const { folder, type, path, standalone, version, appId, formerStandalone } = project;
+    if (!/^\d{4}$/.test(appId ?? '') || appId === '0000' || appIds.has(appId)) {
+      throw new Error(folder + ': invalid or duplicate app ID');
+    }
+    appIds.add(appId);
     if (typeof project.publish !== 'boolean') throw new Error(folder + ': expected explicit publication selection');
     if (!/^\d{10}_[a-z0-9][a-z0-9-]*$/.test(folder) || folders.has(folder)) throw new Error('Invalid or duplicate project: ' + folder);
     folders.add(folder);
@@ -39,6 +44,14 @@ export function validateCatalog(projects) {
       throw new Error(folder + ': invalid or duplicate legacy route');
     }
     aliases.add(alias);
+    if (formerStandalone) {
+      if (standalone || !project.nativeManifest || !project.nativeWorker
+        || !/^[a-z][a-z0-9-]*$/.test(formerStandalone) || formerStandalone === galleryRoute
+        || aliases.has(formerStandalone)) {
+        throw new Error(folder + ': invalid retired standalone route');
+      }
+      aliases.add(formerStandalone);
+    }
     if (project.outputDirectory !== undefined && project.outputDirectory !== 'dist') {
       throw new Error(folder + ': invalid build output directory');
     }
@@ -61,6 +74,9 @@ export function validateCatalog(projects) {
     }
   }
   if (launchers !== 1) throw new Error('Expected one launcher at apps/');
+  for (const route of routes) {
+    if (aliases.has(route)) throw new Error('Publication route conflicts with a redirect: ' + route);
+  }
 }
 
 async function filesIn(directory) {
@@ -86,12 +102,18 @@ async function copySource({ project, files }, target) {
   }
 }
 
+function isManifestLink(tag) {
+  const rel = tag.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  return (rel?.slice(1).find(Boolean) ?? '').toLowerCase().split(/\s+/).includes('manifest');
+}
+
 function manifestLinks(markup) {
-  return [...markup.matchAll(/<link\b[^>]*>/gi)].flatMap(([tag]) => {
-    const rel = tag.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    if (!(rel?.slice(1).find(Boolean) ?? '').toLowerCase().split(/\s+/).includes('manifest')) return [];
-    return [tag.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)?.slice(1).find(Boolean) ?? ''];
-  });
+  return [...markup.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => tag).filter(isManifestLink)
+    .map(tag => tag.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)?.slice(1).find(Boolean) ?? '');
+}
+
+export function withoutInstallManifest(markup) {
+  return markup.replace(/<link\b[^>]*>/gi, tag => isManifestLink(tag) ? '' : tag);
 }
 
 async function redirect(page, target, { directory = false, manifest = false } = {}) {
@@ -163,18 +185,21 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
   const index = join(target, 'index.html');
   if (!pages.includes(index)) throw new Error(project.folder + ': missing published index.html');
   const manifests = files.filter(file => file.endsWith('.webmanifest'));
-  if (project.standalone) {
+  if (project.standalone || project.formerStandalone) {
     const manifestName = project.nativeManifest ?? 'manifest.webmanifest';
     if (!/^[a-z][a-z0-9-]*\.webmanifest$/.test(manifestName)) throw new Error(project.folder + ': invalid manifest name');
     const manifest = join(target, manifestName);
     if (manifests.length !== 1 || manifests[0] !== manifest) throw new Error(project.folder + ': expected one root manifest');
-    const { id, scope, start_url: start } = await readJson(manifest);
-    const routeId = galleryId + project.path + '/';
-    const manifestId = project.nativeWorker && id === './' ? routeId : id;
-    if (manifestId !== routeId || ids.has(manifestId) || scope !== './' || start !== './') {
-      throw new Error(project.folder + ': invalid standalone identity or scope');
+    if (project.standalone) {
+      const { id, scope, start_url: start } = await readJson(manifest);
+      const route = new URL(project.path + '/', 'https://example.invalid/261206_monorepo/');
+      // Manifest IDs resolve against the origin, unlike scope and start_url.
+      if (![route.pathname, galleryId + project.path + '/'].includes(id)
+        || ids.has(id) || scope !== './' || start !== './') {
+        throw new Error(project.folder + ': invalid standalone identity or scope');
+      }
+      ids.add(id);
     }
-    ids.add(manifestId);
     if (project.nativeWorker && (!/^[a-z][a-z0-9-]*\.js$/.test(project.nativeWorker)
       || !files.includes(join(target, project.nativeWorker)))) {
       throw new Error(project.folder + ': missing native service worker');
@@ -191,18 +216,26 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
     const name = webPath(relative(target, page));
     const markup = await readFile(page, 'utf8');
     const manifests = manifestLinks(markup);
-    const expected = project.standalone && page === index ? ['./' + (project.nativeManifest ?? 'manifest.webmanifest')] : [];
+    const expected = (project.standalone || project.formerStandalone) && page === index ? ['./' + (project.nativeManifest ?? 'manifest.webmanifest')] : [];
     if (JSON.stringify(manifests) !== JSON.stringify(expected)) throw new Error(project.folder + ': unexpected manifest link in ' + name);
+    // Keep native precache dependencies available for these apps' offline workers.
+    if (project.formerStandalone && manifests.length) await writeFile(page, withoutInstallManifest(markup));
     if (!project.nativeWorker && !name.split('/').includes('assets') && (!shellPages || shellPages.includes(name))) {
       await injectShell(page, markup, record, gallery, target, hasTheme);
     }
     await redirect(join(output, legacyFolder, name), page === index ? target : page, { directory: page === index });
+    if (project.formerStandalone) {
+      await redirect(join(output, project.formerStandalone, name), page === index ? target : page, { directory: page === index });
+    }
   }
   if (project.standalone && !project.nativeWorker) await finalizeOffline(target, gallery, files);
-  for (const worker of files.filter(file => file.endsWith(sep + 'sw.js'))) {
-    const alias = join(output, legacyFolder, relative(target, worker));
-    await mkdir(dirname(alias), { recursive: true });
-    await writeFile(alias, retireWorker);
+  const worker = project.nativeWorker ?? (project.standalone ? 'sw.js' : null);
+  if (worker) {
+    for (const oldRoute of [legacyFolder, project.formerStandalone].filter(Boolean)) {
+      const alias = join(output, oldRoute, worker);
+      await mkdir(dirname(alias), { recursive: true });
+      await writeFile(alias, retireWorker);
+    }
   }
 }
 

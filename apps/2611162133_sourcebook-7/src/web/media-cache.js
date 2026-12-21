@@ -39,21 +39,23 @@ export function syncThumbnails(host) {
 export function registerMediaCache() {
   if (import.meta.env.DEV) return;
   const status = document.getElementById("connection-state");
+  const workerUrl = new URL("sourcebook-worker.js", document.baseURI).href;
   const ready = () => {
+    if (worker.controller?.scriptURL !== workerUrl) return;
     if (status) status.textContent = "Offline ready";
+    worker.removeEventListener("controllerchange", ready);
   };
   if (!worker) return;
-  if (worker.controller) ready();
-  else {
-    if (status) status.textContent = "Preparing offline";
-    worker.addEventListener("controllerchange", ready, { once: true });
-  }
+  if (status) status.textContent = "Preparing offline";
+  worker.addEventListener("controllerchange", ready);
+  ready();
   void worker
-    .register(appBase + "sourcebook-worker.js", {
+    .register(workerUrl, {
       type: "module",
       scope: appBase,
     })
     .catch((error) => {
+      worker.removeEventListener("controllerchange", ready);
       if (status) status.textContent = "Offline setup failed";
       console.warn("Offline setup failed:", error);
     });

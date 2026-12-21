@@ -29,3 +29,5 @@ For a local trial, use **Open library** on the [disposable test library](../../.
 [Website screenshot failure fallback](sessions/261124-1304_thum-fallback.md)
 
 [Link cards and library format 2](sessions/261124-1823_link-preview-layout.md)
+
+[Testlab publication](sessions/261221-1653_testlab-publication.md)

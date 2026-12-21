@@ -43,3 +43,11 @@ After the import and release checks, archive the standalone source repositories 
 ## D010 - Keep source and gallery paths independent
 
 The root `apps/` contains app workspaces. Archbook keeps portable demo projects in each workspace's `demos/`, with assets for the existing hosted demos served at their original paths. The launcher lists active apps from the catalog. Add another publishing repository through an explicit external app entry.
+
+## D011 - Publish six formerly standalone apps inside Testlab
+
+Publish Archbook Directions 1–3, Notebook POS, Sourcebook 7 and Graphic Pad under `apps/`. Redirect their former entry points and retire the workers at the old scopes. Their native workers still serve offline assets from each app's own directory. Assembly removes install manifest links and keeps the underlying files where the native offline inventories expect them. Doc Editor and Sketchnote keep separate sibling scopes. Sketchnote uses an explicit path-qualified ID because its former `./` ID resolved to the origin root and collided with Sourcebook's ID. Their gallery links open in a separate browser context.
+
+## D012 - Use permanent app IDs across the gallery and issue tracker
+
+Assign existing projects sequential four-digit IDs in current catalog order. Assign new projects the next unused ID and keep IDs stable when an app is renamed, moved or archived. App-specific issue titles start with one or more IDs in brackets. Repository-wide issue titles keep their existing format.

@@ -29,7 +29,7 @@ For a migration, copy the agreed source snapshot without Git history and record 
 
 ## Codex skills
 
-The [skills package](tools/skills/README.md) contains four development workflows and their installation and update instructions. After installation, invoke a skill such as `$dev-think` or `$dev-go` in Codex.
+The [skills package](apps/2611301342_skills/README.md) contains four development workflows and their installation and update instructions. After installation, invoke a skill such as `$dev-think` or `$dev-go` in Codex.
 
 ## Publication
 

@@ -13,7 +13,8 @@
       "updatedAt": "2026-12-06T02:04:08Z",
       "status": "Active",
       "version": "0.1.0",
-      "legacyFolder": "260507_calendar"
+      "legacyFolder": "260507_calendar",
+      "appId": "0001"
     },
     {
       "folder": "2609141704_portable-workspace",
@@ -28,7 +29,8 @@
       "updatedAt": "2026-12-06T02:04:08Z",
       "status": "Active",
       "version": "0.3.5",
-      "legacyFolder": "260914_portable-workspace"
+      "legacyFolder": "260914_portable-workspace",
+      "appId": "0002"
     },
     {
       "folder": "2610122132_cad-graph",
@@ -47,7 +49,8 @@
         "Graph"
       ],
       "version": "0.1.1",
-      "legacyFolder": "261012_cad-graph"
+      "legacyFolder": "261012_cad-graph",
+      "appId": "0003"
     },
     {
       "folder": "2610122150_svg-viewer",
@@ -66,7 +69,8 @@
         "PWA"
       ],
       "version": "0.1.1",
-      "legacyFolder": "261012_svg-viewer"
+      "legacyFolder": "261012_svg-viewer",
+      "appId": "0004"
     },
     {
       "folder": "2610131534_file-explorer",
@@ -84,7 +88,8 @@
         "PWA",
         "File system"
       ],
-      "legacyFolder": "261013_file-explorer"
+      "legacyFolder": "261013_file-explorer",
+      "appId": "0005"
     },
     {
       "folder": "2610191641_mindmap",
@@ -103,7 +108,8 @@
         "PWA"
       ],
       "version": "0.1.1",
-      "legacyFolder": "261019_mindmap"
+      "legacyFolder": "261019_mindmap",
+      "appId": "0006"
     },
     {
       "folder": "2611142236_linkbook",
@@ -122,7 +128,8 @@
         "Local-first",
         "Browser"
       ],
-      "legacyFolder": "261114_linkbook"
+      "legacyFolder": "261114_linkbook",
+      "appId": "0007"
     },
     {
       "folder": "2611142042_testlab",
@@ -135,7 +142,8 @@
       "icon": "flask-conical",
       "createdAt": "2026-11-14T20:42:10Z",
       "updatedAt": "2026-12-13T11:55:33Z",
-      "legacyFolder": "261114_testlab"
+      "legacyFolder": "261114_testlab",
+      "appId": "0008"
     },
     {
       "folder": "2611142354_transcribe",
@@ -155,7 +163,8 @@
         "English",
         "On-device"
       ],
-      "legacyFolder": "261114_transcribe"
+      "legacyFolder": "261114_transcribe",
+      "appId": "0009"
     },
     {
       "folder": "2611151200_replicad-studio",
@@ -175,7 +184,8 @@
         "Offline",
         "File-first"
       ],
-      "legacyFolder": "261115_replicad-studio"
+      "legacyFolder": "261115_replicad-studio",
+      "appId": "0010"
     },
     {
       "folder": "2611161714_modular-studio",
@@ -196,7 +206,8 @@
         "Docking",
         "Local-first"
       ],
-      "legacyFolder": "261116_modular-studio"
+      "legacyFolder": "261116_modular-studio",
+      "appId": "0011"
     },
     {
       "folder": "2611181348_html-notes",
@@ -217,7 +228,8 @@
         "Offline"
       ],
       "version": "0.5.0",
-      "legacyFolder": "261118_html-notes"
+      "legacyFolder": "261118_html-notes",
+      "appId": "0012"
     },
     {
       "folder": "2611182340_usd-studio",
@@ -237,7 +249,8 @@
         "WASM",
         "File-first"
       ],
-      "legacyFolder": "261118_usd-studio"
+      "legacyFolder": "261118_usd-studio",
+      "appId": "0013"
     },
     {
       "folder": "2611190321_cad-studio-v03",
@@ -258,7 +271,8 @@
         "WASM",
         "Modular"
       ],
-      "legacyFolder": "261119_cad-studio-v03"
+      "legacyFolder": "261119_cad-studio-v03",
+      "appId": "0014"
     },
     {
       "folder": "2611191106_color-wheel",
@@ -279,7 +293,8 @@
         "Browser-only"
       ],
       "version": "0.3.1",
-      "legacyFolder": "261119_color-wheel"
+      "legacyFolder": "261119_color-wheel",
+      "appId": "0015"
     },
     {
       "folder": "2611260303_archbook-01",
@@ -300,7 +315,8 @@
         "File-first"
       ],
       "legacyFolder": "261126_archbook-01",
-      "group": "Archbook"
+      "group": "Archbook",
+      "appId": "0016"
     },
     {
       "folder": "2611272013_penbook-a",
@@ -324,7 +340,8 @@
         "index.html"
       ],
       "legacyFolder": "261127_penbook-a",
-      "group": "Penbook"
+      "group": "Penbook",
+      "appId": "0017"
     },
     {
       "folder": "2611272013_penbook-b",
@@ -349,7 +366,8 @@
         "index.html"
       ],
       "legacyFolder": "261127_penbook-b",
-      "group": "Penbook"
+      "group": "Penbook",
+      "appId": "0018"
     },
     {
       "folder": "2611272342_penbook-format-lab",
@@ -373,7 +391,8 @@
         "index.html"
       ],
       "legacyFolder": "261127_penbook-format-lab",
-      "group": "Penbook"
+      "group": "Penbook",
+      "appId": "0019"
     },
     {
       "folder": "2611281153_penbook-01",
@@ -396,7 +415,8 @@
         "index.html"
       ],
       "legacyFolder": "261128_penbook-01",
-      "group": "Penbook"
+      "group": "Penbook",
+      "appId": "0020"
     },
     {
       "folder": "2612010130_field-loom",
@@ -419,7 +439,8 @@
         "File-first"
       ],
       "version": "0.2.0",
-      "legacyFolder": "261201_field-loom"
+      "legacyFolder": "261201_field-loom",
+      "appId": "0021"
     },
     {
       "folder": "2612022337_boundary-geometry",
@@ -437,7 +458,8 @@
         "Research"
       ],
       "version": "0.6.1",
-      "legacyFolder": "261202_boundary-geometry"
+      "legacyFolder": "261202_boundary-geometry",
+      "appId": "0022"
     },
     {
       "folder": "2612032044_cad-viewer-converter",
@@ -457,7 +479,8 @@
         "Maya",
         "IFC"
       ],
-      "legacyFolder": "261203_cad-viewer-converter"
+      "legacyFolder": "261203_cad-viewer-converter",
+      "appId": "0023"
     },
     {
       "folder": "2612031658_format-lab",
@@ -478,7 +501,8 @@
         "YAML",
         "Serialization"
       ],
-      "legacyFolder": "261203_format-lab"
+      "legacyFolder": "261203_format-lab",
+      "appId": "0024"
     },
     {
       "folder": "2612031337_ribbon-surfaces",
@@ -496,7 +520,8 @@
         "Research"
       ],
       "version": "0.5.2",
-      "legacyFolder": "261203_ribbon-surfaces"
+      "legacyFolder": "261203_ribbon-surfaces",
+      "appId": "0025"
     },
     {
       "folder": "2612042208_renderer-navigation",
@@ -517,7 +542,8 @@
         "Rhino",
         "Navigation"
       ],
-      "legacyFolder": "261204_renderer-navigation"
+      "legacyFolder": "261204_renderer-navigation",
+      "appId": "0026"
     },
     {
       "folder": "2612051130_flat-backlog",
@@ -539,7 +565,8 @@
       "sharedInputs": [
         "shared/storage/github.mjs"
       ],
-      "legacyFolder": "261205_flat-backlog"
+      "legacyFolder": "261205_flat-backlog",
+      "appId": "0027"
     },
     {
       "folder": "2612062255_home",
@@ -552,7 +579,8 @@
       "icon": "box",
       "createdAt": "2026-12-06T22:55:36Z",
       "updatedAt": "2026-12-06T22:55:36Z",
-      "legacyFolder": "261206_home"
+      "legacyFolder": "261206_home",
+      "appId": "0028"
     },
     {
       "folder": "2612062255_test-app",
@@ -565,7 +593,8 @@
       "icon": "box",
       "createdAt": "2026-12-06T22:55:38Z",
       "updatedAt": "2026-12-06T23:23:07Z",
-      "legacyFolder": "261206_test-app"
+      "legacyFolder": "261206_test-app",
+      "appId": "0029"
     },
     {
       "folder": "2612061402_unified-penbook",
@@ -585,7 +614,8 @@
         "Composition"
       ],
       "legacyFolder": "261206_unified-penbook",
-      "group": "Penbook"
+      "group": "Penbook",
+      "appId": "0030"
     },
     {
       "folder": "2612101907_inspector-lab",
@@ -608,7 +638,8 @@
       "shellPages": [
         "index.html"
       ],
-      "legacyFolder": "261210_inspector-lab"
+      "legacyFolder": "261210_inspector-lab",
+      "appId": "0031"
     },
     {
       "folder": "2612111719_docx-editor",
@@ -628,7 +659,8 @@
         "Editor"
       ],
       "standalone": true,
-      "legacyFolder": "261211_docx-editor"
+      "legacyFolder": "261211_docx-editor",
+      "appId": "0032"
     },
     {
       "folder": "2612111549_graph-layout-lab",
@@ -648,7 +680,8 @@
         "Layout"
       ],
       "version": "0.1.0",
-      "legacyFolder": "261211_graph-layout-lab"
+      "legacyFolder": "261211_graph-layout-lab",
+      "appId": "0033"
     },
     {
       "folder": "2612120103_interpolatory-cage",
@@ -666,7 +699,8 @@
         "Research"
       ],
       "version": "0.3.0",
-      "legacyFolder": "261212_interpolatory-cage"
+      "legacyFolder": "261212_interpolatory-cage",
+      "appId": "0034"
     },
     {
       "folder": "2612140510_ui-architecture-lab",
@@ -685,7 +719,8 @@
         "JavaScript",
         "Learning"
       ],
-      "legacyFolder": "261213_ui-architecture-lab"
+      "legacyFolder": "261213_ui-architecture-lab",
+      "appId": "0035"
     },
     {
       "folder": "2612151051_archbook-02",
@@ -705,7 +740,8 @@
         "File-first"
       ],
       "legacyFolder": "261215_archbook-02",
-      "group": "Archbook"
+      "group": "Archbook",
+      "appId": "0036"
     },
     {
       "folder": "2612170000_chairbook",
@@ -726,7 +762,8 @@
         "Canvas"
       ],
       "version": "0.1.0",
-      "legacyFolder": "261217_chairbook"
+      "legacyFolder": "261217_chairbook",
+      "appId": "0037"
     },
     {
       "folder": "2612171650_ui-showcase",
@@ -747,7 +784,8 @@
         "Tailwind",
         "shadcn/ui"
       ],
-      "legacyFolder": "261217_ui-showcase"
+      "legacyFolder": "261217_ui-showcase",
+      "appId": "0038"
     },
     {
       "folder": "2612180000_archbook-ui",
@@ -769,7 +807,8 @@
         "Three.js"
       ],
       "legacyFolder": "261218_archbook-ui",
-      "group": "Archbook"
+      "group": "Archbook",
+      "appId": "0039"
     },
     {
       "folder": "2612191435_viewport-compute-lab",
@@ -788,7 +827,8 @@
         "Three.js",
         "TypeScript"
       ],
-      "legacyFolder": "261219_viewport-compute-lab"
+      "legacyFolder": "261219_viewport-compute-lab",
+      "appId": "0040"
     },
     {
       "folder": "2611270816_sketchnote",
@@ -803,23 +843,25 @@
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-11-27T08:16:00Z"
+      "createdAt": "2026-11-27T08:16:00Z",
+      "appId": "0041"
     },
     {
       "folder": "2611281524_penbook",
       "type": "compiled",
       "publish": true,
-      "title": "Penbook",
-      "description": "Write and compose editable documents.",
+      "title": "Notebook POS",
+      "description": "Document composition for the Penbook, Objectbook and Sourcebook union.",
       "category": "Web app",
       "version": "0.2.0",
-      "path": "penbook",
-      "standalone": true,
+      "path": "apps/2611281524_penbook",
       "nativeManifest": "app.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
       "createdAt": "2026-11-28T15:24:00Z",
-      "group": "Penbook"
+      "group": "Penbook",
+      "appId": "0042",
+      "formerStandalone": "penbook"
     },
     {
       "folder": "2611162133_sourcebook-7",
@@ -829,12 +871,13 @@
       "description": "Browse and organize a local media and document library.",
       "category": "Web app",
       "version": "7.0.12",
-      "path": "sourcebook-7",
-      "standalone": true,
+      "path": "apps/2611162133_sourcebook-7",
       "nativeManifest": "sourcebook.webmanifest",
       "nativeWorker": "sourcebook-worker.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-11-16T21:33:00Z"
+      "createdAt": "2026-11-16T21:33:00Z",
+      "appId": "0043",
+      "formerStandalone": "sourcebook-7"
     },
     {
       "folder": "2610022342_graphic-pad",
@@ -844,12 +887,13 @@
       "description": "Draw and edit vector graphics.",
       "category": "Web app",
       "version": "0.1.0",
-      "path": "graphic-pad",
-      "standalone": true,
+      "path": "apps/2610022342_graphic-pad",
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-10-02T23:42:00Z"
+      "createdAt": "2026-10-02T23:42:00Z",
+      "appId": "0044",
+      "formerStandalone": "graphic-pad"
     },
     {
       "folder": "2610162031_website-studio-builder",
@@ -859,7 +903,8 @@
       "description": "Author and build static websites locally.",
       "category": "Development tools",
       "version": "0.1.0",
-      "createdAt": "2026-10-16T20:31:00Z"
+      "createdAt": "2026-10-16T20:31:00Z",
+      "appId": "0045"
     },
     {
       "folder": "2612111619_archbook-direction-01",
@@ -869,13 +914,17 @@
       "description": "First independent Archbook direction.",
       "category": "Web app",
       "version": "0.1.0",
-      "path": "archbook-direction-01",
-      "standalone": true,
+      "path": "apps/2612111619_archbook-direction-01",
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
       "createdAt": "2026-12-11T16:19:00Z",
-      "group": "Archbook"
+      "group": "Archbook",
+      "appId": "0046",
+      "formerStandalone": "archbook-direction-01",
+      "sharedInputs": [
+        "shared/archbook-demo-files.ts"
+      ]
     },
     {
       "folder": "2612161017_archbook-direction-02",
@@ -885,13 +934,17 @@
       "description": "Component-first Archbook direction.",
       "category": "Web app",
       "version": "0.1.0",
-      "path": "archbook-direction-02",
-      "standalone": true,
+      "path": "apps/2612161017_archbook-direction-02",
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
       "createdAt": "2026-12-16T10:17:00Z",
-      "group": "Archbook"
+      "group": "Archbook",
+      "appId": "0047",
+      "formerStandalone": "archbook-direction-02",
+      "sharedInputs": [
+        "shared/archbook-demo-files.ts"
+      ]
     },
     {
       "folder": "2612191453_archbook-direction-03",
@@ -901,13 +954,27 @@
       "description": "Experimental React frontend for Archbook.",
       "category": "Web app",
       "version": "0.1.0",
-      "path": "archbook-direction-03",
-      "standalone": true,
+      "path": "apps/2612191453_archbook-direction-03",
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
       "createdAt": "2026-12-19T14:53:00Z",
-      "group": "Archbook"
+      "group": "Archbook",
+      "appId": "0048",
+      "formerStandalone": "archbook-direction-03",
+      "sharedInputs": [
+        "shared/archbook-demo-files.ts"
+      ]
+    },
+    {
+      "folder": "2611301342_skills",
+      "type": "source",
+      "publish": false,
+      "title": "Skills",
+      "description": "Installable Codex development workflows.",
+      "category": "Development tools",
+      "createdAt": "2026-11-30T13:42:48Z",
+      "appId": "0049"
     }
   ],
   "externalApps": []

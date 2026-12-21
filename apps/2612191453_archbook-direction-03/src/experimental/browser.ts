@@ -1,7 +1,8 @@
 import { browserProjectFiles } from '../app/browser-files.ts'
 import { createObjectFolder, openBrowserSession } from '../app/object-sources.ts'
-import { parentPath, projectPath } from '../tools/project/files.ts'
+import { copyTree, parentPath, projectPath } from '../tools/project/files.ts'
 import { mountRepresentation } from '../app/representation.ts'
+import { memoryProjectFiles } from '../../../../shared/archbook-demo-files.ts'
 
 type Files = ReturnType<typeof browserProjectFiles>
 export const createProject: (files: Files, name: string) => Promise<void> = createObjectFolder
@@ -36,6 +37,18 @@ export async function copySample(files: Files) {
     if (directory !== '.') await files.mkdir(directory)
     await files.write(path, await asset.arrayBuffer())
   }
+}
+
+export async function openDemoFiles(local?: Files) {
+  const files = memoryProjectFiles(projectPath)
+  if (local) await copyTree(local, files, '.', '.')
+  else await copySample(files)
+  return files
+}
+
+export async function saveDemoFiles(files: Files, target: Files) {
+  if ((await target.list('.')).length) throw new Error('Choose an empty folder for the demo.')
+  await copyTree(files, target, '.', '.')
 }
 
 export async function openProject(files: Files, change: () => void, report: (message: string) => void) {
