@@ -84,7 +84,7 @@ const server = createServer(async (request, response) => {
         .end('Build this project first: npm run build --workspace projects/' + project.folder);
       return;
     }
-    const previewShell = project.type !== 'launcher' && project.publish && extname(file) === '.html'
+    const previewShell = project.type !== 'launcher' && !project.nativeWorker && project.publish && extname(file) === '.html'
       && !file.split('/').includes('assets') && (!project.shellPages || project.shellPages.includes(file));
     const assetRoot = file === 'testlab-theme.css' ? source : output;
     const body = await readFile(assetUrl(file, assetRoot));

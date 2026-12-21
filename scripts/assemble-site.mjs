@@ -193,7 +193,7 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
     const manifests = manifestLinks(markup);
     const expected = project.standalone && page === index ? ['./' + (project.nativeManifest ?? 'manifest.webmanifest')] : [];
     if (JSON.stringify(manifests) !== JSON.stringify(expected)) throw new Error(project.folder + ': unexpected manifest link in ' + name);
-    if (!name.split('/').includes('assets') && (!shellPages || shellPages.includes(name))) {
+    if (!project.nativeWorker && !name.split('/').includes('assets') && (!shellPages || shellPages.includes(name))) {
       await injectShell(page, markup, record, gallery, target, hasTheme);
     }
     await redirect(join(output, legacyFolder, name), page === index ? target : page, { directory: page === index });
