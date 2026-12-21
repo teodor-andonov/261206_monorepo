@@ -12,7 +12,8 @@ import { createCommands, createContext } from '../core/commands.js';
 import { byId, createProject, modelFolder, newModel, openProject, resourceName, saveDraft, sourcePath, transferProjectEntry } from '../tools/project/project.js';
 import { addCanvasElement, addCanvasView, canvasElementTypes, copyCanvasItem, newCanvas, validateCanvas } from '../tools/project/canvases.js';
 import { canvasDraft } from './canvas-draft.js';
-import { parentPath } from '../tools/project/files.js';
+import { copyTree, parentPath, projectPath } from '../tools/project/files.js';
+import { memoryProjectFiles } from '../../../../shared/archbook-demo-files.ts';
 import { validateDescriptor } from '../tools/project/discover.js';
 import { packageSettings } from '../tools/project/package-settings.js';
 import { normalizeScene } from '../core/scene-representation.js';
@@ -42,6 +43,7 @@ import { selectedObjects } from './selection.js';
 import { createSourceDrafts, isTextSource, parseSourceJSON as parseJSON, sourceJSON as jsonText } from './source-drafts.js';
 
 const facadeBase = './projects/curved-facade/';
+const inMemoryDemos = new WeakSet();
 const context = createContext();
 const { state } = context;
 const commands = createCommands();
@@ -127,7 +129,7 @@ const drafts = createSourceDrafts({
   changed: render,
 });
 window.addEventListener('beforeunload', (event) => {
-  if (drafts.entries().length) { event.preventDefault(); event.returnValue = true; }
+  if (drafts.entries().length || inMemoryDemos.has(state.project?.files)) { event.preventDefault(); event.returnValue = true; }
 });
 const preferences = createWorkspacePreferences({ layout: () => workspace.layout, scene: () => state.workingScene, report: log });
 const session = createProjectSession({
@@ -401,7 +403,7 @@ for (const [mode, label, glyph] of [['system', 'Use system theme', Monitor], ['l
 add('project.open', 'Open project folder', FolderOpen, async () => {
   const handle = await chooseFolder();
   if (!handle) return;
-  if (!await confirmDrafts('switching projects')) return;
+  if (!await confirmProjectSwitch()) return;
   await session.change(() => openProject(browserProjectFiles(handle)));
 }, undefined, { headerId:'open-project' });
 async function sampleFiles(base, include = () => true) {
@@ -418,7 +420,7 @@ add('project.create', 'Create project folder', FolderPlus, async () => {
   if (!handle) return;
   const result = await ask('Create project', [['Name', input(handle.name)]], 'Create');
   if (result) {
-    if (!await confirmDrafts('switching projects')) return;
+    if (!await confirmProjectSwitch()) return;
     await session.change(async () => createProject(browserProjectFiles(handle), nonempty(result[0]), projectGuidanceFiles,
       await sampleFiles(facadeBase, path => path === 'project.json' || path.startsWith('library/') || path.startsWith('references/'))));
   }
@@ -426,7 +428,7 @@ add('project.create', 'Create project folder', FolderPlus, async () => {
 async function copySample(base) {
   const handle = await chooseFolder();
   if (!handle) return;
-  if (!await confirmDrafts('switching projects')) return;
+  if (!await confirmProjectSwitch()) return;
   await session.change(async () => {
     const files = browserProjectFiles(handle);
     if ((await files.list('.')).length) throw new Error('Choose an empty folder for the sample project.');
@@ -437,6 +439,46 @@ async function copySample(base) {
   });
 }
 add('project.facadeSample', 'Copy curved facade to an empty folder', Copy, () => copySample(facadeBase));
+async function confirmProjectSwitch() {
+  if (!await confirmDrafts('switching projects')) return false;
+  if (!inMemoryDemos.has(state.project?.files)) return true;
+  return Boolean(await ask('Leave the in-memory demo?', [], 'Leave demo'));
+}
+
+add('project.openDemo', 'Open demo', FolderOpen, async () => {
+  const choice = await ask('Open demo', [['Demo', select([
+    ['bundled', 'Curved facade'], ['local', 'Choose a local demo folder…'],
+  ])]], 'Open in memory');
+  if (!choice) return;
+  const folder = choice[0] === 'local' ? await chooseFolder() : undefined;
+  if (choice[0] === 'local' && !folder) return;
+  if (!await confirmProjectSwitch()) return;
+  await session.change(async () => {
+    const files = memoryProjectFiles(projectPath);
+    if (folder) await copyTree(browserProjectFiles(folder), files, '.', '.');
+    else {
+      for (const [path, content] of Object.entries(await sampleFiles(facadeBase))) {
+        await files.write(path, content);
+      }
+      for (const [path, content] of Object.entries(projectGuidanceFiles)) await files.write(path, content);
+    }
+    const project = await openProject(files);
+    inMemoryDemos.add(files);
+    return project;
+  });
+  log('Demo is in memory. Use Save demo to folder to keep it.');
+});
+add('project.saveDemo', 'Save demo to folder', Copy, async () => {
+  const source = state.project?.files;
+  const folder = await chooseFolder();
+  if (!folder || !inMemoryDemos.has(source) || state.project?.files !== source || !await confirmDrafts('saving the demo')) return;
+  await session.change(async () => {
+    const target = browserProjectFiles(folder);
+    if ((await target.list('.')).length) throw new Error('Choose an empty folder for the demo.');
+    await copyTree(source, target, '.', '.');
+    return openProject(target);
+  });
+}, () => ready() && inMemoryDemos.has(state.project.files));
 commands.add({ id:'project.inspect', label:'Inspect project', request:requestProjectInspect });
 add('project.refresh', 'Refresh project from disk', RefreshCw, () => session.work(() => refresh()), ready);
 add('project.agentGuidance', 'Update Archbook project guidance', FileText, () => runProjectWork(async () => {

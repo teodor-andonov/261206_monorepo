@@ -16,4 +16,4 @@ The archive sequence preserves source repos and remote history. For each transfe
 
 ## Verification
 
-Install from the root and run `npm test` and `npm run build`. Use `npm run preview` for the assembled site. The catalog publishes Sketchnote, Penbook, Graphic Pad, Sourcebook 7 and the three Archbook directions as standalone sites. Each keeps its own generated manifest and service worker. For a source repo with a reviewed public issue selection, pass `--selection FILE` to the issue importer with the source repository and issue numbers in the JSON selection.
+Install from the root and run `npm test` and `npm run build`. Use `npm run preview` for the assembled site. The original Stage B release published all seven apps as standalone sites. The follow-up moves six inside Testlab and keeps Sketchnote as a sibling PWA. See [D011](DECISIONS.md#d011---publish-six-formerly-standalone-apps-inside-testlab). For a source repo with a reviewed public issue selection, pass `--selection FILE` to the issue importer with the source repository and issue numbers in the JSON selection.

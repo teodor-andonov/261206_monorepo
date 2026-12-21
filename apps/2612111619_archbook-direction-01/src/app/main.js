@@ -12,7 +12,8 @@ import { createCommands, createContext } from '../core/commands.js';
 import { byId, createProject, modelFolder, newModel, openProject, resourceName, saveDraft, sourcePath, transferProjectEntry } from '../tools/project/project.js';
 import { addCanvasElement, addCanvasView, canvasElementTypes, copyCanvasItem, newCanvas, validateCanvas } from '../tools/project/canvases.js';
 import { canvasDraft } from './canvas-draft.js';
-import { parentPath } from '../tools/project/files.js';
+import { copyTree, parentPath, projectPath } from '../tools/project/files.js';
+import { memoryProjectFiles } from '../../../../shared/archbook-demo-files.ts';
 import { validateDescriptor } from '../tools/project/discover.js';
 import { packageSettings } from '../tools/project/package-settings.js';
 import { normalizeScene, resolveScene } from '../core/scene-representation.js';
@@ -33,6 +34,7 @@ import { selectedObjects } from './selection.js';
 import { createSourceDrafts, isTextSource, parseSourceJSON as parseJSON, sourceJSON as jsonText } from './source-drafts.js';
 
 const demoBase = './projects/canopy-study/';
+const inMemoryDemos = new WeakSet();
 const context = createContext();
 const { state } = context;
 const commands = createCommands();
@@ -116,7 +118,7 @@ const drafts = createSourceDrafts({
   changed: render,
 });
 window.addEventListener('beforeunload', (event) => {
-  if (drafts.entries().length) { event.preventDefault(); event.returnValue = true; }
+  if (drafts.entries().length || inMemoryDemos.has(state.project?.files)) { event.preventDefault(); event.returnValue = true; }
 });
 const preferences = createWorkspacePreferences({ layout: () => workspace.layout, scene: () => state.workingScene, report: log });
 const session = createProjectSession({
@@ -332,7 +334,7 @@ for (const [mode, label, glyph] of [['system', 'Use system theme', Monitor], ['l
 add('project.open', 'Open project folder', FolderOpen, async () => {
   const handle = await chooseFolder();
   if (!handle) return;
-  if (!await confirmDrafts('switching projects')) return;
+  if (!await confirmProjectSwitch()) return;
   await session.change(() => openProject(browserProjectFiles(handle)));
 }, undefined, { headerId:'open-project' });
 add('project.create', 'Create project folder', FolderPlus, async () => {
@@ -340,29 +342,69 @@ add('project.create', 'Create project folder', FolderPlus, async () => {
   if (!handle) return;
   const result = await ask('Create project', [['Name', input(handle.name)]], 'Create');
   if (result) {
-    if (!await confirmDrafts('switching projects')) return;
+    if (!await confirmProjectSwitch()) return;
     await session.change(() => createProject(browserProjectFiles(handle), nonempty(result[0]), projectGuidanceFiles));
   }
 }, undefined, { headerId:'new-project' });
 add('project.sample', 'Copy sample project to an empty folder', Copy, async () => {
   const handle = await chooseFolder();
   if (!handle) return;
-  if (!await confirmDrafts('switching projects')) return;
+  if (!await confirmProjectSwitch()) return;
   await session.change(async () => {
     const files = browserProjectFiles(handle);
     if ((await files.list('.')).length) throw new Error('Choose an empty folder for the sample project.');
-    const manifestResponse = await fetch(demoBase + 'manifest.json');
-    if (!manifestResponse.ok) throw new Error('Could not load the sample project.');
-    const manifest = await manifestResponse.json();
-    for (const path of manifest) {
-      const response = await fetch(demoBase + path);
-      if (!response.ok) throw new Error('Could not copy the sample file ' + path);
-      await files.write(path, await response.arrayBuffer());
-    }
+    await loadCanopy(files);
     for (const [path, content] of Object.entries(projectGuidanceFiles)) await files.write(path, content);
     return openProject(files);
   });
 });
+async function loadCanopy(files) {
+  const manifest = await fetch(demoBase + 'manifest.json');
+  if (!manifest.ok) throw new Error('Could not load the sample project.');
+  for (const path of await manifest.json()) {
+    const response = await fetch(demoBase + projectPath(path).map(encodeURIComponent).join('/'));
+    if (!response.ok) throw new Error('Could not load the sample file ' + path);
+    await files.write(path, await response.arrayBuffer());
+  }
+}
+async function confirmProjectSwitch() {
+  if (!await confirmDrafts('switching projects')) return false;
+  if (!inMemoryDemos.has(state.project?.files)) return true;
+  return Boolean(await ask('Leave the in-memory demo?', [], 'Leave demo'));
+}
+
+add('project.openDemo', 'Open demo', FolderOpen, async () => {
+  const choice = await ask('Open demo', [['Demo', select([
+    ['bundled', 'Canopy study'], ['local', 'Choose a local demo folder…'],
+  ])]], 'Open in memory');
+  if (!choice) return;
+  const folder = choice[0] === 'local' ? await chooseFolder() : undefined;
+  if (choice[0] === 'local' && !folder) return;
+  if (!await confirmProjectSwitch()) return;
+  await session.change(async () => {
+    const files = memoryProjectFiles(projectPath);
+    if (folder) await copyTree(browserProjectFiles(folder), files, '.', '.');
+    else {
+      await loadCanopy(files);
+      for (const [path, content] of Object.entries(projectGuidanceFiles)) await files.write(path, content);
+    }
+    const project = await openProject(files);
+    inMemoryDemos.add(files);
+    return project;
+  });
+  log('Demo is in memory. Use Save demo to folder to keep it.');
+});
+add('project.saveDemo', 'Save demo to folder', Copy, async () => {
+  const source = state.project?.files;
+  const folder = await chooseFolder();
+  if (!folder || !inMemoryDemos.has(source) || state.project?.files !== source || !await confirmDrafts('saving the demo')) return;
+  await session.change(async () => {
+    const target = browserProjectFiles(folder);
+    if ((await target.list('.')).length) throw new Error('Choose an empty folder for the demo.');
+    await copyTree(source, target, '.', '.');
+    return openProject(target);
+  });
+}, () => ready() && inMemoryDemos.has(state.project.files));
 commands.add({ id:'project.inspect', label:'Inspect project', request:requestProjectInspect });
 add('project.refresh', 'Refresh project from disk', RefreshCw, () => session.work(() => refresh()), ready);
 add('project.agentGuidance', 'Update Archbook project guidance', FileText, () => runProjectWork(async () => {

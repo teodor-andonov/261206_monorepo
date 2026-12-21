@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const [source, destination, mode = '--verify', selectionFlag, selectionPath, ...extra] = process.argv.slice(2);
 const repository = /^[\w.-]+\/[\w.-]+$/;
 const categories = new Set(['spec', 'task', 'discussion', 'wishlist']);
+const appIdPrefix = /^\[\d{4}(?:, \d{4})*\] /;
 
 function api(repo, path, { method = 'GET', payload, paginate = false } = {}) {
   const args = ['api', '--hostname', 'github.com', '--method', method, `repos/${repo}${path}`];
@@ -76,7 +77,7 @@ function remap(body, entries, mapped) {
   }).join('');
 }
 
-function attributes(issue, body) {
+function attributes(issue, body, copy) {
   const provenance = [
     `Original project: ${source}`,
     `Original issue: \u0060${sourceRef(issue.number)}\u0060`,
@@ -85,7 +86,9 @@ function attributes(issue, body) {
     `Updated: ${issue.updated_at}`,
   ];
   if (issue.closed_at) provenance.push(`Closed: ${issue.closed_at}`);
-  return { title: issue.title, labels: labels(issue),
+  const prefix = copy?.title.match(appIdPrefix)?.[0];
+  const title = prefix ? prefix + issue.title.replace(appIdPrefix, '') : issue.title;
+  return { title, labels: labels(issue),
     body: `${body}\n\n---\n\n${provenance.join('\n\n')}\n\n${marker(issue.number)}` };
 }
 
@@ -141,7 +144,7 @@ async function main() {
     if (!failures.length) {
       for (const issue of originals) {
         const copy = mapped.get(issue.number);
-        const expected = attributes(issue, remap(issue.body ?? '', entries, mapped));
+        const expected = attributes(issue, remap(issue.body ?? '', entries, mapped), copy);
         if (matches(copy, expected, issue)) continue;
         try {
           const state_reason = issue.state_reason ?? (issue.state === 'open' ? 'reopened' : undefined);
@@ -165,7 +168,7 @@ async function main() {
   if (mode !== '--plan') {
     for (const issue of originals) {
       const copy = mapped.get(issue.number);
-      const expected = attributes(issue, remap(issue.body ?? '', entries, mapped));
+      const expected = attributes(issue, remap(issue.body ?? '', entries, mapped), copy);
       if (matches(copy, expected, issue)) verified++;
       else failures.push({ source: issue.number, error: copy ? 'Verification mismatch' : 'Missing destination issue' });
     }

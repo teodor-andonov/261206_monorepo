@@ -2,11 +2,11 @@ name: Check skills
 on:
   push:
     paths:
-      - 'tools/skills/**'
+      - 'apps/2611301342_skills/**'
       - '.github/workflows/check-skills.yml'
   pull_request:
     paths:
-      - 'tools/skills/**'
+      - 'apps/2611301342_skills/**'
       - '.github/workflows/check-skills.yml'
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: tools/skills
+        working-directory: apps/2611301342_skills
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

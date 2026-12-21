@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { loadCatalog, readProjectCatalog } from './catalog.mjs';
+import { withoutInstallManifest } from '../../scripts/assemble-site.mjs';
 
 const appsRoot = new URL('../', import.meta.url);
 const dist = process.argv.includes('--dist') ? new URL('../../dist/', import.meta.url) : null;
@@ -89,6 +90,7 @@ const server = createServer(async (request, response) => {
     const assetRoot = file === 'testlab-theme.css' ? source : output;
     const body = await readFile(assetUrl(file, assetRoot));
     let content = body;
+    if (project.formerStandalone && file === 'index.html') content = withoutInstallManifest(body.toString());
     if (previewShell) {
       const hasTheme = await stat(new URL('testlab-theme.css', source)).then(info => info.isFile(), () => false);
       const styles = '<link rel="stylesheet" href="/apps/prototype-shell.css">'

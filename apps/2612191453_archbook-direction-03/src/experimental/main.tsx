@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { ModelProperties, ObjectRef, ObjectType, ViewSettings } from '../engine/client.ts'
 import { isComputeSource, objectTypes } from '../tools/project/objects/project.ts'
-import { chooseFolder, copySample, createProject, openProject, type BrowserProject } from './browser.ts'
+import { chooseFolder, copySample, createProject, openDemoFiles, openProject, saveDemoFiles, type BrowserProject } from './browser.ts'
 import { Commands, type Command } from './commands.tsx'
 import { Explorer } from './explorer.tsx'
 import { ComputeInspector, Participation } from './compute.tsx'
@@ -35,6 +35,7 @@ type Confirmation = {
 
 function App() {
   const active = useRef<BrowserProject | undefined>(undefined)
+  const demo = useRef<Folder['files'] | undefined>(undefined)
   const [, setVersion] = useState(0)
   const [selected, select] = useState<string>()
   const [representation, setRepresentation] = useState<string>()
@@ -50,6 +51,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const [pendingFolder, setPendingFolder] = useState<Folder>()
   const [commandsOpen, setCommandsOpen] = useState(false)
+  const [demoPickerOpen, setDemoPickerOpen] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation>()
   const commandTrigger = useRef<HTMLButtonElement>(null)
   const [dark, setDark] = useState(() => {
@@ -90,7 +92,7 @@ function App() {
       }
     }
     function protectDrafts(event: BeforeUnloadEvent) {
-      if (active.current?.hasDrafts()) {
+      if (active.current?.hasDrafts() || demo.current) {
         event.preventDefault()
         event.returnValue = ''
       }
@@ -119,7 +121,7 @@ function App() {
     }
   }
 
-  async function useFolder(files: Folder['files']) {
+  async function useFolder(files: Folder['files'], inMemory = false) {
     const next = await openProject(files, () => setVersion(value => value + 1), setMessage)
     if (active.current?.hasDrafts()) {
       next.close()
@@ -127,6 +129,7 @@ function App() {
     }
     active.current?.close()
     active.current = next
+    demo.current = inMemory ? files : undefined
     setSourcePath(undefined)
     setRepresentation(undefined)
     setHidden([])
@@ -136,11 +139,55 @@ function App() {
     select(undefined)
   }
 
-  async function open(mode: 'open' | 'sample' | 'new') {
+  function canSwitchProject() {
     if (active.current?.hasDrafts()) {
       setMessage('Save or discard changes before switching projects.')
-      return
+      return false
     }
+    return !demo.current || window.confirm('Leave the in-memory demo? Use Save demo to folder to keep your work.')
+  }
+
+  async function openDemo(local: boolean) {
+    setDemoPickerOpen(false)
+    if (!canSwitchProject()) return
+    setBusy(true)
+    setMessage('')
+    setNotice('')
+    try {
+      const folder = local ? await chooseFolder() : undefined
+      await useFolder(await openDemoFiles(folder?.files), true)
+    } catch (error) {
+      report(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveDemo() {
+    const source = demo.current
+    if (!source || !client) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const target = await chooseFolder()
+      if (client.hasDrafts()) await client.save()
+      if (client.hasDrafts()) throw new Error('Resolve drafts before saving the demo.')
+      await saveDemoFiles(source, target.files)
+      if (client.hasDrafts()) {
+        setNotice('Demo copied. Later drafts are still in memory.')
+        return
+      }
+      await useFolder(target.files)
+      setNotice('Demo saved to ' + target.name)
+    } catch (error) {
+      report(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function open(mode: 'open' | 'sample' | 'new') {
+    if (!canSwitchProject()) return
     setBusy(true)
     setMessage('')
     setNotice('')
@@ -228,7 +275,9 @@ function App() {
     ...(busy ? [] : [
       { label: 'Open project', run: () => void open('open') },
       { label: 'New project', run: () => void open('new') },
+      { label: 'Open demo', run: () => setDemoPickerOpen(true) },
       { label: 'Copy curved facade', run: () => void open('sample') },
+      ...(demo.current ? [{ label: 'Save demo to folder', run: () => void saveDemo() }] : []),
     ]),
     { label: dark ? 'Switch to light theme' : 'Switch to dark theme', run: () => setDark(!dark) },
     ...(client ? [
@@ -268,6 +317,16 @@ function App() {
       </div>
     </header>
     <Commands open={commandsOpen} setOpen={setCommandsOpen} commands={commands} trigger={commandTrigger} />
+    <Dialog open={demoPickerOpen} onOpenChange={setDemoPickerOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Open demo</DialogTitle>
+          <DialogDescription>Open an editable copy in browser memory. Save to a folder to keep your work.</DialogDescription>
+        </DialogHeader>
+        <Button onClick={() => void openDemo(false)}>Curved facade</Button>
+        <Button variant="outline" onClick={() => void openDemo(true)}>Choose a local demo folder…</Button>
+      </DialogContent>
+    </Dialog>
     <AlertDialog open={!!confirmation} onOpenChange={open => { if (!open) setConfirmation(undefined) }}>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -328,13 +387,14 @@ function App() {
       {!(snapshot && client) ? <Card className="max-w-lg">
         <CardHeader><CardTitle>Open an Archbook project</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">The curved-facade study includes source code, Rhino references, and generated drawings.</p>
+          <Button disabled={busy} onClick={() => setDemoPickerOpen(true)}>Open demo</Button>
           <Button variant="outline" disabled={busy} onClick={() => void open('sample')}>Copy curved facade</Button>
         </CardContent>
       </Card> :
         <>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-2xl font-semibold">{snapshot.project.name}</h2>
+            {demo.current && <Badge variant="outline">In memory</Badge>}
             <Badge variant="secondary" role="status">
               {snapshot.evaluation.state === 'ready' ? 'Evaluated' : snapshot.evaluation.state === 'error' ? 'Evaluation error' : 'Evaluating'}
             </Badge>

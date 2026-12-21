@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Penbook",
-  "short_name": "Penbook",
+  "name": "Notebook POS",
+  "short_name": "Notebook POS",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

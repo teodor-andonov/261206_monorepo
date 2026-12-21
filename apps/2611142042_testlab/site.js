@@ -79,6 +79,14 @@ function sourceHref(project) {
     ? 'https://github.com/' + project.repo
     : projectSourceRoot + '/tree/main/apps/' + encodeURIComponent(project.folder);
 }
+function setProjectLink(link, project) {
+  link.href = projectHref(project);
+  if (project.standalone || project.external || !project.path) {
+    link.target = '_blank';
+    link.rel = 'noopener';
+  }
+}
+const projectTitle = project => [project.appId, project.title].filter(Boolean).join(' · ');
 function sourceLink(project) {
   const link = document.createElement('a');
   link.className = 'source-link';
@@ -96,7 +104,7 @@ function sourceLink(project) {
 function projectCard(project) {
   const card = document.createElement('a');
   card.className = 'project-card';
-  card.href = projectHref(project);
+  setProjectLink(card, project);
   const header = document.createElement('div');
   header.className = 'card-head';
   const number = document.createElement('span');
@@ -118,7 +126,7 @@ function projectCard(project) {
   category.textContent = [project.category, ...(project.tags || []).slice(0, 1)].filter(Boolean).join(' · ');
   const titleRow = document.createElement('div');
   titleRow.className = 'card-title-row';
-  const title = document.createElement('h3'); title.textContent = project.title;
+  const title = document.createElement('h3'); title.textContent = projectTitle(project);
   titleRow.append(title);
   const summary = document.createElement('p'); summary.textContent = project.description || '';
   const facts = document.createElement('dl');
@@ -147,9 +155,9 @@ function projectIcon(project) {
   tile.className = 'project-tile';
   const card = document.createElement('a');
   card.className = 'project-card icon-card';
-  card.href = projectHref(project);
-  card.title = project.title;
-  card.setAttribute('aria-label', project.title);
+  setProjectLink(card, project);
+  card.title = projectTitle(project);
+  card.setAttribute('aria-label', card.title);
   const words = project.title.match(/[\p{L}\p{N}]+/gu) || ['?'];
   const initials = document.createElement('span');
   initials.className = 'icon-initials';
@@ -183,8 +191,9 @@ function projectTable(items) {
   for (const project of items) {
     const row = body.insertRow();
     const titleCell = row.insertCell();
-    const link = document.createElement('a'); link.href = projectHref(project);
-    link.className = 'table-app'; link.append(iconElement(project), document.createTextNode(project.title));
+    const link = document.createElement('a');
+    setProjectLink(link, project);
+    link.className = 'table-app'; link.append(iconElement(project), document.createTextNode(projectTitle(project)));
     titleCell.append(link);
     for (const value of [project.group, project.pwa, project.repo, project.category, timestampLabel(project.createdAt), timestampLabel(project.updatedAt), project.version ? 'v'+project.version : '—', project.status]) {
       row.insertCell().textContent = value || '—';
@@ -288,7 +297,7 @@ function render() {
   const needle = search.value.trim().toLocaleLowerCase();
   const displayed = projects.filter(project =>
     filters.every(({ value, dataset }) => !value || project[dataset.filter] === value)
-    && [project.title, project.description, project.repo, project.folder, project.category,
+    && [project.appId, project.title, project.description, project.repo, project.folder, project.category,
       project.status, project.group, project.pwa, ...(project.tags || [])]
       .some(value => String(value || '').toLocaleLowerCase().includes(needle))
   );

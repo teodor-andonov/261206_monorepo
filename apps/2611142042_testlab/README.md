@@ -18,6 +18,6 @@ The launcher keeps the Testlab manifest identity, the gallery's `apps/` scope an
 
 The gallery shows one grid by default. PWA, Repo, and Group filters can be combined with search. Sort and group settings are independent. Pins appear first within each group. Layout, filters, sort and grouping are saved in the browser.
 
-For a monorepo app, `standalone` controls its build, route, and PWA scope. The gallery derives PWA from `standalone` and the launcher itself, unless a catalog entry provides an explicit boolean `pwa`. Add one optional `group` value such as `Archbook` or `Penbook`.
+For a monorepo app, `standalone` reserves a sibling route and independent PWA scope. `formerStandalone` preserves the original redirect and retires the old worker when an app moves under Testlab. Testlab's own worker only caches the gallery shell. The gallery derives PWA from `standalone` and the launcher itself, unless a catalog entry provides an explicit boolean `pwa`. Add one optional `group` value such as `Archbook` or `Penbook`.
 
 Add an app hosted by another repo to the catalog's `externalApps` list with a stable `id`, `title`, `repo` (owner/name), HTTPS `url`, and boolean `pwa`. Optional fields include `group`, `description`, `createdAt`, and `updatedAt`. Set `archived: true` to hide a listing. Existing monorepo apps marked archived can still publish their original routes.

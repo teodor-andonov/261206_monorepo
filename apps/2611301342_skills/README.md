@@ -16,10 +16,12 @@ Use Node.js, npm, and the [Skills CLI](https://github.com/vercel-labs/skills). T
 Install for Codex across projects:
 
 ```sh
-npx skills add https://github.com/teodor-andonov/261206_monorepo/tree/main/tools/skills/skills -g -a codex
+npx skills add https://github.com/teodor-andonov/261206_monorepo/tree/main/apps/2611301342_skills/skills -g -a codex
 npx skills list -g -a codex
 npx skills update -g
 ```
+
+To install from this checkout, run `npx skills add ./apps/2611301342_skills/skills -g -a codex` from the monorepo root. The CLI installs global skills into `~/.agents/skills`.
 
 To install for one project, run the add command in that project without `-g`. Use `npx skills list -a codex` and `npx skills update -p` in that project.
 
