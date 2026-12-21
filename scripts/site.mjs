@@ -13,7 +13,7 @@ async function publishDist(prepared, plan) {
   const dist = join(root, 'dist');
   let preservePrevious = false;
   try {
-    await assemble(next, prepared, plan.head);
+    await assemble(next, prepared, plan.head, catalog.externalApps);
     const final = await inputPlan((await loadCatalog()).projects);
     if (plan.head !== final.head || plan.key !== final.key) {
       throw new Error('Build inputs changed during assembly. Run the build again.');

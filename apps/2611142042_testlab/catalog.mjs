@@ -11,12 +11,25 @@ export function readProjectCatalog() {
 }
 
 export async function loadCatalog({ includeUnpublished = false } = {}) {
-  const [{ projects }, source, stageB] = await Promise.all([
+  const [{ projects, externalApps = [] }, source, stageB] = await Promise.all([
     readProjectCatalog(),
     readJson(new URL('../../docs/testlab-source.json', import.meta.url)),
     readJson(new URL('../../docs/stage-b-sources.json', import.meta.url)),
   ]);
+  const external = externalApps.filter(app => app.archived !== true).map(app => {
+    const { id, title, repo, url, pwa } = app;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id || '') || typeof title !== 'string' || !title.trim()
+      || !/^[\w.-]+\/[\w.-]+$/.test(repo || '') || !URL.canParse(url)
+      || new URL(url).protocol !== 'https:' || typeof pwa !== 'boolean') {
+      throw new Error('Invalid external app: ' + id);
+    }
+    return { ...app, external: true, folder: 'external:' + id };
+  });
+  if (new Set(external.map(app => app.folder)).size !== external.length) {
+    throw new Error('External app IDs must be unique');
+  }
   return {
+    externalApps: external,
     projects: await Promise.all(projects.filter(project => includeUnpublished || project.publish).map(async project => {
       const metadata = await readJson(new URL(project.folder + '/package.json', appsRoot)).catch(error => {
         if (error.code !== 'ENOENT') throw error;

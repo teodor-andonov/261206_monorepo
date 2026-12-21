@@ -299,7 +299,8 @@
         "Replicad",
         "File-first"
       ],
-      "legacyFolder": "261126_archbook-01"
+      "legacyFolder": "261126_archbook-01",
+      "group": "Archbook"
     },
     {
       "folder": "2611272013_penbook-a",
@@ -322,7 +323,8 @@
       "shellPages": [
         "index.html"
       ],
-      "legacyFolder": "261127_penbook-a"
+      "legacyFolder": "261127_penbook-a",
+      "group": "Penbook"
     },
     {
       "folder": "2611272013_penbook-b",
@@ -346,7 +348,8 @@
       "shellPages": [
         "index.html"
       ],
-      "legacyFolder": "261127_penbook-b"
+      "legacyFolder": "261127_penbook-b",
+      "group": "Penbook"
     },
     {
       "folder": "2611272342_penbook-format-lab",
@@ -369,7 +372,8 @@
       "shellPages": [
         "index.html"
       ],
-      "legacyFolder": "261127_penbook-format-lab"
+      "legacyFolder": "261127_penbook-format-lab",
+      "group": "Penbook"
     },
     {
       "folder": "2611281153_penbook-01",
@@ -391,7 +395,8 @@
       "shellPages": [
         "index.html"
       ],
-      "legacyFolder": "261128_penbook-01"
+      "legacyFolder": "261128_penbook-01",
+      "group": "Penbook"
     },
     {
       "folder": "2612010130_field-loom",
@@ -579,7 +584,8 @@
         "JSON",
         "Composition"
       ],
-      "legacyFolder": "261206_unified-penbook"
+      "legacyFolder": "261206_unified-penbook",
+      "group": "Penbook"
     },
     {
       "folder": "2612101907_inspector-lab",
@@ -698,7 +704,8 @@
         "Rhino",
         "File-first"
       ],
-      "legacyFolder": "261215_archbook-02"
+      "legacyFolder": "261215_archbook-02",
+      "group": "Archbook"
     },
     {
       "folder": "2612170000_chairbook",
@@ -761,7 +768,8 @@
         "shadcn/ui",
         "Three.js"
       ],
-      "legacyFolder": "261218_archbook-ui"
+      "legacyFolder": "261218_archbook-ui",
+      "group": "Archbook"
     },
     {
       "folder": "2612191435_viewport-compute-lab",
@@ -810,7 +818,8 @@
       "nativeManifest": "app.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-11-28T15:24:00Z"
+      "createdAt": "2026-11-28T15:24:00Z",
+      "group": "Penbook"
     },
     {
       "folder": "2611162133_sourcebook-7",
@@ -865,7 +874,8 @@
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-12-11T16:19:00Z"
+      "createdAt": "2026-12-11T16:19:00Z",
+      "group": "Archbook"
     },
     {
       "folder": "2612161017_archbook-direction-02",
@@ -880,7 +890,8 @@
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-12-16T10:17:00Z"
+      "createdAt": "2026-12-16T10:17:00Z",
+      "group": "Archbook"
     },
     {
       "folder": "2612191453_archbook-direction-03",
@@ -895,7 +906,9 @@
       "nativeManifest": "manifest.webmanifest",
       "nativeWorker": "sw.js",
       "outputDirectory": "dist",
-      "createdAt": "2026-12-19T14:53:00Z"
+      "createdAt": "2026-12-19T14:53:00Z",
+      "group": "Archbook"
     }
-  ]
+  ],
+  "externalApps": []
 }

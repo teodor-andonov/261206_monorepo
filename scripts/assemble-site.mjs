@@ -206,7 +206,7 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
   }
 }
 
-export async function assemble(output, prepared, deploymentCommit) {
+export async function assemble(output, prepared, deploymentCommit, externalApps) {
   const launcher = prepared.find(({ project }) => project.type === 'launcher');
   const gallery = join(output, launcher.project.path);
   await copySource(launcher, gallery);
@@ -223,7 +223,7 @@ export async function assemble(output, prepared, deploymentCommit) {
   const projects = prepared.map(({ project, commit, sourceCommit, dirty }) => ({
     ...project, commit, sourceCommit, dirty, deploymentCommit,
   }));
-  await writeJson(join(gallery, 'catalog.json'), { commit: deploymentCommit, projects });
+  await writeJson(join(gallery, 'catalog.json'), { commit: deploymentCommit, projects, externalApps });
   const map = fn => Object.fromEntries(apps.flatMap(record => {
     const { folder, legacyFolder } = record.project;
     return [...new Set([folder, legacyFolder ?? folder])].map(key => [key, fn(record)]);

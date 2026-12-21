@@ -39,3 +39,7 @@ Project folders use `YYMMDDHHmm_slug` and preserve the start times from source m
 ## D009 - Archive migrated Stage B repositories
 
 After the import and release checks, archive the standalone source repositories and retain their history and issues. The two older Sourcebook editions keep recoverable publication refs in Notebook, and their Pages sites are removed before archiving. The Stage A Testlab repository remains outside the Stage B cutover.
+
+## D010 - Keep source and gallery paths independent
+
+The root `apps/` contains app workspaces. Archbook keeps portable demo projects in each workspace's `demos/`, with assets for the existing hosted demos served at their original paths. The launcher lists active apps from the catalog. Add another publishing repository through an explicit external app entry.

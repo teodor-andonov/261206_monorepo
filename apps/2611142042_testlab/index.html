@@ -35,19 +35,26 @@
     <main>
       <section class="projects" aria-labelledby="projects-heading">
         <div class="section-header">
-          <div class="section-label"><h2 id="projects-heading">Projects</h2><span id="projectCount" class="count">00</span></div>
-          <div class="gallery-tools"><div id="viewControls" class="view-controls" role="group" aria-label="Prototype view"><button type="button" data-view="cards" title="Large cards" aria-label="Large cards"><span class="view-icon" style="--icon:url('./icons/lucide/layout-grid.svg')"></span></button><button type="button" data-view="small" title="Small cards" aria-label="Small cards"><span class="view-icon" style="--icon:url('./icons/lucide/grid-3x3.svg')"></span></button><button type="button" data-view="icons" title="Icons" aria-label="Icons"><span class="view-icon" style="--icon:url('./icons/lucide/grip.svg')"></span></button><button type="button" data-view="list" title="List" aria-label="List"><span class="view-icon" style="--icon:url('./icons/lucide/list.svg')"></span></button><button type="button" data-view="table" title="Table" aria-label="Table"><span class="view-icon" style="--icon:url('./icons/lucide/table.svg')"></span></button></div><label class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="filterInput" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off"></label></div>
+          <div class="section-label"><h2 id="projects-heading">Apps</h2><span id="projectCount" class="count">00</span></div>
+          <div class="gallery-tools"><div id="viewControls" class="view-controls" role="group" aria-label="App layout"><button type="button" data-view="cards" title="Large cards" aria-label="Large cards"><span class="view-icon" style="--icon:url('./icons/lucide/layout-grid.svg')"></span></button><button type="button" data-view="small" title="Small cards" aria-label="Small cards"><span class="view-icon" style="--icon:url('./icons/lucide/grid-3x3.svg')"></span></button><button type="button" data-view="icons" title="Icons" aria-label="Icons"><span class="view-icon" style="--icon:url('./icons/lucide/grip.svg')"></span></button><button type="button" data-view="list" title="List" aria-label="List"><span class="view-icon" style="--icon:url('./icons/lucide/list.svg')"></span></button><button type="button" data-view="table" title="Table" aria-label="Table"><span class="view-icon" style="--icon:url('./icons/lucide/table.svg')"></span></button></div><label class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="filterInput" placeholder="Search apps" aria-label="Search apps" autocomplete="off"></label></div>
         </div>
-        <div id="prototypeList" class="project-grid"></div>
-        <p class="empty" id="emptyNotice" hidden>No projects match that search.</p>
-      </section>
-      <section class="projects standalone" aria-labelledby="standalone-heading">
-        <div class="section-header">
-          <div class="section-label"><h2 id="standalone-heading">Standalone</h2><span id="standaloneCount" class="count">00</span></div>
-          <div class="gallery-tools"><div id="standaloneViewControls" class="view-controls" role="group" aria-label="Standalone view"><button type="button" data-view="cards" title="Large cards" aria-label="Large cards"><span class="view-icon" style="--icon:url('./icons/lucide/layout-grid.svg')"></span></button><button type="button" data-view="small" title="Small cards" aria-label="Small cards"><span class="view-icon" style="--icon:url('./icons/lucide/grid-3x3.svg')"></span></button><button type="button" data-view="icons" title="Icons" aria-label="Icons"><span class="view-icon" style="--icon:url('./icons/lucide/grip.svg')"></span></button><button type="button" data-view="list" title="List" aria-label="List"><span class="view-icon" style="--icon:url('./icons/lucide/list.svg')"></span></button><button type="button" data-view="table" title="Table" aria-label="Table"><span class="view-icon" style="--icon:url('./icons/lucide/table.svg')"></span></button></div><label class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="standaloneFilterInput" placeholder="Filter standalone" aria-label="Filter standalone" autocomplete="off"></label></div>
+        <div class="gallery-properties" aria-label="Gallery settings" role="group">
+          <label>PWA <select data-filter="pwa"><option value="">All</option></select></label>
+          <label>Repo <select data-filter="repo"><option value="">All</option></select></label>
+          <label>Group <select data-filter="group"><option value="">All</option></select></label>
+          <label>Sort by <select id="sortBy">
+            <option value="createdAt">Created</option><option value="updatedAt">Updated</option>
+            <option value="title">Title</option><option value="pwa">PWA</option>
+            <option value="repo">Repo</option><option value="group">Group</option>
+          </select></label>
+          <label>Order <select id="sortOrder"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
+          <label>Group by <select id="groupBy">
+            <option value="">None</option><option value="group">Group</option>
+            <option value="pwa">PWA</option><option value="repo">Repo</option>
+          </select></label>
         </div>
-        <div id="standaloneList" class="project-grid"></div>
-        <p class="empty" id="standaloneNotice" role="status">Discovering GitHub Pages…</p>
+        <div id="prototypeList"></div>
+        <p class="empty" id="emptyNotice" hidden>No apps match your filters.</p>
       </section>
     </main>
     <footer><span>TESTLAB <span class="footer-divider">/</span> QUICK IDEAS, WORKING PROTOTYPES</span><span>STATIC BY DESIGN · GITHUB PAGES</span></footer>

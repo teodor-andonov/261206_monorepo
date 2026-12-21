@@ -13,3 +13,11 @@ Open http://127.0.0.1:4173/apps/. Set `TESTLAB_PORT` to change the local port. S
 The launcher resolves versions from workspace package manifests with catalog versions for static apps without a package version. Imported source commits come from the [source inventory](../../docs/testlab-source.json). Site assembly supplies the actual build and deployment commits when it publishes the catalog.
 
 The launcher keeps the Testlab manifest identity, the gallery's `apps/` scope and existing prototype routes. The launcher worker caches only gallery files, and a standalone app owns its own worker. To test offline installation for Docx Editor, run `npm run build` and `npm run preview` from the monorepo root. The development gallery includes the original monorepo demos. The assembled preview uses the same catalog selection as the published site.
+
+## Gallery properties
+
+The gallery shows one grid by default. PWA, Repo, and Group filters can be combined with search. Sort and group settings are independent. Pins appear first within each group. Layout, filters, sort and grouping are saved in the browser.
+
+For a monorepo app, `standalone` controls its build, route, and PWA scope. The gallery derives PWA from `standalone` and the launcher itself, unless a catalog entry provides an explicit boolean `pwa`. Add one optional `group` value such as `Archbook` or `Penbook`.
+
+Add an app hosted by another repo to the catalog's `externalApps` list with a stable `id`, `title`, `repo` (owner/name), HTTPS `url`, and boolean `pwa`. Optional fields include `group`, `description`, `createdAt`, and `updatedAt`. Set `archived: true` to hide a listing. Existing monorepo apps marked archived can still publish their original routes.

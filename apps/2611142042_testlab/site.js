@@ -1,13 +1,4 @@
 const list = document.getElementById('prototypeList');
-const standaloneList = document.getElementById('standaloneList');
-const standaloneCount = document.getElementById('standaloneCount');
-const standaloneSearch = document.getElementById('standaloneFilterInput');
-const standaloneNotice = document.getElementById('standaloneNotice');
-const standaloneViewControls = document.getElementById('standaloneViewControls');
-const lists = [list, standaloneList];
-let standaloneProjects = [], localStandalone = [];
-let standaloneState = 'loading';
-let catalogReady = false;
 const count = document.getElementById('projectCount');
 const search = document.getElementById('filterInput');
 const empty = document.getElementById('emptyNotice');
@@ -15,9 +6,6 @@ let projects = [];
 const VIEW_KEY = 'testlab-gallery-view';
 const views = ['cards','small','icons','list','table'];
 let view = 'cards';
-const STANDALONE_VIEW_KEY = 'testlab-standalone-view';
-let standaloneView = 'cards';
-try { const stored = localStorage.getItem(STANDALONE_VIEW_KEY); if (views.includes(stored)) standaloneView = stored; } catch {}
 try { const stored = localStorage.getItem(VIEW_KEY); if (views.includes(stored)) view = stored; } catch {}
 const viewControls = document.getElementById('viewControls');
 function setView(next) {
@@ -27,13 +15,6 @@ function setView(next) {
   render();
 }
 viewControls.addEventListener('click', event => { const button = event.target.closest('button[data-view]'); if (button) setView(button.dataset.view); });
-standaloneViewControls.addEventListener('click', event => {
-  const button = event.target.closest('button[data-view]');
-  if (!button || !views.includes(button.dataset.view)) return;
-  standaloneView = button.dataset.view;
-  try { localStorage.setItem(STANDALONE_VIEW_KEY, standaloneView); } catch {}
-  render();
-});
 const PIN_KEY = 'testlab-pinned-prototypes';
 const pinId = project => project.legacyFolder ?? project.folder;
 let pinned = new Set();
@@ -45,11 +26,10 @@ function togglePin(folder, restoreFocus = false) {
   if (pinned.has(folder)) pinned.delete(folder); else pinned.add(folder);
   try { localStorage.setItem(PIN_KEY, JSON.stringify([...pinned])); } catch {}
   render();
-  if (restoreFocus) lists.flatMap(grid => [...grid.querySelectorAll('.pin-button')]).find(button => button.dataset.folder === folder)?.focus({preventScroll:true});
+  if (restoreFocus) [...list.querySelectorAll('.pin-button')].find(button => button.dataset.folder === folder)?.focus({preventScroll:true});
 }
 window.addEventListener('storage', event => {
   if (event.key === VIEW_KEY) { view = views.includes(event.newValue) ? event.newValue : 'cards'; render(); return; }
-  if (event.key === STANDALONE_VIEW_KEY) { standaloneView = views.includes(event.newValue) ? event.newValue : 'cards'; render(); return; }
   if (event.key !== PIN_KEY) return;
   try {
     const stored = JSON.parse(event.newValue || '[]');
@@ -79,10 +59,10 @@ function iconElement(project) {
   span.style.setProperty('--icon', "url('./icons/lucide/" + name + ".svg')");
   return span;
 }
-const repositoryUrl = 'https://github.com/teodor-andonov/';
-const projectSourceRoot = repositoryUrl + '261206_monorepo';
+const monorepo = 'teodor-andonov/261206_monorepo';
+const projectSourceRoot = 'https://github.com/' + monorepo;
 function projectHref(project) {
-  if (project.repository) return pagesHref(project.repository);
+  if (project.external) return project.url;
   if (!project.path || !['launcher', 'static', 'compiled'].includes(project.type)) {
     if (project.docs) {
       const file = [project.folder, ...project.docs.split('/')].map(encodeURIComponent).join('/');
@@ -95,8 +75,8 @@ function projectHref(project) {
   return path + (revision ? '?v=' + encodeURIComponent(revision.slice(0, 7)) : '');
 }
 function sourceHref(project) {
-  return project.repository
-    ? repositoryUrl + encodeURIComponent(project.repository)
+  return project.external
+    ? 'https://github.com/' + project.repo
     : projectSourceRoot + '/tree/main/apps/' + encodeURIComponent(project.folder);
 }
 function sourceLink(project) {
@@ -105,7 +85,7 @@ function sourceLink(project) {
   link.href = sourceHref(project);
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.title = project.repository ? 'Open GitHub repository' : 'Open project folder on GitHub';
+  link.title = project.external ? 'Open GitHub repository' : 'Open project folder on GitHub';
   link.setAttribute('aria-label', link.title + ': ' + project.title + ' (new tab)');
   const icon = document.createElement('span');
   icon.className = 'source-icon';
@@ -196,7 +176,7 @@ function projectTable(items) {
   const table = document.createElement('table');
   table.className = 'prototype-table';
   const head = table.createTHead().insertRow();
-  for (const label of ['App','Category','Created','Updated','Version','Status','Source','Pin']) {
+  for (const label of ['App','Group','PWA','Repo','Category','Created','Updated','Version','Status','Source','Pin']) {
     const th = document.createElement('th'); th.scope = 'col'; th.textContent = label; head.append(th);
   }
   const body = table.createTBody();
@@ -206,7 +186,7 @@ function projectTable(items) {
     const link = document.createElement('a'); link.href = projectHref(project);
     link.className = 'table-app'; link.append(iconElement(project), document.createTextNode(project.title));
     titleCell.append(link);
-    for (const value of [project.category, timestampLabel(project.createdAt), timestampLabel(project.updatedAt), project.version ? 'v'+project.version : '—', project.status]) {
+    for (const value of [project.group, project.pwa, project.repo, project.category, timestampLabel(project.createdAt), timestampLabel(project.updatedAt), project.version ? 'v'+project.version : '—', project.status]) {
       row.insertCell().textContent = value || '—';
     }
     row.insertCell().append(sourceLink(project));
@@ -240,7 +220,7 @@ document.addEventListener('pointerdown', event => {
   if (revealed && !revealed.contains(event.target)) hideRevealed();
   if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
   const link = event.target.closest('.project-card, .table-app');
-  if (!link || !lists.some(grid => grid.contains(link))) return;
+  if (!link || !list.contains(link)) return;
   const start = {id:event.pointerId,x:event.clientX,y:event.clientY,link,timer:null};
   start.timer = setTimeout(() => {
     if (hold === start) revealPin(link);
@@ -253,7 +233,7 @@ document.addEventListener('pointermove', event => {
 for (const type of ['pointerup','pointercancel']) document.addEventListener(type, event => {
   if (hold?.id === event.pointerId) clearHold();
 });
-for (const grid of lists) grid.addEventListener('contextmenu', event => {
+list.addEventListener('contextmenu', event => {
   const link = event.target.closest('.project-card, .table-app');
   if (link && (hold?.link === link || suppressLink === link || event.pointerType === 'touch' || event.pointerType === 'pen')) {
     event.preventDefault();
@@ -261,7 +241,7 @@ for (const grid of lists) grid.addEventListener('contextmenu', event => {
     clearHold();
   }
 });
-for (const grid of lists) grid.addEventListener('click', event => {
+list.addEventListener('click', event => {
   const link = event.target.closest('.project-card, .table-app');
   if (link && suppressLink === link) {
     event.preventDefault();
@@ -271,100 +251,115 @@ for (const grid of lists) grid.addEventListener('click', event => {
 }, true);
 document.addEventListener('keydown', event => { if (event.key === 'Escape') hideRevealed(); });
 
-function pagesHref(name) {
-  const root = 'https://teodor-andonov.github.io/';
-  return name.toLowerCase() === 'teodor-andonov.github.io' ? root : root + encodeURIComponent(name) + '/';
-}
-function toStandalone(repo) {
-  if (!repo || repo.private !== false || repo.has_pages !== true || typeof repo.name !== 'string' ||
-      !/^[A-Za-z0-9_.-]+$/.test(repo.name) || repo.name === '.' || repo.name === '..' ||
-      ['261114_testlab', '261206_monorepo'].includes(repo.name.toLowerCase()) || !Number.isSafeInteger(repo.id)) return null;
-  const createdAt = typeof repo.created_at === 'string' ? repo.created_at : '';
-  const date = /^\d{4}-\d{2}-\d{2}/.test(createdAt) ? createdAt.slice(2,10).replaceAll('-','') : '';
-  const slug = repo.name.replace(/^\d{6}(?:-\d{4})?[_-]/,'');
-  const title = slug.replace(/[-_]+/g,' ').replace(/\b[a-z]/g, letter => letter.toUpperCase()).trim() || repo.name;
-  return {
-    folder: 'standalone:' + repo.id, repository: repo.name, title, date,
-    description: typeof repo.description === 'string' ? repo.description : '',
-    category: 'GitHub Pages', tags: [], icon: 'github',
-    status: repo.archived ? 'Archived' : 'Pages',
-    createdAt, updatedAt: typeof repo.pushed_at === 'string' ? repo.pushed_at : '',
-  };
-}
-async function fetchPagesRepositories(fetcher) {
-  const found = new Map();
-  for (let page = 1; ; page++) {
-    const response = await fetcher('https://api.github.com/users/teodor-andonov/repos?type=owner&sort=full_name&direction=asc&per_page=100&page=' + page);
-    if (!response.ok) throw new Error('GitHub HTTP ' + response.status);
-    const repos = await response.json();
-    if (!Array.isArray(repos) || repos.some(repo => !repo || typeof repo.has_pages !== 'boolean')) throw new Error('Invalid repository response');
-    for (const repo of repos) {
-      const project = toStandalone(repo);
-      if (project) found.set(project.folder, repo);
-    }
-    if (repos.length < 100) return [...found.values()];
+const sortBy = document.getElementById('sortBy');
+const sortOrder = document.getElementById('sortOrder');
+const groupBy = document.getElementById('groupBy');
+const filters = [...document.querySelectorAll('[data-filter]')];
+const settings = [...filters, sortBy, sortOrder, groupBy];
+const settingsKey = 'testlab-gallery-settings';
+const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
+
+function fillFilters() {
+  for (const select of filters) {
+    const values = [...new Set(projects.map(project => project[select.dataset.filter]))].sort(compare);
+    for (const value of values) select.add(new Option(value, value));
   }
+  try {
+    const saved = JSON.parse(localStorage.getItem(settingsKey) || '{}');
+    for (const control of settings) {
+      const value = saved[control.id || control.dataset.filter];
+      if ([...control.options].some(option => option.value === value)) control.value = value;
+    }
+  } catch {}
 }
-const STANDALONE_CACHE_KEY = 'testlab-standalone-pages-v1';
-function renderGrid(items, grid, counter, filter, controls, selectedView) {
-  const needle = filter.value.trim().toLocaleLowerCase();
-  const displayed = items.filter(project => [project.title, project.description, project.repository, project.folder, project.category, project.status, ...(project.tags || [])].some(value => String(value || '').toLocaleLowerCase().includes(needle)));
-  displayed.sort((a,b) => Number(pinned.has(pinId(b))) - Number(pinned.has(pinId(a)))
-    || String(b.date).localeCompare(String(a.date))
-    || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
-    || a.folder.localeCompare(b.folder));
-  grid.dataset.view = selectedView;
-  for (const button of controls.querySelectorAll('button[data-view]')) button.setAttribute('aria-pressed', String(button.dataset.view === selectedView));
-  grid.replaceChildren(...(selectedView === 'table' && displayed.length ? [projectTable(displayed)] : displayed.map(selectedView === 'icons' ? projectIcon : projectCard)));
-  counter.textContent = String(items.length).padStart(2, '0');
-  return displayed.length;
+
+function projectGrid(items) {
+  const grid = document.createElement('div');
+  grid.className = 'project-grid';
+  grid.dataset.view = view;
+  if (view === 'table') grid.append(projectTable(items));
+  else grid.append(...items.map(view === 'icons' ? projectIcon : projectCard));
+  return grid;
 }
+
 function render() {
   clearHold();
   hideRevealed();
-  if (catalogReady) empty.hidden = renderGrid(projects, list, count, search, viewControls, view) !== 0;
-  const shown = renderGrid([...localStandalone, ...standaloneProjects], standaloneList, standaloneCount, standaloneSearch, standaloneViewControls, standaloneView);
-  standaloneNotice.textContent = standaloneState === 'loading' && !standaloneProjects.length ? 'Discovering GitHub Pages…'
-    : standaloneState === 'error' ? (standaloneProjects.length ? 'Showing last saved list. GitHub is unavailable.' : 'GitHub Pages list unavailable.')
-    : !shown ? (standaloneProjects.length ? 'No standalone apps match that search.' : 'No standalone GitHub Pages found.') : '';
-  standaloneNotice.hidden = !standaloneNotice.textContent;
+  const needle = search.value.trim().toLocaleLowerCase();
+  const displayed = projects.filter(project =>
+    filters.every(({ value, dataset }) => !value || project[dataset.filter] === value)
+    && [project.title, project.description, project.repo, project.folder, project.category,
+      project.status, project.group, project.pwa, ...(project.tags || [])]
+      .some(value => String(value || '').toLocaleLowerCase().includes(needle))
+  );
+  const order = sortOrder.value === 'asc' ? 1 : -1;
+  const sortProperty = sortBy.value;
+  displayed.sort((a, b) => Number(pinned.has(pinId(b))) - Number(pinned.has(pinId(a)))
+    || order * compare(a[sortProperty] || '', b[sortProperty] || '')
+    || compare(a.folder, b.folder));
+
+  const groups = new Map();
+  if (groupBy.value) {
+    for (const project of displayed) {
+      const key = project[groupBy.value];
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(project);
+    }
+  }
+
+  list.replaceChildren();
+  if (groups.size) {
+    for (const key of [...groups.keys()].sort(compare)) {
+      const section = document.createElement('section');
+      section.className = 'gallery-group';
+      const heading = document.createElement('h3');
+      heading.textContent = key;
+      section.append(heading, projectGrid(groups.get(key)));
+      list.append(section);
+    }
+  } else if (displayed.length) {
+    list.append(projectGrid(displayed));
+  }
+  for (const button of viewControls.querySelectorAll('button[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  count.textContent = String(displayed.length).padStart(2, '0');
+  empty.hidden = displayed.length !== 0;
 }
+
+settings.forEach(control => control.addEventListener('change', () => {
+  try {
+    const values = Object.fromEntries(settings.map(item => [item.id || item.dataset.filter, item.value]));
+    localStorage.setItem(settingsKey, JSON.stringify(values));
+  } catch {}
+  render();
+}));
 search.addEventListener('input', render);
-standaloneSearch.addEventListener('input', render);
+
 fetch('./catalog.json', { cache: 'no-cache' })
-  .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); })
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
   .then(data => {
-    const all = data.projects.map(project => ({
-      ...project,
-      date: project.createdAt.slice(2, 10).replaceAll('-', '')
-    }));
-    localStandalone = all.filter(project => project.standalone);
-    projects = all.filter(project => !project.standalone);
-    catalogReady = true;
+    projects = [...data.projects, ...(data.externalApps || [])]
+      .filter(project => project.archived !== true && project.status?.toLowerCase() !== 'archived')
+      .map(project => ({
+        ...project,
+        repo: project.repo || monorepo,
+        group: project.group || 'Ungrouped',
+        pwa: (project.pwa ?? (project.standalone || project.type === 'launcher')) ? 'Standalone' : 'Browser',
+        date: project.createdAt?.slice(2, 10).replaceAll('-', '') || '',
+      }));
+    fillFilters();
     render();
   })
   .catch(() => {
     count.textContent = '00';
     empty.hidden = false;
-    empty.textContent = 'The project catalog could not be loaded.';
+    empty.textContent = 'The app catalog could not be loaded.';
     search.disabled = true;
   });
-try {
-  const saved = JSON.parse(localStorage.getItem(STANDALONE_CACHE_KEY) || 'null');
-  if (Array.isArray(saved)) standaloneProjects = saved.map(toStandalone).filter(Boolean);
-} catch {}
-render();
-fetchPagesRepositories(url => fetch(url, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) }))
-  .then(repos => {
-    standaloneProjects = repos.map(toStandalone).filter(Boolean);
-    standaloneState = 'ready';
-    try { localStorage.setItem(STANDALONE_CACHE_KEY, JSON.stringify(repos.map(repo => ({
-      id: repo.id, name: repo.name, private: repo.private, has_pages: repo.has_pages,
-      description: repo.description, created_at: repo.created_at, pushed_at: repo.pushed_at, archived: repo.archived
-    })))); } catch {}
-    render();
-  })
-  .catch(error => { console.warn('Standalone Pages discovery failed:', error); standaloneState = 'error'; render(); });
 
 // Install the root gallery as its own PWA; each dated prototype remains independent.
 if ('serviceWorker' in navigator) {
