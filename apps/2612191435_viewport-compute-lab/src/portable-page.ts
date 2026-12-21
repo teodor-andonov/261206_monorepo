@@ -1,0 +1,45 @@
+import type {Evaluation} from './portable-eval.ts';
+import type {PageItem,Primitive,Value,V} from '../portable-project/runtime.ts';
+import type {Pick} from './viewport.ts';
+export type Mark={pick:Pick;primitive:Primitive;label?:string};
+export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>};
+export function viewSettings(v:Value|undefined):ViewSettings|undefined{
+ if(v?.kind!=='view')return;const p=v.properties;return {objects:p?.objects as string[]??[],camera:String(p?.camera??'axon'),colors:p?.colors as Record<string,number>??{}};
+}
+export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
+ const result:Mark[]=[];
+ for(const name of settings.objects){const v=e.values[name];if(!v)continue;for(const [i,p] of (v.geometry??[]).entries())result.push({pick:{name},primitive:{...p,color:settings.colors[name]??p.color},label:p.type!=='quad'&&i===0?name:undefined});
+ for(const m of v.members??[])for(const p of m.geometry)result.push({pick:{name,member:m.id},primitive:{...p,color:settings.colors[name+'/'+m.id]??settings.colors[name]??p.color}})}
+ return result
+}
+const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;return x};
+const svgEl=(tag:string,attrs:Record<string,string|number>={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));return e};
+export function drawViewSvg(marks:Mark[],camera:string,onPick?:(p:Pick)=>void):SVGElement{
+ const svg=svgEl('svg',{viewBox:'0 0 320 200',role:'img','aria-label':'Projected model view'});
+ const project=([x,y,z]:V):[number,number,number]=>camera==='front'?[x,-y,z]:[.94*x-.34*z,-.91*y+.14*x+.4*z,.3*x+.45*y+.84*z];
+ const projected=marks.map(m=>({m,p:m.primitive.points.map(project)}));const points=projected.flatMap(m=>m.p);
+ if(!points.length)return svg;const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);const minX=Math.min(...xs),minY=Math.min(...ys),width=Math.max(.001,Math.max(...xs)-minX),height=Math.max(.001,Math.max(...ys)-minY),scale=Math.min(290/width,170/height);
+ const pos=(p:number[])=>[(p[0]-minX)*scale+(320-width*scale)/2,(p[1]-minY)*scale+(200-height*scale)/2];
+ for(const {m,p} of projected.sort((a,b)=>a.p.reduce((s,v)=>s+v[2],0)/a.p.length-b.p.reduce((s,v)=>s+v[2],0)/b.p.length)){
+ const color='#'+(m.primitive.color??0x67717d).toString(16).padStart(6,'0');const pts=p.map(x=>pos(x).join(',')).join(' ');let shape:SVGElement;
+ if(m.primitive.type==='point'){const [x,y]=pos(p[0]);shape=svgEl('circle',{cx:x,cy:y,r:3,fill:color})}
+ else if(m.primitive.type==='quad')shape=svgEl('polygon',{points:pts,fill:color,'fill-opacity':m.primitive.opacity??1,stroke:'#5f6873','stroke-width':.7});
+ else shape=svgEl('polyline',{points:pts,fill:'none',stroke:color,'stroke-width':1.5});
+ if(onPick){shape.style.cursor='pointer';shape.addEventListener('click',()=>onPick(m.pick))}svg.append(shape);
+ }return svg;
+}
+export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick)=>void){
+ host.replaceChildren();const value=model.values[name];if(value?.kind!=='page')return;
+ const p=value.properties??{},title=el('h2',String(p.title??name));host.append(title);
+ const sheet=el('div','','portable-sheet');host.append(sheet);
+ for(const [i,item] of ((p.items??[]) as PageItem[]).entries()){
+ const card=el('article','','portable-sheet-item');Object.assign(card.style,{left:(100*item.x)+'%',top:(100*item.y)+'%',width:(100*item.w)+'%',height:(100*item.h)+'%'});card.setAttribute('aria-label','Placement '+(i+1));
+ if(item.type==='text'){card.append(el('p',item.text??''));sheet.append(card);continue}
+ const ref=item.ref??'',v=model.values[ref],head=el('div','','sheet-head');head.append(el('strong',ref));const b=el('button',item.type==='view'?'Open view':'Inspect table');b.onclick=()=>onOpen(ref);head.append(b);card.append(head);
+ if(item.type==='view'&&v?.kind==='view'){const settings=viewSettings(v)!;card.append(drawViewSvg(viewMarks(model,settings),settings.camera,onPick));const missing=settings.objects.filter(n=>!model.values[n]);if(missing.length)card.append(el('p','Unresolved: '+missing.join(', '),'error'))}
+ else if(item.type==='table'&&v?.kind==='table'){const rows=(v.properties?.rows??[]) as Record<string,unknown>[];const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];const table=el('table'),thead=el('thead'),tr=el('tr');keys.forEach(k=>tr.append(el('th',k)));thead.append(tr);table.append(thead);const tbody=el('tbody');rows.forEach(r=>{const row=el('tr');keys.forEach(k=>row.append(el('td',typeof r[k]==='number'?String(Number((r[k] as number).toFixed(4))):String(r[k]??''))));tbody.append(row)});table.append(tbody);card.append(table)}
+ else card.append(el('p','Unresolved placement: '+ref,'error'));
+ sheet.append(card)
+ }
+}
+

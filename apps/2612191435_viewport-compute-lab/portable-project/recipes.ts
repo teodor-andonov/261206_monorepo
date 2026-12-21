@@ -10,13 +10,12 @@ export function makePanels(cells:Grid,defaultMm:number,overrides:Record<string,n
    return {id:cell.id,source:cell.id,kind:'panel',properties:{depthMm,width,material:'blue glass'},geometry:extrudeQuad(cell.corners,cell.normal,depthMm/1000,0x78abc9)};
  })};
 }
-export function summarizePanels(panels:Value):Value{
- const rows=(panels.members??[]).map(p=>({id:p.id,depthMm:Number(p.properties.depthMm),width:Number(p.properties.width)}));
- return {kind:'table',properties:{rows,totalDepthMm:rows.reduce((s,p)=>s+p.depthMm,0),count:rows.length}};
+export function summarizePanels(panels:Value,thresholdMm:number):Value{
+ const rows=(panels.members??[]).map(p=>({id:p.id,depthMm:Number(p.properties.depthMm),width:Number(p.properties.width),aboveThreshold:Number(p.properties.depthMm)>thresholdMm}));
+ return {kind:'table',properties:{rows,thresholdMm,totalDepthMm:rows.reduce((s,p)=>s+p.depthMm,0),count:rows.length}};
 }
 // Optional UI descriptors; the recipe evaluates without these.
 export const panelCommands:Command[]=[
  {name:'makePanels',label:'Build panels',category:'Project recipes',ports:[{label:'Cells',kind:'reference',accept:['collection']},{label:'Default depth (mm)',kind:'number',default:200},{label:'Depth overrides',kind:'json',default:{}}],memberOverride:{argument:2,property:'depthMm',label:'Depth override (mm)'}},
- {name:'summarizePanels',label:'Panel analysis',category:'Data / Analysis',ports:[{label:'Panel collection',kind:'reference',accept:['collection']}]}
+ {name:'summarizePanels',label:'Panel analysis',category:'Data / Analysis',ports:[{label:'Panel collection',kind:'reference',accept:['collection']},{label:'Threshold (mm)',kind:'number',default:250}]}
 ];
-

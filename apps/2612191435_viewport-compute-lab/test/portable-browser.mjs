@@ -52,7 +52,27 @@ try{
  const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
  try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8'});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
  await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await valid();await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').innerText()).includes('depthMm 350'));
- const noDescriptors=(await source()).replace('...panelCommands','');await page.locator('#code').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await click('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
+ // Generic representation and composition: no facade-specific application path.
+ await page.getByLabel('Active representation').selectOption('sheet');
+ await page.locator('#review table').waitFor();assert((await page.locator('#review table').innerText()).includes('350'));
+ assert.equal(await page.locator('#review svg').count(),2);
+ await select('sheet page');await field('Placement 1 x','0.08');assert((await source()).includes('"x":0.08'));
+ await page.getByLabel('Active representation').selectOption('depthView');
+ await select('panels collection');await click('Hide in view');await valid();assert((await source()).includes('depthView = view([]'));
+ await select('analysis table');assert((await page.locator('#inspect').innerText()).includes('totalDepthMm 550'));assert((await source()).includes('assemblyView = view(["lower","upper","panels"]'));
+ await page.getByLabel('Active representation').selectOption('');
+ await click('View');await page.locator('#inspect').getByLabel('Displayed objects panels',{exact:true}).check();await page.locator('#inspect').getByLabel('Camera',{exact:true}).selectOption('front');await click('Apply');await valid();
+ await click('Open view');assert.equal(await page.getByLabel('Active representation').inputValue(),'view1');
+ await click('Page');await page.locator('#inspect').getByLabel('Title',{exact:true}).fill('Second sheet');await page.locator('#inspect').getByLabel('Title',{exact:true}).press('Tab');
+ await click('Add view placement');await page.locator('#inspect').getByLabel('Placement 1 reference',{exact:true}).selectOption('view1');
+ await click('Add table placement');await click('Preview');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert((await page.locator('#review h2').innerText()).includes('Second sheet'));
+ await click('Apply');await valid();await click('Open page');assert.equal(await page.getByLabel('Active representation').inputValue(),'page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
+ const save2=page.waitForEvent('download');await click('Download project');const saved=await (await save2).path();assert(saved);const b2=JSON.parse(readFileSync(saved,'utf8')),dir2=mkdtempSync(join(tmpdir(),'lab-page-check-'));
+ try{for(const [name,text] of Object.entries(b2.files))writeFileSync(join(dir2,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir2,encoding:'utf8'});assert.equal(run.status,0,run.stderr);const values=JSON.parse(run.stdout);assert.deepEqual(values.view1.properties.objects,['panels']);assert.equal(values.page1.properties.title,'Second sheet');assert.equal(values.page1.properties.items.length,2);assert.equal(values.analysis.properties.totalDepthMm,550)}finally{rmSync(dir2,{recursive:true,force:true})}
+ await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(saved)});await valid();await page.getByLabel('Active representation').selectOption('page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
+ await page.getByLabel('Active representation').selectOption('');
+
+ const noDescriptors=(await source()).replace('...panelCommands,','');await page.locator('#code').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await click('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
  await page.setViewportSize({width:390,height:844});await click('Source');assert(await page.locator('#viewport canvas').isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  assert.equal(errors.length,0,errors.join('\n'));console.log('Portable browser: source-only override, history, compatible picking, preview/apply, dependency navigation, guide identity, external run, save/reopen, descriptor-free read-only, mobile layout.');
 }finally{await browser.close()}

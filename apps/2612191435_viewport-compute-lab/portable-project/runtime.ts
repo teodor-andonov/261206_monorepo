@@ -11,7 +11,7 @@ export type Loft = Value & {kind:'surface';lower:Curve;upper:Curve};
 export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
-export type Port={label:string;kind:'number'|'string'|'reference'|'json';accept?:string[];default?:number|string|object};
+export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements';accept?:string[];options?:string[];default?:number|string|object};
 export type Command={name:string;label:string;category:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
@@ -93,3 +93,18 @@ export function collectValues(exports:Record<string,unknown>):Record<string,Valu
   return [];
  }));
 }
+
+// Representation values are generic and independent of geometry recipes.
+export type PageItem={type:'view'|'table'|'text';ref?:string;text?:string;x:number;y:number;w:number;h:number};
+export function view(objects:string[],camera:'front'|'axon',colors:Record<string,number>):Value{
+ if(!Array.isArray(objects)||objects.some(n=>typeof n!=='string')||!['front','axon'].includes(camera)||Object.values(colors).some(n=>!Number.isInteger(n)||n<0||n>0xffffff))throw Error('Invalid view settings');
+ return {kind:'view',properties:{objects:[...new Set(objects)],camera,colors}};
+}
+export function page(title:string,items:PageItem[]):Value{
+ if(typeof title!=='string'||!Array.isArray(items)||items.some(i=>!['view','table','text'].includes(i.type)||i.type!=='text'&&typeof i.ref!=='string'||i.type==='text'&&typeof i.text!=='string'||![i.x,i.y,i.w,i.h].every(Number.isFinite)||i.x<0||i.y<0||i.w<=0||i.h<=0||i.x+i.w>1.00001||i.y+i.h>1.00001))throw Error('Page placements must lie within normalized sheet bounds');
+ return {kind:'page',properties:{title,items}};
+}
+export const representationCommands:Command[]=[
+ {name:'view',label:'View',category:'Views / Pages',ports:[{label:'Displayed objects',kind:'references',default:[]},{label:'Camera',kind:'string',default:'axon',options:['axon','front']},{label:'Display color overrides',kind:'json',default:{}}]},
+ {name:'page',label:'Page',category:'Views / Pages',ports:[{label:'Title',kind:'string',default:'Untitled page'},{label:'Placements',kind:'placements',default:[]}]}
+];
