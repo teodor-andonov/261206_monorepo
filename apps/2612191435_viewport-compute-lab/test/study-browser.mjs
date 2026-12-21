@@ -100,7 +100,7 @@ try{
   await action('Guide b0');
   assert.match(await page.locator('#inspect h2').innerText(),/^b0$/);
   const download=page.waitForEvent('download');
-  await page.locator('#command').click();
+  if(!await page.locator('#palette').isVisible()) await page.locator('#command').click();
   await page.getByRole('button',{name:/Download model source/}).click();
   const bytes=await readFile(await (await download).path());
   await page.reload();

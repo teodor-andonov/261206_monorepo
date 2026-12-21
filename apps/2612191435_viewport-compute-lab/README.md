@@ -4,10 +4,12 @@ A standalone Testlab experiment in editing computational geometry from either th
 
 ## Try the studies
 
+- **Command examples** opens one editable spatial model containing the full command catalogue. Four studies are arranged left to right and behind the centre: lines and planes, rails and lofts, fields and arrays, and guide-driven assembly and analysis. Orbit/select or use Explorer. Launch commands from the left list; the right Inspector becomes a draft with the same input rows used for editing. The viewport overlay prompts for the next missing reference; fill inputs in any order, pick an existing object or click empty ground for a new point, and Apply to commit everything in one undo step. Cancel leaves source untouched. Drag dividers to resize Commands, Inspector, Explorer and Source; header toggles still work.
+
 - **Geometry study:** select `span`, use **Pick** on its End, and replace B with another point in 3D. The other line attached to B stays put. Select B and drag its Move point handle; only geometry still referencing B follows. Compare the vector line's origin, direction and length handles. For the intersection, follow either of its plane inputs: it has no reshape handle.
 - **Façade study:** use the demo selector, then select `panels` and choose **New depth field…**. For a distance field, pick a point in the viewport and drag it or swap its reference. Choose a local U gradient to drive depth across the surface instead. Click one panel for its evaluated depth and cell coordinates; follow Grid to change columns or rows.
 
-**Source** shows the same model file. **Commands** (or K) includes Open, Download, and the modeling operations. A viewport edit replaces source arguments or inserts a declaration. **Undo** / **Redo** work across both views. Switching demo is undoable; download your file to keep it. A syntax or evaluation error keeps the last valid preview visible and blocks stale edits. There are no hidden per-panel overrides.
+**Source** shows the same model file. **Commands** (or K) opens the docked searchable left panel with Open, Download and modeling operations. A viewport edit replaces source arguments or inserts a declaration. **Undo** / **Redo** work across both views. Switching demo is undoable; download your file to keep it. A syntax or evaluation error keeps the last valid preview visible and blocks stale edits. There are no hidden per-panel overrides.
 
 ## Model language and limits
 
