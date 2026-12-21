@@ -1,0 +1,5 @@
+interface:
+  display_name: "dev-think"
+  short_description: "Explore and define development work together"
+policy:
+  allow_implicit_invocation: false

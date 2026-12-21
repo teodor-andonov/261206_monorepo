@@ -27,6 +27,10 @@ Create `apps/YYMMDDHHmm_slug/` using the project's original start date. Keep its
 
 For a migration, copy the agreed source snapshot without Git history and record its provenance. Register the project in the [launcher catalog](apps/2611142042_testlab/README.md), set `publish` explicitly, and retain any established route, manifest identity and service-worker scope. Run the workspace checks, then build and preview the assembled site.
 
+## Codex skills
+
+The [skills package](tools/skills/README.md) contains four development workflows and their installation and update instructions. After installation, invoke a skill such as `$dev-think` or `$dev-go` in Codex.
+
 ## Publication
 
 GitHub Actions runs the root pipeline and deploys `dist/` directly to [GitHub Pages](https://teodor-andonov.github.io/261206_monorepo/). The workflow accepts pushes to `main` and the Stage A migration branch. The [release metadata](https://teodor-andonov.github.io/261206_monorepo/release.json) records the deployment SHA and each app's version, source SHA and build SHA. Publication selection comes from the launcher catalog.

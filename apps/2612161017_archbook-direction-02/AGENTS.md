@@ -40,7 +40,7 @@
 
 ## Issue workflow
 
-- Follow the [shared development standard](https://github.com/teodor-andonov/261130_skills/blob/main/docs/development.md), also packaged with `dev-go`. Use one category per issue (`spec`, `task`, `discussion` or `wishlist`) and keep relationships in issue bodies. Use ordered task checklists in specs, `Part of #N` in child tasks and a `Blocked by` section in each task. Use `owner/repo#N` across repositories. Use `Originated from` for related discussion and wishlist issues.
+- Follow the [shared development standard](../../tools/skills/docs/development.md), also packaged with `dev-go`. Use one category per issue (`spec`, `task`, `discussion` or `wishlist`) and keep relationships in issue bodies. Use ordered task checklists in specs, `Part of #N` in child tasks and a `Blocked by` section in each task. Use `owner/repo#N` across repositories. Use `Originated from` for related discussion and wishlist issues.
 - Keep one parent spec in the primary repository and tasks in the repository they change. Follow the spec order and work on unblocked tasks. Close verified tasks after their commits are available on the specification branch and update the parent checklist. Close the spec after integrated delivery.
 
 ## Development and delivery

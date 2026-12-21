@@ -12,7 +12,7 @@
 
 - Treat [ARCHITECTURE](docs/ARCHITECTURE.md) as intended functionality, agreed specs as increments, and code and tests as implemented functionality. Search headings before reading conceptual documents. Read the relevant task, parent specification and targeted guidance before implementing.
 - Keep durable operational guidance in [ARCHBOOK](docs/ARCHBOOK.md) and use the [glossary](docs/GLOSSARY.md) and [decisions](docs/DECISIONS.md) for terminology and rationale. Preserve stable decision IDs when superseding decisions.
-- Follow the [shared development standard](https://github.com/teodor-andonov/261130_skills/blob/main/docs/development.md). Publish specifications as parent GitHub issues titled YYMMDD-HHmm — Short title, using the UTC creation timestamp. Maintain the ordered task checklist in the parent issue. Use one category per issue, Part of #N in child tasks, a Blocked by section in each task, and qualified references across repositories.
+- Follow the [shared development standard](../../tools/skills/docs/development.md). Publish specifications as parent GitHub issues titled YYMMDD-HHmm — Short title, using the UTC creation timestamp. Maintain the ordered task checklist in the parent issue. Use one category per issue, Part of #N in child tasks, a Blocked by section in each task, and qualified references across repositories.
 - Use YYMMDD_ for supplementary notes and keep required and canonical filenames. Versioned direction tags and historical issues hold the superseded design history.
 
 ## Delivery
