@@ -23,7 +23,7 @@ const coordinates = (point) => [point.X, point.Y, point.Z];
 const distance = (a, b) => Math.hypot(...coordinates(a).map((value, index) => value - coordinates(b)[index]));
 
 test('facade cells and framing meet at shared UV boundaries after native shape passage', async () => {
-  const root = new URL('../projects/curved-facade/', import.meta.url);
+  const root = new URL('../demos/curved-facade/', import.meta.url);
   const payload = { units: 'mm', upAxis: 'Z', parameters: {},
     references: { facade: await readFile(new URL('references/boundaries.3dm', root)) } };
   const run = (definition, inputs) => executeComponent(() => import(new URL('library/' + definition + '/evaluate.js', root)),

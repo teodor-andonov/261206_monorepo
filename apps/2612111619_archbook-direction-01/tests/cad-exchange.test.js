@@ -15,7 +15,7 @@ import { readStepCompanion } from '../src/tools/model/step-companion.js';
 import { writeJSON } from '../src/tools/project/files.js';
 import { createProject, openProject } from '../src/tools/project/project.js';
 
-const sourceFolder = new URL('../projects/canopy-study/models/reference/', import.meta.url);
+const sourceFolder = new URL('../demos/canopy-study/models/reference/', import.meta.url);
 const referenceStepFile = new URL('fixtures/canopy-reference.step', import.meta.url);
 const coordinates = (point) => [point.X, point.Y, point.Z];
 const distance = (a, b) => Math.hypot(...coordinates(a).map((value, index) => value - coordinates(b)[index]));

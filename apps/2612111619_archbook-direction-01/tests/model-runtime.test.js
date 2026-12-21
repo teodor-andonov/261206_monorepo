@@ -13,7 +13,7 @@ import { findCanvasElement, replaceCanvasElement, validateCanvasElements } from 
 test('preview reuses accepted native work and cancellation or edits cannot replace it', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'archbook-lifecycle-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await cp(new URL('../projects/canopy-study/', import.meta.url), root, { recursive: true });
+  await cp(new URL('../demos/canopy-study/', import.meta.url), root, { recursive: true });
   const files = nodeProjectFiles(root);
   const project = await openProject(files);
   let counter = 0;
@@ -50,7 +50,7 @@ test('preview reuses accepted native work and cancellation or edits cannot repla
 });
 
 test('cancelling a dependency build stops the active child before the target starts', async (t) => {
-  const files = nodeProjectFiles(fileURLToPath(new URL('../projects/canopy-study/', import.meta.url)));
+  const files = nodeProjectFiles(fileURLToPath(new URL('../demos/canopy-study/', import.meta.url)));
   const project = await openProject(files);
   let counter = 0;
   let unblock;
@@ -78,7 +78,7 @@ test('cancelling a dependency build stops the active child before the target sta
 test('Build All and individual rebuilds use saved settings and pass scoped results downstream', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'archbook-model-settings-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await cp(new URL('../projects/canopy-study/', import.meta.url), root, { recursive: true });
+  await cp(new URL('../demos/canopy-study/', import.meta.url), root, { recursive: true });
   const files = nodeProjectFiles(root);
   const path = 'models/canopy/model.json';
   const settings = JSON.parse(await files.readText(path));
@@ -127,7 +127,7 @@ test('Build All and individual rebuilds use saved settings and pass scoped resul
 test('incremental rebuilds skip unchanged work and invalidate only affected Models', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'archbook-incremental-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await cp(new URL('../projects/canopy-study/', import.meta.url), root, { recursive: true });
+  await cp(new URL('../demos/canopy-study/', import.meta.url), root, { recursive: true });
   const files = nodeProjectFiles(root);
   const calls = [];
   let failPreview = false;
@@ -187,7 +187,7 @@ test('incremental rebuilds skip unchanged work and invalidate only affected Mode
 });
 
 test('Build All preflights invalid inputs and stops on failure or cancellation', async (t) => {
-  const files = nodeProjectFiles(fileURLToPath(new URL('../projects/canopy-study/', import.meta.url)));
+  const files = nodeProjectFiles(fileURLToPath(new URL('../demos/canopy-study/', import.meta.url)));
   const project = await openProject(files);
   const reference = project.models.find(({ descriptor }) => descriptor.id === 'reference').descriptor;
   let behavior = 'fail';
@@ -232,7 +232,7 @@ test('Build All preflights invalid inputs and stops on failure or cancellation',
 test('authored properties update effective records without native work and invalidate consumers', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'archbook-authored-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await cp(new URL('../projects/canopy-study/', import.meta.url), root, { recursive: true });
+  await cp(new URL('../demos/canopy-study/', import.meta.url), root, { recursive: true });
   const files = nodeProjectFiles(root);
   const calls = [];
   const consumed = [];
@@ -295,7 +295,7 @@ test('authored properties update effective records without native work and inval
 test('Canvas evaluation uses saved dependencies and skips layout-only changes', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'archbook-canvas-eval-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await cp(new URL('../projects/canopy-study/', import.meta.url), root, { recursive: true });
+  await cp(new URL('../demos/canopy-study/', import.meta.url), root, { recursive: true });
   const files = nodeProjectFiles(root);
   let project = await openProject(files);
   const path = 'canvases/frame-analysis/canvas.json';
@@ -347,7 +347,7 @@ test('authored and generated groups share recursive validation and stable identi
 test('removed and replaced Models evict published Objects, close workers and invalidate consumers', async (t) => {
   const root=await mkdtemp(join(tmpdir(),'archbook-eviction-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
-  await cp(new URL('../projects/canopy-study/',import.meta.url),root,{recursive:true});
+  await cp(new URL('../demos/canopy-study/',import.meta.url),root,{recursive:true});
   const files=nodeProjectFiles(root);
   const builds=[], closed=[], publications=[];
   const runtime=createRuntime(await openProject(files),()=>{
@@ -416,7 +416,7 @@ test('removed and replaced Models evict published Objects, close workers and inv
 test('a deleted Model cannot publish late worker results or recreate an evicted state', async(t)=>{
   const root=await mkdtemp(join(tmpdir(),'archbook-eviction-race-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
-  await cp(new URL('../projects/canopy-study/',import.meta.url),root,{recursive:true});
+  await cp(new URL('../demos/canopy-study/',import.meta.url),root,{recursive:true});
   const files=nodeProjectFiles(root);
   let started,release,calls=0,closes=0;
   const running=new Promise(resolve=>{started=resolve;});
@@ -451,7 +451,7 @@ test('a deleted Model cannot publish late worker results or recreate an evicted 
 test('adding or removing computation on a saved Canvas resets evaluation identity', async(t)=>{
   const root=await mkdtemp(join(tmpdir(),'archbook-canvas-mode-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
-  await cp(new URL('../projects/canopy-study/',import.meta.url),root,{recursive:true});
+  await cp(new URL('../demos/canopy-study/',import.meta.url),root,{recursive:true});
   const files=nodeProjectFiles(root);
   const path='canvases/frame-analysis/canvas.json';
   const full=JSON.parse(await files.readText(path));

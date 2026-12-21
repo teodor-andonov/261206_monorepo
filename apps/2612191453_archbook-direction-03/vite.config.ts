@@ -13,7 +13,7 @@ if (typeof metadata !== 'object' || metadata === null || !('version' in metadata
 }
 const { version } = metadata;
 const demoPath = 'projects/curved-facade';
-const demoRoot = resolve(demoPath);
+const demoRoot = resolve('demos/curved-facade');
 const demoManifest = 'manifest.json';
 const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'output', 'outputs', '.git', 'node_modules', demoManifest]);
 const demoFiles = async () => (await inventory(demoRoot, demoIgnores)).filter(path => path !== 'workspace.json');

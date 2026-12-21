@@ -37,7 +37,7 @@ Open [the UI catalogue](http://localhost:5173/ui-catalogue.html) on the developm
 
 Private GitHub Actions verifies tests, builds and browser startup without publishing. The locally served PWA is the development interface.
 
-Use `projects/curved-facade/` for component development. The production build includes both synthetic fixtures and excludes private project assets.
+Use `demos/curved-facade/` for component development. The Pages build includes the curved facade demo. Open the tagged 4393 demo from disk.
 
 ## Work with an agent
 

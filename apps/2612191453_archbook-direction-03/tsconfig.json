@@ -12,5 +12,5 @@
     "paths": { "@/*": ["./src/*"], "archbook": ["./src/authoring/compute.d.ts"] },
     "types": ["vite/client", "node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "scripts/**/*.ts", "projects/curved-facade/src/**/*.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "scripts/**/*.ts", "demos/curved-facade/src/**/*.ts", "vite.config.ts"]
 }

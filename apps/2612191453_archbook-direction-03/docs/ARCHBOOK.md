@@ -16,7 +16,7 @@ Application work maintains the general source, runtime and workspace contracts a
 
 ## Curved facade study
 
-Use **Copy curved facade** or open projects/curved-facade in a development checkout. The Object registry is in src/project.json. Archbook evaluates valid authored changes in the background. Use **Save changes** to persist the manifest and source drafts.
+Use **Copy curved facade** or open demos/curved-facade in a development checkout. The Object registry is in src/project.json. Archbook evaluates valid authored changes in the background. Use **Save changes** to persist the manifest and source drafts.
 
 - **Geometry.** Import the two exact Rhino NURBS boundary curves into SMLib. The grid Compute creates the ruled surface, shared isocurves and cells. The default split has 3 floors and 6 bays. The panel Compute insets each cell by its nominal joint and stitches two exact skins to four ruled perimeter walls. Default panel thicknesses are 26 mm for glazing and 80 mm for cassettes. The independent framing Compute sweeps T-sections on the grid edges.
 - **Analysis.** Width and height use opposite mid-surface edge lengths, area uses the mid-surface area, and planarity uses the largest sampled deviation against the tangent plane at the cell centre on a 9 × 9 sampling grid. At the default 110 mm glazing limit, the 18 panels are classified into 14 glazed and 4 opaque. Change the limit in **Panel classification**. The framing Compute can reuse its result if its geometry inputs have not changed.
@@ -26,6 +26,6 @@ Use **Copy curved facade** or open projects/curved-facade in a development check
 
 ## Private 4393_01 facade
 
-Open projects/4393_01 from the private checkout. The project keeps the linked Rhino file and its authored tag dataset under src/. Evaluate the conical grid and use the individual Compute cards for member, fin, capping and FAO dimensions. The full grid retains the authored IDs. Detail Computes offer the six-bay review window, the wider lower curtain wall study and the full façade. Canopy fins and ramp FAO use the full tagged extent.
+Open demos/4393_01 from this workspace. The project keeps the linked Rhino file and its authored tag dataset under src/. Evaluate the conical grid and use the individual Compute cards for member, fin, capping and FAO dimensions. The full grid retains the authored IDs. Detail Computes offer the six-bay review window, the wider lower curtain wall study and the full façade. Canopy fins and ramp FAO use the full tagged extent.
 
 The analysis Compute derives panel height, four-corner deviation, glazing families and division colours across the full grid. The fin family Computes publish lightweight nominal profiles for the full-facade fin study using the same authored dimensions as the detail geometry. The generated sheets pair named Views with live quantities, diagrams and panel unrolls. Keep the project out of build and sample distribution assets.

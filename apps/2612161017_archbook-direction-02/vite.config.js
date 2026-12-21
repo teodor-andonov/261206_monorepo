@@ -7,7 +7,7 @@ import { writeNotices } from './scripts/write-notices.js';
 const { version } = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
 const lock = JSON.parse(await readFile(new URL('../../package-lock.json', import.meta.url), 'utf8')).packages;
 const demoPath = 'projects/curved-facade';
-const demoRoot = resolve(demoPath);
+const demoRoot = resolve('demos/curved-facade');
 const demoManifest = 'manifest.json';
 const demoIgnores = new Set(['.agents', '.archbook', '.gitignore', 'exports', 'outputs', '.git', 'node_modules', demoManifest]);
 const demoFiles = async () => (await inventory(demoRoot, demoIgnores)).filter(path => path !== 'workspace.json');

@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "layout": {
+    "kind": "split",
+    "axis": "x",
+    "ratio": 0.33052039381153303,
+    "a": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.452991452991453,
+      "a": {
+        "kind": "split",
+        "axis": "y",
+        "ratio": 0.2741370685342671,
+        "a": {
+          "kind": "stack",
+          "id": "s8",
+          "tabs": [
+            "console"
+          ],
+          "active": "console"
+        },
+        "b": {
+          "kind": "stack",
+          "id": "s5",
+          "tabs": [
+            "commands"
+          ],
+          "active": "commands"
+        }
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s1",
+        "tabs": [
+          "project"
+        ],
+        "active": "project"
+      }
+    },
+    "b": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.6785964912280702,
+      "a": {
+        "kind": "stack",
+        "id": "s2",
+        "tabs": [
+          "viewer",
+          "canvas"
+        ],
+        "active": "viewer"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s9",
+        "tabs": [
+          "inspector"
+        ],
+        "active": "inspector"
+      }
+    }
+  },
+  "workingCamera": {
+    "projection": "perspective",
+    "position": [
+      320268.89711136627,
+      55706.683533225645,
+      164379.96785480526
+    ],
+    "target": [
+      91245.04286753613,
+      15896.175133601126,
+      59061.56833630492
+    ],
+    "fov": 38,
+    "verticalSize": 3449.762311904233,
+    "up": [
+      0,
+      0,
+      1
+    ]
+  },
+  "workingScene": {
+    "rules": [
+      {
+        "set": {
+          "background": {
+            "color": "#f2f2f2",
+            "opacity": 0.5,
+            "show": false
+          }
+        }
+      },
+      {
+        "set": {
+          "surfaces": {
+            "color": "hsl(0, 0%, 80%)",
+            "opacity": 1,
+            "show": true
+          },
+          "surfaceEdges": {
+            "color": "hsl(0, 0%, 0%)",
+            "opacity": 0.5,
+            "thickness": 2,
+            "show": true
+          },
+          "curves": {
+            "color": "hsl(0, 0%, 0%)",
+            "opacity": 0.5,
+            "show": true,
+            "thickness": 4
+          },
+          "object": {
+            "visible": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "modelId"
+              ],
+              "operator": "in",
+              "value": [
+                "main-facade-grid"
+              ]
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "visible": true
+          }
+        }
+      },
+      {
+        "set": {
+          "object": {
+            "locked": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "modelId"
+              ],
+              "value": "main-facade-grid"
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "visible": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "modelId"
+              ],
+              "value": "main-facade-details"
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "visible": true
+          }
+        }
+      },
+      {
+        "set": {
+          "background": {
+            "color": "#ffffff",
+            "opacity": 0,
+            "show": false
+          },
+          "surfaces": {
+            "unlit": true
+          },
+          "surfaceEdges": {
+            "show": true,
+            "color": "black",
+            "opacity": 1
+          }
+        }
+      },
+      {
+        "query": {
+          "groupBy": [
+            "type"
+          ]
+        },
+        "set": {
+          "material": {
+            "color": {
+              "mode": "random",
+              "seed": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  "headerCommands": [
+    "project.open",
+    "project.create"
+  ]
+}

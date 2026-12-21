@@ -11,17 +11,17 @@
 - Retain the component-first core, both geometry engines, Canvas terminology, existing docking UI (including tabs/header controls), Three.js viewer and navigation, and current visual language. Five core panels: Browser, Inspector, Model, Canvas, Graph; Commands and Console are optional auxiliary dockable panels. Shared selection never implicitly changes visibility, navigation or evaluation; component selection targets outputs only. Inspector is the primary typed editor. No file browser, separate Library, raw JSON-first UX or manual Canvas authoring.
 - Consolidate existing production controls/styles into shared UI components. Reuse or extend existing components before adding new generic controls; keep the living HTML/JS catalogue importing the actual production components and styles up to date. No separate mock implementation, new visual language or framework.
 - Independent camera Views, Scenes with ordered Lenses, Browser Presets, declaration-backed authored properties and optional automatic evaluation are the intended direction. Current source/request contracts and #73 implementation details remain the technical migration baseline, not constraints that override #80. Reconcile contracts and operational guidance during implementation.
-- Use the existing `projects/curved-facade/` for the precise CAD, analysis and Canvas workflow. Follow the [facade fixture guidance](docs/ARCHBOOK.md#curved-facade-study) when changing or verifying its geometry and drawings. Do not investigate, modify or migrate 4393. The existing UX lab is a historical reference only; do not continue or port its independent viewer, docking interface or styles.
+- Use the existing `demos/curved-facade/` for the precise CAD, analysis and Canvas workflow. Follow the [facade fixture guidance](docs/ARCHBOOK.md#curved-facade-study) when changing or verifying its geometry and drawings. The existing UX lab is a historical reference only; do not continue or port its independent viewer, docking interface or styles.
 
 ## Component-first development
 
 - Component projects use project-owned definitions and component instances; existing library folders are physical organisation, not a required Library UI. Follow the [component source and evaluation contract](docs/archbook-contracts.md#components) and [shared file requests](docs/archbook-requests.md). Existing Model and Canvas packages use the [legacy compatibility contracts](docs/archbook-contracts.md#models-and-modules).
-- Use `projects/curved-facade/` as the primary component verification workflow. Preserve private 4393 project sources and use `tests/fixtures/legacy-canopy/` to verify legacy compatibility.
+- Use `demos/curved-facade/` as the primary component verification workflow. Keep the tagged 4393 sources portable and use `tests/fixtures/legacy-canopy/` to verify legacy compatibility.
 - Preserve source authoring parity, shared operations and project portability. Use ordinary JavaScript and shared query helpers in component definitions.
 
 ## Architecture
 
-- Keep projects technically independent and portable, authored files authoritative and resource IDs stable across moves. The active development project is to live in this private checkout under `projects/` (see #42).
+- Keep projects technically independent and portable, authored files authoritative and resource IDs stable across moves. The active development project is to live in this workspace under `demos/` (see #42).
 - Keep project-specific computational scripts in the owning project's library or legacy Model/Canvas package. Authored sources must work after moving the project to another folder or checkout.
 - Keep geometry engines outside core and share operations across the UI and file requests. Use file adapters and explicit commands. Save, Evaluate (Rebuild for legacy packages), and Export are distinct. Evaluate missing or outdated dependencies in order and bypass reuse on force. Optional automatic evaluation after committed computational edits is scoped by #80.
 - Keep the PWA browser-only. Point new projects and sample copies to [central Archbook project guidance](docs/ARCHBOOK.md). Update that guidance with file and command contract changes. Keep local requests, results and agent work in ignored subfolders of `.agents/`. Save explicit deliverables in the project-level `exports/` directory.
@@ -45,8 +45,8 @@
 
 ## Development and delivery
 
-- This repository is private; public publishing is suspended. Do not publish or mirror private project sources or include them in distribution assets. Keep useful synthetic fixtures, exclude disposable outputs and preserve dependency notices and corresponding source.
+- The monorepo publishes this app and the tagged 4393 demo source. Bundle only the existing synthetic demo in the Pages build. Keep generated outputs out of Git and preserve dependency notices.
 - Use `npm run dev` and open the owning project folder in the local browser PWA. The original projects repository remains a historical safety copy. Keep the legacy canopy fixture in `tests/` and outside distribution assets.
-- Use npm scripts dev, build, preview, test and verify:browser where relevant. Browser verification covers project creation, the curved facade and legacy package compatibility against the preview server or a supplied URL. Exclude private project assets from dist/. Private CI verifies builds without publishing.
+- Use npm scripts dev, build, preview, test and verify:browser where relevant. Browser verification covers project creation, the curved facade and legacy package compatibility against the preview server or a supplied URL. Keep the 4393 demo out of dist/.
 - Use the existing checkouts without creating additional worktrees or clones for tasks. Checkpoint user changes separately. Use one persistent `spec/YYMMDD-HHmm_short-title` branch and one draft PR per affected repository. Use the same branch name across repositories and work sequentially. Keep unrelated work out of delivery.
-- Verify agreed slices proportionally, including a representative browser check for meaningful UI changes. Verify integrated changes locally before merging. No Pages publishing or public release.
+- Verify agreed slices proportionally, including a representative browser check for meaningful UI changes. Verify integrated changes locally before merging.

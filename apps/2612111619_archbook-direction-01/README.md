@@ -33,7 +33,7 @@ npm run dev
 
 Private GitHub Actions verifies tests, builds and browser startup without publishing. The locally served PWA is the development interface.
 
-The synthetic fixture is tracked at `projects/canopy-study/`. For combined app and 4393 façade development, open `projects/261126_4393-main-facade_01/` in the local app. Follow the project's `AGENTS.md` for project-specific work and the local-only exact STEP input. Private project assets are not included in the application build.
+The synthetic fixture is tracked at `demos/canopy-study/`. For combined app and 4393 façade development, open `demos/261126_4393-main-facade_01/` in the local app. Follow the project's `AGENTS.md` for project-specific work and exact Rhino input. The Pages build includes the existing synthetic demo. Open the tagged 4393 demo from disk.
 
 ## Work with an agent
 

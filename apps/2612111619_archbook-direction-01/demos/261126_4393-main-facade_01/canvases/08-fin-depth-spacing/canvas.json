@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "id": "08-fin-depth-spacing",
+  "name": "08 Fin depth and spacing",
+  "bounds": {
+    "width": 320,
+    "height": 180
+  },
+  "background": "#ffffff",
+  "views": [
+    {
+      "id": "fin-assemblies",
+      "name": "Fin assemblies",
+      "scene": {
+        "$ref": "scene:fin-assemblies"
+      },
+      "models": [
+        {
+          "$ref": "canvas:08-fin-depth-spacing"
+        }
+      ],
+      "rect": {
+        "x": 10,
+        "y": 38,
+        "width": 142,
+        "height": 91
+      },
+      "camera": {
+        "projection": "orthographic",
+        "position": [
+          245000,
+          155000,
+          151000
+        ],
+        "target": [
+          0,
+          0,
+          18500
+        ],
+        "verticalSize": 142000,
+        "up": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "fin-assemblies",
+      "name": "Fin assemblies",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#ffffff",
+              "opacity": 0,
+              "show": false
+            },
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "surfaceEdges": {
+              "show": true,
+              "color": "#111111",
+              "opacity": 0.61,
+              "thickness": 0.48
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaceEdges": {
+              "show": false
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "section",
+      "name": "section",
+      "type": "text",
+      "x": 24,
+      "y": 10,
+      "width": 278,
+      "height": 10,
+      "text": "FAÇADE QUANTITIES",
+      "size": 8,
+      "color": "#111111",
+      "bold": true
+    },
+    {
+      "id": "title",
+      "name": "title",
+      "type": "text",
+      "x": 24,
+      "y": 19,
+      "width": 278,
+      "height": 7,
+      "text": "EWT 01 - Fin Depth and Spacing",
+      "size": 5.1,
+      "color": "#111111",
+      "bold": false
+    },
+    {
+      "id": "description",
+      "name": "description",
+      "type": "text",
+      "x": 24,
+      "y": 26,
+      "width": 278,
+      "height": 10,
+      "text": "Four shading fin families are measured by depth, plan spacing and nominal surface area before extrusion.",
+      "size": 3.2,
+      "color": "#111111"
+    }
+  ],
+  "computation": {
+    "entry": {
+      "$ref": "file:./main.js"
+    },
+    "inputs": {
+      "details": {
+        "$ref": "model:main-facade-details"
+      }
+    },
+    "inputPreviews": [
+      "details"
+    ],
+    "inputGeometry": {
+      "details": []
+    }
+  }
+}

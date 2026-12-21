@@ -9,7 +9,7 @@ Project `AGENTS.md` files point here and record project-specific instructions. R
 
 ## Open the project
 
-Run `npm run dev` in the private local Archbook checkout, then open a project folder in desktop Chrome or Edge. Open `projects/curved-facade/` or choose **Copy curved facade to an empty folder** in Commands (Ctrl+P or Cmd+P). Choose **Create project folder** to start with the same library and Rhino reference and add your own component instances. Public deployment is suspended.
+Run `npm run dev` in the Archbook workspace, then open a project folder in desktop Chrome or Edge. Open `demos/curved-facade/` or choose **Copy curved facade to an empty folder** in Commands (Ctrl+P or Cmd+P). Choose **Create project folder** to start with the same library and Rhino reference and add your own component instances.
 
 A person grants the browser folder access by opening the project. Edit authored files directly and save them before requesting computation. Keep one Archbook workspace open for the project while requests run. Share write access only with trusted agents because a request can execute the project’s model code.
 

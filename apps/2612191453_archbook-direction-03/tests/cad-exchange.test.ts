@@ -19,7 +19,7 @@ type Coordinates = Pick<Point3d, 'X' | 'Y' | 'Z'>;
 const distance = (a: Coordinates, b: Coordinates) => Math.hypot(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
 
 test('facade cells and framing meet at shared UV boundaries after native shape passage', async (t) => {
-  const root = new URL('../projects/curved-facade/', import.meta.url);
+  const root = new URL('../demos/curved-facade/', import.meta.url);
   const project = requireProject(JSON.parse(await readFile(new URL('src/project.json', root), 'utf8')));
   const reference = 'src/references/boundaries.3dm';
   const files = new Map([[reference, await readFile(new URL(reference, root))]]);

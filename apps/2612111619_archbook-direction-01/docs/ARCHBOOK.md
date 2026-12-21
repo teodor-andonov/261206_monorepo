@@ -9,7 +9,7 @@ Project `AGENTS.md` files point here and record project-specific instructions. R
 
 ## Open the project
 
-Run `npm run dev` in the private local Archbook checkout, then open the project folder in desktop Chrome or Edge. The active 4393 project lives under `projects/`; projects remain portable. Public deployment is suspended.
+Run `npm run dev` in the Archbook workspace, then open the project folder in desktop Chrome or Edge. The active 4393 project lives under `demos/`; projects remain portable.
 
 A person grants the browser folder access by opening the project. Edit authored files directly and save them before requesting computation. Keep one Archbook workspace open for the project while requests run. Share write access only with trusted agents because a request can execute the project’s model code.
 

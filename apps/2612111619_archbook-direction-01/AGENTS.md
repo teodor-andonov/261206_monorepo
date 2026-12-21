@@ -2,7 +2,7 @@
 
 ## Architecture
 
-- Keep projects technically independent and portable, authored files authoritative and resource IDs stable across moves. The active development project is to live in this private checkout under `projects/` (see #42).
+- Keep projects technically independent and portable, authored files authoritative and resource IDs stable across moves. The active development project is to live in this workspace under `demos/` (see #42).
 - Keep project-specific computational scripts in the owning project's Model or Canvas package. The package is the authoritative source and must run after moving the project to another folder or checkout.
 - Keep geometry engines outside core; share project/computation operations across the UI and file requests. Use file adapters and explicit commands; separate Rebuild from Export. Rebuild/Build All evaluate missing or outdated resources in dependency order; Force Rebuild bypasses reuse.
 - Keep the PWA browser-only. Point new projects and sample copies to [central Archbook project guidance](docs/ARCHBOOK.md). Update that guidance with file and command contract changes. Keep local requests, results and agent work in ignored subfolders of `.agents/`. Save explicit deliverables in the project-level `exports/` directory.
@@ -26,8 +26,8 @@
 
 ## Development and delivery
 
-- This repository is private; public publishing is suspended. Do not publish or mirror private project sources or include them in distribution assets. Keep useful synthetic fixtures, exclude disposable outputs and preserve dependency notices and corresponding source.
-- One private checkout owns application and active 4393 development project. Use `npm run dev` and open `projects/261126_4393-main-facade_01/` in the local browser PWA. The original projects repository remains a historical safety copy; do not edit it as part of development here. The linked Rhino file supplies the exact facade inputs. Retain `projects/canopy-study/` as a synthetic verification fixture.
-- Use npm scripts dev, build, preview, test and verify:browser where relevant. The browser verification script runs one integrated sample-project workflow against the preview server (or a supplied URL); the old --explorer flag is an alias. Exclude private project assets from dist/; private CI verifies builds without publishing.
+- The monorepo publishes this app and the tagged 4393 demo source. Bundle only the existing synthetic demo in the Pages build. Keep generated outputs out of Git and preserve dependency notices.
+- This workspace contains the application and the tagged 4393 demo. Use `npm run dev` and open `demos/261126_4393-main-facade_01/` in the local browser PWA. The original projects repository remains a historical safety copy; do not edit it as part of development here. The linked Rhino file supplies the exact facade inputs. Retain `demos/canopy-study/` as a synthetic verification fixture.
+- Use npm scripts dev, build, preview, test and verify:browser where relevant. The browser verification script runs one integrated sample-project workflow against the preview server (or a supplied URL); the old --explorer flag is an alias. Keep the 4393 demo out of dist/.
 - Use the existing checkouts without creating additional worktrees or clones for tasks. Checkpoint user changes separately. Use one persistent `spec/YYMMDD-HHmm_short-title` branch and one draft PR per affected repository. Use the same branch name across repositories and work sequentially. Keep unrelated work out of delivery.
-- Verify agreed slices proportionally, including a representative browser check for meaningful UI changes. Prefer the real 4393 workflow and focused checks; avoid elaborate test/report requirements. Verify integrated changes locally before merging. No Pages publishing or public release.
+- Verify agreed slices proportionally, including a representative browser check for meaningful UI changes. Prefer the real 4393 workflow and focused checks; avoid elaborate test/report requirements. Verify integrated changes locally before merging.

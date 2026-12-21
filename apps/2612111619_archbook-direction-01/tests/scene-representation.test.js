@@ -104,7 +104,7 @@ test('legacy rules migrate without changing target ordering or source data', () 
 
 
 test('tracked development Scenes use the canonical rule contract', async () => {
-  const base = new URL('../projects/canopy-study/canvases/', import.meta.url);
+  const base = new URL('../demos/canopy-study/canvases/', import.meta.url);
   for (const name of await readdir(base, { withFileTypes: true })) {
     if (!name.isDirectory()) continue;
     const source = JSON.parse(await readFile(new URL(name.name + '/canvas.json', base), 'utf8'));

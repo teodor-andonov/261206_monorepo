@@ -31,18 +31,27 @@
     "repository": "https://github.com/teodor-andonov/261126_archbook",
     "ref": "direction-01",
     "commit": "a9b9eaa90bad65c614300c154f0d62cd2c322db8",
-    "excludedPrivatePaths": 62
+    "taggedDemo": {
+      "sourcePath": "projects/261126_4393-main-facade_01",
+      "path": "demos/261126_4393-main-facade_01"
+    }
   },
   "2612161017_archbook-direction-02": {
     "repository": "https://github.com/teodor-andonov/261126_archbook",
     "ref": "direction-02",
     "commit": "b76d21f475a97d556bc8227861e38d749e890622",
-    "excludedPrivatePaths": 63
+    "taggedDemo": {
+      "sourcePath": "projects/261126_4393-main-facade_01",
+      "path": "demos/261126_4393-main-facade_01"
+    }
   },
   "2612191453_archbook-direction-03": {
     "repository": "https://github.com/teodor-andonov/261126_archbook",
     "ref": "direction-03",
     "commit": "193d2f72c4e500cd74579407fa6b8db173372c4b",
-    "excludedPrivatePaths": 45
+    "taggedDemo": {
+      "sourcePath": "projects/4393_01",
+      "path": "demos/4393_01"
+    }
   }
 }

@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "layout": {
+    "kind": "split",
+    "axis": "x",
+    "ratio": 0.2764736567553469,
+    "a": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.3500473036896878,
+      "a": {
+        "kind": "split",
+        "axis": "y",
+        "ratio": 0.35,
+        "a": {
+          "kind": "stack",
+          "id": "s8",
+          "tabs": [
+            "console"
+          ],
+          "active": "console"
+        },
+        "b": {
+          "kind": "stack",
+          "id": "s5",
+          "tabs": [
+            "commands"
+          ],
+          "active": "commands"
+        }
+      },
+      "b": {
+        "kind": "split",
+        "axis": "x",
+        "ratio": 0.47921339523238227,
+        "a": {
+          "kind": "stack",
+          "id": "s1",
+          "tabs": [
+            "project"
+          ],
+          "active": "project"
+        },
+        "b": {
+          "kind": "stack",
+          "id": "s7",
+          "tabs": [
+            "inspector"
+          ],
+          "active": "inspector"
+        }
+      }
+    },
+    "b": {
+      "kind": "stack",
+      "id": "s2",
+      "tabs": [
+        "viewer",
+        "canvas"
+      ],
+      "active": "viewer"
+    }
+  },
+  "workingCamera": {
+    "projection": "perspective",
+    "position": [
+      22000.328303896724,
+      115194.6646263135,
+      51991.55638007594
+    ],
+    "target": [
+      33578.68787751733,
+      11475.111610266928,
+      17745.75073471706
+    ],
+    "verticalSize": 277876.03574563965,
+    "up": [
+      0,
+      0,
+      1
+    ]
+  },
+  "workingScene": {
+    "rules": [
+      {
+        "set": {
+          "background": {
+            "color": "#f2f2f2",
+            "opacity": 0.5,
+            "show": false
+          }
+        }
+      },
+      {
+        "set": {
+          "surfaces": {
+            "color": "hsl(0, 0%, 50%)",
+            "opacity": 1,
+            "show": true
+          },
+          "surfaceEdges": {
+            "color": "hsl(0, 0%, 0%)",
+            "opacity": 0.5,
+            "thickness": 1,
+            "show": true
+          },
+          "curves": {
+            "color": "hsl(0, 0%, 0%)",
+            "opacity": 0.5,
+            "show": true,
+            "thickness": 2
+          },
+          "object": {
+            "visible": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "modelId"
+              ],
+              "operator": "in",
+              "value": [
+                "main-facade-grid"
+              ]
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "visible": true
+          }
+        }
+      },
+      {
+        "set": {
+          "object": {
+            "locked": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "modelId"
+              ],
+              "value": "main-facade-grid"
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "visible": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "modelId"
+              ],
+              "value": "main-facade-details"
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "visible": true
+          }
+        }
+      }
+    ]
+  },
+  "headerCommands": [
+    "project.open",
+    "project.create"
+  ]
+}

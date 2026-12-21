@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "layout": {
+    "kind": "split",
+    "axis": "x",
+    "ratio": 0.33052039381153303,
+    "a": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.452991452991453,
+      "a": {
+        "kind": "split",
+        "axis": "y",
+        "ratio": 0.2741370685342671,
+        "a": {
+          "kind": "stack",
+          "id": "s8",
+          "tabs": [
+            "console"
+          ],
+          "active": "console"
+        },
+        "b": {
+          "kind": "stack",
+          "id": "s5",
+          "tabs": [
+            "commands"
+          ],
+          "active": "commands"
+        }
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s1",
+        "tabs": [
+          "project"
+        ],
+        "active": "project"
+      }
+    },
+    "b": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.6785964912280702,
+      "a": {
+        "kind": "stack",
+        "id": "s2",
+        "tabs": [
+          "viewer"
+        ],
+        "active": "viewer"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s9",
+        "tabs": [
+          "inspector"
+        ],
+        "active": "inspector"
+      }
+    }
+  },
+  "activeObject": "view-detail"
+}

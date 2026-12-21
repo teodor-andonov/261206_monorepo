@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "id": "main-facade-details",
+  "name": "main-facade-details",
+  "engine": "smlib",
+  "entry": {
+    "$ref": "file:./main.js"
+  },
+  "inputs": {
+    "grid": {
+      "$ref": "model:main-facade-grid"
+    }
+  },
+  "inputGeometry": {
+    "grid": []
+  },
+  "parameters": {
+    "tolerance": 1,
+    "beam": {
+      "datumInset": 125,
+      "inset": 750,
+      "depth": 500,
+      "height": 500,
+      "topDrop": 250
+    },
+    "mullion": {
+      "inset": 125,
+      "depth": 400,
+      "width": 200
+    },
+    "transom": {
+      "inset": 125,
+      "depth": 200,
+      "height": 200,
+      "endSetback": 100
+    },
+    "upperMainFin": {
+      "width": 200,
+      "depthBottom": 200,
+      "depthTop": 3500,
+      "topRise": 100,
+      "frontInset": 100,
+      "roofReturn": 7500,
+      "roofHeight": 1250
+    },
+    "lowerMainFin": {
+      "width": 200,
+      "depthBottom": 200,
+      "depthTop": 2000,
+      "topRise": 100,
+      "frontInset": 100
+    },
+    "roundedCanopyFin": {
+      "width": 200,
+      "depthBottom": 1000,
+      "depthTop": 2000,
+      "topRise": 100,
+      "frontInset": 100,
+      "startRise": 500,
+      "radius": 1500
+    },
+    "upperSmallFin": {
+      "width": 125,
+      "depthBottom": 125,
+      "depthTop": 1000,
+      "topRise": 100,
+      "interiorCount": 3
+    },
+    "glazingCap": {
+      "width": 100,
+      "offset": 15,
+      "returnDepth": 15,
+      "excludedCourse": 11
+    },
+    "cappingBand": {
+      "outwardOffset": 70,
+      "headRise": 100,
+      "bottomDrop": 200,
+      "topInset": 1000,
+      "endStrip": 100,
+      "rearDrop": 200
+    },
+    "bandCap": {
+      "width": 100,
+      "offset": 15,
+      "returnDepth": 15
+    },
+    "facadeFao": {
+      "firstHeight": 1149,
+      "centreSpacing": 1000,
+      "inset": 125,
+      "depth": 100,
+      "height": 100,
+      "endSetback": 100
+    },
+    "rampFao": {
+      "jambInset": 150,
+      "sillOffset": 100,
+      "topInset": 100,
+      "backSplitHeight": 2000,
+      "inset": 125,
+      "depth": 100,
+      "height": 100,
+      "endSetback": 100
+    }
+  },
+  "previewTolerance": 1.5,
+  "buildScope": null
+}

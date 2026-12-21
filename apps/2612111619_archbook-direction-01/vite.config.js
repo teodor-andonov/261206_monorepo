@@ -7,7 +7,7 @@ import { writeNotices } from './scripts/write-notices.js';
 const { version } = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
 const lock = JSON.parse(await readFile(new URL('../../package-lock.json', import.meta.url), 'utf8')).packages;
 const demoPath = 'projects/canopy-study';
-const demo = resolve(demoPath);
+const demo = resolve('demos/canopy-study');
 const demoManifest = 'manifest.json';
 const demoIgnores = new Set(['.agents', '.archbook', 'exports', 'outputs', '.git', 'node_modules', demoManifest]);
 const demoExport = /^(?:models\/(canopy|frame|check)\/(?:output\/)?\1\.(?:step|3dm|objects\.json)|canvases\/([^/]+)\/\2\.(?:png|pdf))$/;
