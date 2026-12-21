@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade panels",
+  "definition": "library/panels/definition.json",
+  "inputs": { "classifiedCells": "classification", "host": "grid" },
+  "inputQueries": { "host": { "filter": [{ "path": ["type"], "value": "host" }] } },
+  "parameters": { "joint": 30 }
+}

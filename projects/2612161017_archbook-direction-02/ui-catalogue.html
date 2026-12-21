@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archbook UI catalogue</title>
+  <style>
+    .catalogue { overflow: auto; padding: 12px; }
+    .catalogue section { margin-block: 16px; }
+    .catalogue h1, .catalogue h2 { margin: 0 0 6px; }
+    .catalogue .workspace { height: 240px; min-height: 240px; }
+    .catalogue .panel > p { margin: 8px; }
+  </style>
+</head>
+<body>
+  <main class="catalogue">
+    <h1>Archbook UI catalogue</h1>
+    <div id="themes"></div>
+    <section>
+      <h2>Actions and fields</h2>
+      <p><code>button, iconButton, field, input, select, toolbar</code> from <code>src/app/dom.js</code></p>
+      <div id="fields"></div>
+      <p id="example-status" aria-live="polite"></p>
+    </section>
+    <section>
+      <h2>Tree rows and contextual actions</h2>
+      <p><code>treeRow({ label, glyph, onSelect, onToggle })</code> from <code>src/app/dom.js</code> and <code>showMenu</code> from <code>src/app/context-menu.js</code></p>
+      <div id="tree-example"></div>
+    </section>
+    <section>
+      <h2>Command search</h2>
+      <p><code>commandsPanel(panel, app)</code> from <code>src/app/panels.js</code></p>
+      <div id="command-example" class="panel"></div>
+    </section>
+    <section>
+      <h2>Collection query</h2>
+      <p><code>queryEditor(initial, records, change)</code> from <code>src/app/query-editor.js</code> is shared by Browser presets, component inputs and outputs, and Lens targets.</p>
+      <div id="query-example"></div>
+    </section>
+    <section>
+      <h2>View and Scene controls</h2>
+      <p><code>representationSelectors(app)</code> from <code>src/app/representation-controls.js</code> and <code>representationControls(app, entry, kind, id, item, isDefault)</code> from <code>src/app/representation-inspector.js</code>.</p>
+      <div id="representation-example"></div>
+    </section>
+    <section>
+      <h2>Docking and viewer controls</h2>
+      <p><code>createWorkspace(host, panels, …)</code> from <code>src/app/docking/layout.js</code>. Drag tabs between docks, drag dividers to resize, or use the tab bar actions to maximize or restore a dock.</p>
+      <div id="dock-example" class="workspace"></div>
+      <p>The Model panel uses <code>createScene</code> from <code>src/app/scene.js</code> for the WebGL viewport, picking and OrbitControls. Use the shared toolbar and icon buttons for commands around the viewport.</p>
+    </section>
+  </main>
+  <script type="module" src="/src/app/ui-catalogue.js"></script>
+</body>
+</html>

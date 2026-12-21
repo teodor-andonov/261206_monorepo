@@ -39,6 +39,9 @@ export function validateCatalog(projects) {
       throw new Error(folder + ': invalid or duplicate legacy route');
     }
     aliases.add(alias);
+    if (project.outputDirectory !== undefined && project.outputDirectory !== 'dist') {
+      throw new Error(folder + ': invalid build output directory');
+    }
     if (!project.publish) continue;
     if (type === 'source') {
       if (path || standalone) throw new Error(folder + ': source entries cannot own routes');
@@ -161,13 +164,21 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
   if (!pages.includes(index)) throw new Error(project.folder + ': missing published index.html');
   const manifests = files.filter(file => file.endsWith('.webmanifest'));
   if (project.standalone) {
-    const manifest = join(target, 'manifest.webmanifest');
+    const manifestName = project.nativeManifest ?? 'manifest.webmanifest';
+    if (!/^[a-z][a-z0-9-]*\.webmanifest$/.test(manifestName)) throw new Error(project.folder + ': invalid manifest name');
+    const manifest = join(target, manifestName);
     if (manifests.length !== 1 || manifests[0] !== manifest) throw new Error(project.folder + ': expected one root manifest');
     const { id, scope, start_url: start } = await readJson(manifest);
-    if (id !== galleryId + project.path + '/' || ids.has(id) || scope !== './' || start !== './') {
+    const routeId = galleryId + project.path + '/';
+    const manifestId = project.nativeWorker && id === './' ? routeId : id;
+    if (manifestId !== routeId || ids.has(manifestId) || scope !== './' || start !== './') {
       throw new Error(project.folder + ': invalid standalone identity or scope');
     }
-    ids.add(id);
+    ids.add(manifestId);
+    if (project.nativeWorker && (!/^[a-z][a-z0-9-]*\.js$/.test(project.nativeWorker)
+      || !files.includes(join(target, project.nativeWorker)))) {
+      throw new Error(project.folder + ': missing native service worker');
+    }
   } else if (manifests.length) {
     throw new Error(project.folder + ': ordinary prototypes may not own manifests');
   }
@@ -180,14 +191,14 @@ async function assembleProject(record, output, gallery, galleryId, ids) {
     const name = webPath(relative(target, page));
     const markup = await readFile(page, 'utf8');
     const manifests = manifestLinks(markup);
-    const expected = project.standalone && page === index ? ['./manifest.webmanifest'] : [];
+    const expected = project.standalone && page === index ? ['./' + (project.nativeManifest ?? 'manifest.webmanifest')] : [];
     if (JSON.stringify(manifests) !== JSON.stringify(expected)) throw new Error(project.folder + ': unexpected manifest link in ' + name);
     if (!name.split('/').includes('assets') && (!shellPages || shellPages.includes(name))) {
       await injectShell(page, markup, record, gallery, target, hasTheme);
     }
     await redirect(join(output, legacyFolder, name), page === index ? target : page, { directory: page === index });
   }
-  if (project.standalone) await finalizeOffline(target, gallery, files);
+  if (project.standalone && !project.nativeWorker) await finalizeOffline(target, gallery, files);
   for (const worker of files.filter(file => file.endsWith(sep + 'sw.js'))) {
     const alias = join(output, legacyFolder, relative(target, worker));
     await mkdir(dirname(alias), { recursive: true });

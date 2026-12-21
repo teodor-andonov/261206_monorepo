@@ -11,9 +11,10 @@ export function readProjectCatalog() {
 }
 
 export async function loadCatalog({ includeUnpublished = false } = {}) {
-  const [{ projects }, source] = await Promise.all([
+  const [{ projects }, source, stageB] = await Promise.all([
     readProjectCatalog(),
     readJson(new URL('../../docs/testlab-source.json', import.meta.url)),
+    readJson(new URL('../../docs/stage-b-sources.json', import.meta.url)),
   ]);
   return {
     projects: await Promise.all(projects.filter(project => includeUnpublished || project.publish).map(async project => {
@@ -24,7 +25,7 @@ export async function loadCatalog({ includeUnpublished = false } = {}) {
       return {
         ...project,
         version: metadata.version ?? project.version,
-        importedCommit: source.projects[project.folder]?.commit,
+        importedCommit: source.projects[project.folder]?.commit ?? stageB[project.folder]?.commit,
       };
     })),
   };

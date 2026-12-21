@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade drawings",
+  "entry": "evaluate.js",
+  "inputTypes": {
+    "assembly": "facade-assembly",
+    "framing": "facade-framing"
+  },
+  "outputType": "facade-canvases",
+  "inputs": {
+    "assembly": "Thickened facade panels and measured geometry.",
+    "framing": "Swept mullions and transoms."
+  },
+  "parameters": {
+    "sheetWidth": {
+      "type": "number",
+      "min": 250,
+      "default": 297,
+      "unit": "mm"
+    },
+    "sheetHeight": {
+      "type": "number",
+      "min": 180,
+      "default": 210,
+      "unit": "mm"
+    },
+    "facadeScale": {
+      "type": "number",
+      "min": 1,
+      "default": 125
+    },
+    "analysisScale": {
+      "type": "number",
+      "min": 1,
+      "default": 175
+    },
+    "detailScale": {
+      "type": "number",
+      "min": 1,
+      "default": 40
+    }
+  },
+  "exposedProperties": {
+    "title": {
+      "type": "string"
+    },
+    "labelX": {
+      "type": "number",
+      "unit": "mm"
+    },
+    "labelY": {
+      "type": "number",
+      "unit": "mm"
+    },
+    "viewX": {
+      "type": "number",
+      "unit": "mm"
+    },
+    "viewY": {
+      "type": "number",
+      "unit": "mm"
+    },
+    "viewWidth": {
+      "type": "number",
+      "min": 1,
+      "unit": "mm"
+    },
+    "viewHeight": {
+      "type": "number",
+      "min": 1,
+      "unit": "mm"
+    },
+    "viewScale": {
+      "type": "number",
+      "min": 1
+    }
+  },
+  "output": "Facade elevation, classification and planarity mapping, typical assembly and paginated panel schedule."
+}

@@ -1,0 +1,48 @@
+{
+  "2611270816_sketchnote": {
+    "repository": "https://github.com/teodor-andonov/261127_sketchnote",
+    "ref": "HEAD",
+    "commit": "21990fcf0acf41a39771f9323f5c7da18f813da3"
+  },
+  "2611281524_penbook": {
+    "repository": "https://github.com/teodor-andonov/261129_penbook",
+    "ref": "HEAD",
+    "commit": "cbe5fdd6680fe62f4da3271e452d8c4e72576466"
+  },
+  "2611162133_sourcebook-7": {
+    "repository": "https://github.com/teodor-andonov/261116-2133_sourcebook-7-pwa",
+    "ref": "629b78a",
+    "commit": "629b78ab80adffcf21fb45a875eaa62d3a5dcda4"
+  },
+  "2610022342_graphic-pad": {
+    "repository": "https://github.com/teodor-andonov/261028_gaphic-pad",
+    "ref": "1b03efa",
+    "commit": "1b03efa4f4480f9e479d97e3efd09ec9316b8d2a"
+  },
+  "2610162031_website-studio-builder": {
+    "repository": "https://github.com/teodor-andonov/ta-website-builder-261012",
+    "ref": "0b78ec9",
+    "commit": "0b78ec969888bd992073bc0894d1605bbe1c276f",
+    "localOverlay": [
+      "content/site.json"
+    ]
+  },
+  "2612111619_archbook-direction-01": {
+    "repository": "https://github.com/teodor-andonov/261126_archbook",
+    "ref": "direction-01",
+    "commit": "a9b9eaa90bad65c614300c154f0d62cd2c322db8",
+    "excludedPrivatePaths": 62
+  },
+  "2612161017_archbook-direction-02": {
+    "repository": "https://github.com/teodor-andonov/261126_archbook",
+    "ref": "direction-02",
+    "commit": "b76d21f475a97d556bc8227861e38d749e890622",
+    "excludedPrivatePaths": 63
+  },
+  "2612191453_archbook-direction-03": {
+    "repository": "https://github.com/teodor-andonov/261126_archbook",
+    "ref": "direction-03",
+    "commit": "193d2f72c4e500cd74579407fa6b8db173372c4b",
+    "excludedPrivatePaths": 45
+  }
+}

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f2">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./archbook.svg" type="image/svg+xml">
+  <title>Archbook</title>
+</head>
+<body>
+  <header id="workspace-actions" class="app-header" role="toolbar" aria-label="Main commands"></header>
+  <main id="workspace" class="workspace" aria-label="Workspace"></main>
+  <footer class="status-bar"><span id="status" aria-live="polite">Ready</span><span id="version"></span></footer>
+  <dialog id="popup"><div class="popup-header"><h2></h2></div><div class="popup-body"></div></dialog>
+  <script type="module" src="/src/app/main.js"></script>
+</body>
+</html>

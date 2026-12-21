@@ -15,4 +15,4 @@ Consolidate independent development projects so they can share dependency instal
 
 - npm installs workspace dependencies from one root lockfile. Projects can use Vite where they need a build. Published applications run in the browser without a runtime backend.
 - GitHub Actions assembles a static artifact from the selected projects and deploys it directly to GitHub Pages from this repository. Workspace build caches and test receipts are keyed by inputs and toolchain. Each deployment assembles the full artifact and records its own commit.
-- The migration copies source snapshots without Git history and keeps the original repositories and deployments in place. The monorepo issue tracker owns migration work and follow-up for migrated projects. See the [Testlab migration notes](261220_testlab-migration.md) for Stage A and [Decisions](DECISIONS.md) for rationale.
+- The migration copies source snapshots without Git history. The monorepo issue tracker owns migration work and follow-up for migrated projects. See the [Testlab migration notes](261220_testlab-migration.md) and [Stage B notes](261221_stage-b-migration.md) for source retention and deployment decisions.

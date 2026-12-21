@@ -1,0 +1,49 @@
+{
+  "name": "@monorepo/archbook-direction-03",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4387 --strictPort",
+    "verify:browser": "node scripts/verify-browser.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@classcad/smlibwasm": "0.6.2",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/state": "6.7.6",
+    "@fontsource-variable/geist": "5.3.1",
+    "@tailwindcss/vite": "4.3.5",
+    "class-variance-authority": "0.7.1",
+    "cn": "0.5.2",
+    "codemirror": "6.0.2",
+    "esbuild-wasm": "0.28.2",
+    "lucide-react": "1.94.0",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.65.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "replicad": "1.2.1",
+    "replicad-opencascadejs": "1.2.1",
+    "rhino3dm": "9.2.0-beta.2",
+    "shadcn": "4.24.1",
+    "tailwindcss": "4.3.5",
+    "three": "0.187.0",
+    "tw-animate-css": "1.5.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.8"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1"
+  }
+}

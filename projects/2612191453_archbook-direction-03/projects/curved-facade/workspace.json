@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "layout": {
+    "kind": "split",
+    "axis": "x",
+    "ratio": 0.34236543390699375,
+    "a": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.4176954732510288,
+      "a": {
+        "kind": "stack",
+        "id": "s1",
+        "tabs": [
+          "project"
+        ],
+        "active": "project"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s5",
+        "tabs": [
+          "inspector"
+        ],
+        "active": "inspector"
+      }
+    },
+    "b": {
+      "kind": "split",
+      "axis": "y",
+      "ratio": 0.65,
+      "a": {
+        "kind": "stack",
+        "id": "s2",
+        "tabs": [
+          "viewer"
+        ],
+        "active": "viewer"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s7",
+        "tabs": [
+          "graph"
+        ],
+        "active": "graph"
+      }
+    }
+  },
+  "headerCommands": [
+    "project.open",
+    "project.create"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "Panel classification",
+  "definition": "library/classification/definition.json",
+  "inputs": { "grid": "grid" },
+  "inputQueries": { "grid": { "filter": [{ "path": ["type"], "value": "grid-cell" }] } },
+  "parameters": { "glazingLimit": 110 }
+}

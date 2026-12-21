@@ -1,0 +1,33 @@
+{
+  "format": "penbook",
+  "version": 1,
+  "id": "workshop-follow-up",
+  "title": "Workshop follow-up",
+  "preset": {
+    "view": "scroll"
+  },
+  "root": {
+    "id": "note",
+    "kind": "container",
+    "layout": "vertical-flow",
+    "width": 680,
+    "children": [
+      {
+        "id": "summary",
+        "kind": "content",
+        "type": "markdown",
+        "data": {
+          "markdown": "# Workshop follow-up\n\nSend the draft agenda to the group by Thursday. Leave *ten minutes* for questions."
+        }
+      },
+      {
+        "id": "checklist",
+        "kind": "content",
+        "type": "markdown",
+        "data": {
+          "markdown": "## Before Friday\n\n- Confirm the room.\n- Print the handouts.\n- Check the [shared brief](https://example.com/brief)."
+        }
+      }
+    ]
+  }
+}

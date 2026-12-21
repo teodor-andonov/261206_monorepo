@@ -78,7 +78,7 @@ const server = createServer(async (request, response) => {
     let file = path.slice(project.path.length + 2);
     if (!file || file.endsWith('/')) file += 'index.html';
     const source = new URL(project.folder + '/', projectsRoot);
-    const output = project.type === 'compiled' ? new URL('build/', source) : source;
+    const output = project.type === 'compiled' ? new URL((project.outputDirectory ?? 'build') + '/', source) : source;
     if (project.type === 'compiled' && !(await stat(new URL('index.html', output)).catch(() => null))?.isFile()) {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
         .end('Build this project first: npm run build --workspace projects/' + project.folder);

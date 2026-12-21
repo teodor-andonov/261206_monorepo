@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade drawings",
+  "definition": "library/drawings/definition.json",
+  "inputs": { "assembly": "panels", "framing": "framing" },
+  "parameters": { "sheetWidth": 297, "sheetHeight": 210, "facadeScale": 125, "analysisScale": 175, "detailScale": 40 }
+}

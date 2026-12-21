@@ -31,3 +31,11 @@ Each imported issue records its original repository, URL, author and dates. A ma
 Run `node scripts/import-issues.mjs SOURCE DESTINATION --plan` for counts, `--apply` to copy or resume, and `--verify` to check metadata and print the mapping. Replace `SOURCE` and `DESTINATION` with GitHub `owner/repo` names. The command prints issue numbers and failure summaries. Issue titles and bodies stay in the GitHub API payloads.
 
 The importer resolves explicit source issue URLs, qualified references and bare references in established relationship and checklist lines. Other bare references are left verbatim where a mechanical rewrite could change their meaning.
+
+## D008 - Keep publication URLs independent of folder names
+
+Project folders use `YYMMDDHHmm_slug` and preserve the start times from source metadata. The catalog keeps existing app paths and legacy redirects. A project that supplies its own manifest and service worker is built and deployed as a sibling of the gallery with a separate scope.
+
+## D009 - Archive migrated Stage B repositories
+
+After the import and release checks, archive the standalone source repositories and retain their history and issues. The two older Sourcebook editions keep recoverable publication refs in Notebook, and their Pages sites are removed before archiving. The Stage A Testlab repository remains outside the Stage B cutover.

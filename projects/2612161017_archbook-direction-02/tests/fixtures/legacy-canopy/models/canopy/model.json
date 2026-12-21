@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "canopy",
+  "name": "Canopy study",
+  "engine": "smlib",
+  "entry": {
+    "$ref": "file:./main.js"
+  },
+  "parameters": {
+    "depth": 24
+  },
+  "buildScope": null,
+  "previewTolerance": 0.5,
+  "assignments": {
+    "$ref": "file:./assignments.json"
+  },
+  "inputs": {
+    "reference": {
+      "$ref": "model:reference"
+    }
+  },
+  "inputGeometry": {
+    "reference": [
+      {
+        "$ref": "reference/7c934feb-f033-8949-82e7-1a034f7df8e6"
+      }
+    ]
+  },
+  "scopes": [
+    {
+      "id": "supports",
+      "label": "Supports only"
+    }
+  ]
+}

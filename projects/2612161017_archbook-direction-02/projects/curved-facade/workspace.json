@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "layout": {
+    "kind": "split",
+    "axis": "x",
+    "ratio": 0.34236543390699375,
+    "a": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.4176954732510288,
+      "a": {
+        "kind": "stack",
+        "id": "s1",
+        "tabs": [
+          "project"
+        ],
+        "active": "project"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s5",
+        "tabs": [
+          "inspector"
+        ],
+        "active": "inspector"
+      }
+    },
+    "b": {
+      "kind": "split",
+      "axis": "y",
+      "ratio": 0.65,
+      "a": {
+        "kind": "stack",
+        "id": "s2",
+        "tabs": [
+          "viewer",
+          "canvas"
+        ],
+        "active": "viewer"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s7",
+        "tabs": [
+          "definition"
+        ],
+        "active": "definition"
+      }
+    }
+  },
+  "workingCamera": {
+    "projection": "perspective",
+    "position": [
+      8134.28238427056,
+      -24260.80462909467,
+      20586.22589686005
+    ],
+    "target": [
+      8151.663421885545,
+      -2269.595198897239,
+      7413.1210767054645
+    ],
+    "verticalSize": 4990.05848253712,
+    "up": [
+      0,
+      0,
+      1
+    ]
+  },
+  "workingScene": {},
+  "headerCommands": [
+    "project.open",
+    "project.create"
+  ]
+}

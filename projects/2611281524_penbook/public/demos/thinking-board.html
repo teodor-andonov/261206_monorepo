@@ -1,0 +1,258 @@
+<!doctype html>
+<!-- Penbook v1. Edit only the JSON in script#document-source. Reopen and save in Penbook to refresh the presentation. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<script id="document-source" type="application/json">
+{
+  "format": "penbook",
+  "version": 1,
+  "id": "thinking-demo",
+  "title": "Three ways to approach the ridge",
+  "preset": {
+    "view": "canvas",
+    "mode": "composition"
+  },
+  "root": {
+    "id": "thinking",
+    "kind": "container",
+    "layout": "freeform",
+    "children": [
+      {
+        "id": "thinking-heading",
+        "kind": "content",
+        "type": "markdown",
+        "data": {
+          "markdown": "# Three ways to approach the ridge\n\nCompare arrival, shelter, and view."
+        },
+        "placement": {
+          "free": {
+            "x": 32,
+            "y": 30,
+            "width": 760,
+            "height": 112
+          }
+        }
+      },
+      {
+        "id": "thinking-arrival",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "thinking-arrival-copy",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "### 01 · Arrival\n\nStay below the skyline until the path reaches the saddle."
+            }
+          }
+        ],
+        "placement": {
+          "free": {
+            "x": 32,
+            "y": 178,
+            "width": 240,
+            "height": 158
+          }
+        },
+        "padding": 18,
+        "background": "#e7ecdf",
+        "label": "01 · Arrival"
+      },
+      {
+        "id": "thinking-shelter",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "thinking-shelter-copy",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "### 02 · Shelter\n\nLet the low stone wall take the wind before the path opens up."
+            }
+          }
+        ],
+        "placement": {
+          "free": {
+            "x": 338,
+            "y": 178,
+            "width": 240,
+            "height": 158
+          }
+        },
+        "padding": 18,
+        "background": "#f3e8d4",
+        "label": "02 · Shelter"
+      },
+      {
+        "id": "thinking-view",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "thinking-view-copy",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "### 03 · View\n\nTurn the final stretch toward the sunset and upper valley."
+            }
+          }
+        ],
+        "placement": {
+          "free": {
+            "x": 646,
+            "y": 178,
+            "width": 240,
+            "height": 158
+          }
+        },
+        "padding": 18,
+        "background": "#dfeae5",
+        "label": "03 · View"
+      },
+      {
+        "id": "thinking-arrows",
+        "kind": "content",
+        "type": "svg",
+        "data": {
+          "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 890 350\"\u003e\u003cg data-penbook-arrow=\"\" fill=\"none\" stroke=\"#48645a\" stroke-width=\"2.5\"\u003e\u003cline x1=\"283\" y1=\"249\" x2=\"327\" y2=\"249\"/\u003e\u003cpolyline points=\"317,243 327,249 317,255\"/\u003e\u003c/g\u003e\u003cg data-penbook-arrow=\"\" fill=\"none\" stroke=\"#48645a\" stroke-width=\"2.5\"\u003e\u003cline x1=\"591\" y1=\"249\" x2=\"635\" y2=\"249\"/\u003e\u003cpolyline points=\"625,243 635,249 625,255\"/\u003e\u003c/g\u003e\u003ctext x=\"32\" y=\"315\" fill=\"#48645a\" font-size=\"14\"\u003eWalk the route in this order.\u003c/text\u003e\u003c/svg\u003e",
+          "fit": "fill"
+        },
+        "placement": {
+          "free": {
+            "x": 0,
+            "y": 22,
+            "width": 890,
+            "height": 350
+          }
+        },
+        "label": "Sequence arrows",
+        "z": 1
+      }
+    ],
+    "width": 920,
+    "height": 410,
+    "background": "#f8f6ee"
+  }
+}
+</script>
+<title>Three ways to approach the ridge</title>
+<style>
+.reader {
+  margin: 0;
+  padding: 36px 24px;
+  background: #eeeee9;
+}
+
+.paper {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  margin-inline: auto;
+  padding: 48px 54px;
+  background: #fffefa;
+  color: #252820;
+  font: 17px/1.62 Georgia, "Times New Roman", serif;
+  overflow-wrap: anywhere;
+}
+
+.vertical-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+.content-block {
+  min-width: 0;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+
+.paper :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 .42em;
+  line-height: 1.2;
+  letter-spacing: -.022em;
+}
+
+.paper h1 { font-size: 2.55em; }
+.paper h2 { font-size: 1.75em; }
+.paper h3 { font-size: 1.28em; }
+.paper h4, .paper h5, .paper h6 { font-size: 1.05em; }
+.paper :is(p, ul, ol) { margin: .68em 0; }
+.paper :is(ul, ol) { padding-inline-start: 1.5em; }
+.paper [data-tight] > li > p { margin-block: 0; }
+.paper a { color: #21654a; }
+.paper .content-block > :first-child,
+.paper .ProseMirror > :first-child { margin-block-start: 0; }
+.paper .content-block > :last-child,
+.paper .ProseMirror > :last-child { margin-block-end: 0; }
+.paper .unsupported { color: #665d4a; font-style: italic; }
+
+.grid-layout {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+}
+.paper.grid-layout { padding: 0; }
+.media-block, .svg-block {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: block;
+}
+.media-block { display: flex; flex-direction: column; }
+.image-frame, .missing-image { width: 100%; min-height: 0; flex: 1 1 auto; }
+.image-frame { overflow: hidden; }
+.image-frame img { display: block; width: 100%; height: 100%; max-width: none; }
+.paper li[data-task] { list-style-type: none; }
+.paper li[data-task] > :first-child::before { content: "☐ "; }
+.paper li[data-task="true"] > :first-child::before { content: "☑ "; }
+.paper table { border-collapse: collapse; width: 100%; margin-block: 1em; }
+.paper :is(td, th) { border: 1px solid #a6a6a6; padding: .3em .6em; }
+.paper th { font-weight: bold; }
+.media-block figcaption { font-size: .82em; }
+.missing-image {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: .5em;
+  min-height: 3em;
+  background: #ebeee6;
+  color: #535951;
+}
+
+.horizontal-flow {
+  display: flex;
+  flex-direction: row;
+  gap: 20px;
+}
+.vertical-flow > *, .horizontal-flow > * { flex-shrink: 0; }
+.horizontal-flow > *, .grid-layout > *, .freeform > * { min-width: 0; min-height: 0; }
+.paper :is(.horizontal-flow, .freeform, .vertical-flow, .grid-layout),
+.paper.horizontal-flow, .paper.freeform, .paper.grid-layout { box-sizing: border-box; }
+.freeform { position: relative; isolation: isolate; }
+.paper.freeform { margin-inline: 0; padding: 0; }
+.paper :is(.svg-block, .media-block) { overflow: hidden; }
+.reader .paper { max-width: none; }
+
+.paper.paged-paper {
+  padding: 0;
+  width: max-content;
+  background: transparent;
+}
+.paged-paper > .outside-page { display: none; }
+.reader .paper > .vertical-flow { break-inside: avoid; }
+
+</style>
+</head>
+<body class="reader">
+<article data-block-id="thinking" class="paper freeform" aria-label="Three ways to approach the ridge" style="width: 920px; height: 410px; background-color: rgb(248, 246, 238);"><div data-block-id="thinking-heading" class="content-block" style="position: absolute; left: 32px; top: 30px; width: 760px; height: 112px;"><h1>Three ways to approach the ridge</h1><p>Compare arrival, shelter, and view.</p></div><div data-block-id="thinking-arrival" class="vertical-flow" style="padding: 18px; background-color: rgb(231, 236, 223); position: absolute; left: 32px; top: 178px; width: 240px; height: 158px;"><div data-block-id="thinking-arrival-copy" class="content-block"><h3>01 · Arrival</h3><p>Stay below the skyline until the path reaches the saddle.</p></div></div><div data-block-id="thinking-shelter" class="vertical-flow" style="padding: 18px; background-color: rgb(243, 232, 212); position: absolute; left: 338px; top: 178px; width: 240px; height: 158px;"><div data-block-id="thinking-shelter-copy" class="content-block"><h3>02 · Shelter</h3><p>Let the low stone wall take the wind before the path opens up.</p></div></div><div data-block-id="thinking-view" class="vertical-flow" style="padding: 18px; background-color: rgb(223, 234, 229); position: absolute; left: 646px; top: 178px; width: 240px; height: 158px;"><div data-block-id="thinking-view-copy" class="content-block"><h3>03 · View</h3><p>Turn the final stretch toward the sunset and upper valley.</p></div></div><div data-block-id="thinking-arrows" class="content-block" style="z-index: 1; position: absolute; left: 0px; top: 22px; width: 890px; height: 350px;"><svg viewBox="0 0 890 350" class="svg-block" preserveAspectRatio="none"><g data-penbook-arrow="" fill="none" stroke="#48645a" stroke-width="2.5"><line x1="283" y1="249" x2="327" y2="249"></line><polyline points="317,243 327,249 317,255"></polyline></g><g data-penbook-arrow="" fill="none" stroke="#48645a" stroke-width="2.5"><line x1="591" y1="249" x2="635" y2="249"></line><polyline points="625,243 635,249 625,255"></polyline></g><text x="32" y="315" fill="#48645a" font-size="14">Walk the route in this order.</text></svg></div></article>
+</body>
+</html>

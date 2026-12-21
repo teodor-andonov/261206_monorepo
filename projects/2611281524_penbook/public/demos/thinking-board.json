@@ -1,0 +1,133 @@
+{
+  "format": "penbook",
+  "version": 1,
+  "id": "thinking-demo",
+  "title": "Three ways to approach the ridge",
+  "preset": {
+    "view": "canvas",
+    "mode": "composition"
+  },
+  "root": {
+    "id": "thinking",
+    "kind": "container",
+    "layout": "freeform",
+    "children": [
+      {
+        "id": "thinking-heading",
+        "kind": "content",
+        "type": "markdown",
+        "data": {
+          "markdown": "# Three ways to approach the ridge\n\nCompare arrival, shelter, and view."
+        },
+        "placement": {
+          "free": {
+            "x": 32,
+            "y": 30,
+            "width": 760,
+            "height": 112
+          }
+        }
+      },
+      {
+        "id": "thinking-arrival",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "thinking-arrival-copy",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "### 01 · Arrival\n\nStay below the skyline until the path reaches the saddle."
+            }
+          }
+        ],
+        "placement": {
+          "free": {
+            "x": 32,
+            "y": 178,
+            "width": 240,
+            "height": 158
+          }
+        },
+        "padding": 18,
+        "background": "#e7ecdf",
+        "label": "01 · Arrival"
+      },
+      {
+        "id": "thinking-shelter",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "thinking-shelter-copy",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "### 02 · Shelter\n\nLet the low stone wall take the wind before the path opens up."
+            }
+          }
+        ],
+        "placement": {
+          "free": {
+            "x": 338,
+            "y": 178,
+            "width": 240,
+            "height": 158
+          }
+        },
+        "padding": 18,
+        "background": "#f3e8d4",
+        "label": "02 · Shelter"
+      },
+      {
+        "id": "thinking-view",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "thinking-view-copy",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "### 03 · View\n\nTurn the final stretch toward the sunset and upper valley."
+            }
+          }
+        ],
+        "placement": {
+          "free": {
+            "x": 646,
+            "y": 178,
+            "width": 240,
+            "height": 158
+          }
+        },
+        "padding": 18,
+        "background": "#dfeae5",
+        "label": "03 · View"
+      },
+      {
+        "id": "thinking-arrows",
+        "kind": "content",
+        "type": "svg",
+        "data": {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 890 350\"><g data-penbook-arrow=\"\" fill=\"none\" stroke=\"#48645a\" stroke-width=\"2.5\"><line x1=\"283\" y1=\"249\" x2=\"327\" y2=\"249\"/><polyline points=\"317,243 327,249 317,255\"/></g><g data-penbook-arrow=\"\" fill=\"none\" stroke=\"#48645a\" stroke-width=\"2.5\"><line x1=\"591\" y1=\"249\" x2=\"635\" y2=\"249\"/><polyline points=\"625,243 635,249 625,255\"/></g><text x=\"32\" y=\"315\" fill=\"#48645a\" font-size=\"14\">Walk the route in this order.</text></svg>",
+          "fit": "fill"
+        },
+        "placement": {
+          "free": {
+            "x": 0,
+            "y": 22,
+            "width": 890,
+            "height": 350
+          }
+        },
+        "label": "Sequence arrows",
+        "z": 1
+      }
+    ],
+    "width": 920,
+    "height": 410,
+    "background": "#f8f6ee"
+  }
+}

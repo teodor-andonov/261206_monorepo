@@ -1,0 +1,28 @@
+{
+  "name": "graphic-pad-05",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "verify:build": "node scripts/verify-build.mjs",
+    "check": "npm test && npm run build && npm run verify:build",
+    "prepare:release": "npm test && npm run build && node scripts/prepare-release.mjs"
+  },
+  "dependencies": {
+    "jspdf": "^4.2.1",
+    "lucide": "^1.50.0",
+    "svg-pathdata": "^8.0.0",
+    "svg2pdf.js": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.7",
+    "vite-plugin-singlefile": "^2.3.0",
+    "vitest": "^4.1.11"
+  }
+}

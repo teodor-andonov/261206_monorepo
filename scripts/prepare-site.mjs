@@ -135,7 +135,7 @@ export async function prepare({ head, records }, { force = false } = {}) {
     const { project, fingerprint, dirty } = record;
     const path = projectPath(project);
     const entry = join(cache, project.folder);
-    const output = join(root, path, 'build');
+    const output = join(root, path, project.outputDirectory ?? 'build');
     const compiled = project.type === 'compiled';
     let receipt = force ? undefined : await hasReceipt(entry, record);
     const reused = Boolean(receipt);
@@ -148,7 +148,7 @@ export async function prepare({ head, records }, { force = false } = {}) {
       if (compiled) {
         await rm(output, { recursive: true, force: true });
         runNpm(['run', 'build', '--workspace', path]);
-        if (!await isFile(join(output, 'index.html'))) throw new Error(project.folder + ': expected build/index.html');
+        if (!await isFile(join(output, 'index.html'))) throw new Error(project.folder + ': expected ' + (project.outputDirectory ?? 'build') + '/index.html');
       }
       const pending = await mkdtemp(join(cache, '.prepare-'));
       try {

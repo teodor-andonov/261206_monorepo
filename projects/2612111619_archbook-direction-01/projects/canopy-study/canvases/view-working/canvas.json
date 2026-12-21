@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "id": "view:canopy-review:working-view",
+  "name": "Working View",
+  "views": [
+    {
+      "id": "canopy-review:working-view",
+      "name": "Working View",
+      "scene": {
+        "$ref": "scene:canopy-review%3Aworking-view"
+      },
+      "camera": {
+        "projection": "perspective",
+        "position": [
+          360,
+          -340,
+          260
+        ],
+        "target": [
+          100,
+          75,
+          0
+        ],
+        "verticalSize": 220
+      },
+      "models": [
+        {
+          "$ref": "model:canopy"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "canopy-review:working-view",
+      "name": "Working View",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#6b6b6b",
+              "opacity": 0.5,
+              "show": true
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": "#f4f5f1",
+              "opacity": 1,
+              "show": true
+            },
+            "surfaceEdges": {
+              "color": "#000000",
+              "opacity": 1,
+              "show": true
+            },
+            "curves": {
+              "color": "#000000",
+              "opacity": 1,
+              "show": true,
+              "thickness": 2
+            },
+            "object": {
+              "visible": true,
+              "locked": false
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "locked"
+                ],
+                "operator": "strictEq",
+                "value": true
+              }
+            ]
+          },
+          "set": {
+            "object": {
+              "locked": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [],
+  "bounds": {
+    "width": 237.06666666666666,
+    "height": 169.33333333333334
+  },
+  "background": "transparent"
+}

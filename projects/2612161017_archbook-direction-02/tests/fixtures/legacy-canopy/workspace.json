@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "layout": {
+    "kind": "split",
+    "axis": "x",
+    "ratio": 0.2,
+    "a": {
+      "kind": "stack",
+      "id": "s1",
+      "tabs": [
+        "project",
+        "objects"
+      ],
+      "active": "project"
+    },
+    "b": {
+      "kind": "split",
+      "axis": "x",
+      "ratio": 0.647952558662645,
+      "a": {
+        "kind": "stack",
+        "id": "s2",
+        "tabs": [
+          "viewer"
+        ],
+        "active": "viewer"
+      },
+      "b": {
+        "kind": "stack",
+        "id": "s3",
+        "tabs": [
+          "inspector"
+        ],
+        "active": "inspector"
+      }
+    }
+  },
+  "workingCamera": {
+    "projection": "perspective",
+    "position": [
+      360,
+      -340,
+      260
+    ],
+    "target": [
+      100,
+      75,
+      0
+    ],
+    "verticalSize": 220
+  },
+  "workingScene": {
+    "rules": [
+      {
+        "set": {
+          "background": {
+            "color": "#6b6b6b",
+            "opacity": 0.5,
+            "show": true
+          }
+        }
+      },
+      {
+        "set": {
+          "surfaces": {
+            "color": "#f4f5f1",
+            "opacity": 1,
+            "show": true
+          },
+          "surfaceEdges": {
+            "color": "#000000",
+            "opacity": 1,
+            "show": true
+          },
+          "curves": {
+            "color": "#000000",
+            "opacity": 1,
+            "show": true,
+            "thickness": 2
+          },
+          "object": {
+            "locked": false
+          }
+        }
+      },
+      {
+        "query": {
+          "filter": [
+            {
+              "path": [
+                "locked"
+              ],
+              "operator": "strictEq",
+              "value": true
+            }
+          ]
+        },
+        "set": {
+          "object": {
+            "locked": true
+          }
+        }
+      }
+    ]
+  }
+}

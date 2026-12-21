@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "check",
+  "name": "Clearance study",
+  "engine": "smlib",
+  "entry": {
+    "$ref": "file:./main.js"
+  },
+  "parameters": {},
+  "buildScope": null,
+  "previewTolerance": 0.5,
+  "inputs": {
+    "canopy": {
+      "$ref": "model:canopy"
+    }
+  },
+  "inputGeometry": {
+    "canopy": [
+      {
+        "$ref": "canopy/support-1"
+      }
+    ]
+  }
+}

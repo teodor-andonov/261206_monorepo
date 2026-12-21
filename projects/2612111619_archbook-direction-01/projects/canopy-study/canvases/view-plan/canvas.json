@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "id": "view:plan",
+  "name": "Canopy plan",
+  "views": [
+    {
+      "id": "plan",
+      "name": "Canopy plan",
+      "scene": {
+        "$ref": "scene:plan"
+      },
+      "camera": {
+        "projection": "perspective",
+        "position": [
+          -67.40160592675358,
+          5.28742078684877,
+          126.80801874650034
+        ],
+        "target": [
+          260.7492167732117,
+          120.56866285431339,
+          -108.62195553188117
+        ],
+        "verticalSize": 264.99999999999767,
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "models": [
+        {
+          "$ref": "model:canopy"
+        },
+        {
+          "$ref": "model:frame"
+        }
+      ],
+      "annotations": [
+        {
+          "type": "label",
+          "at": [
+            100,
+            75,
+            10
+          ],
+          "text": "Roof opening"
+        }
+      ],
+      "annotationUnits": "viewport"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "plan",
+      "name": "Canopy plan",
+      "rules": [
+        {
+          "set": {
+            "background": {
+              "color": "#8d9c5e",
+              "opacity": 1,
+              "show": true
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": "#bfc8bd",
+              "opacity": 0.5,
+              "show": true
+            },
+            "surfaceEdges": {
+              "color": "#34443c",
+              "opacity": 0.65,
+              "show": true
+            },
+            "curves": {
+              "color": "#34443c",
+              "opacity": 1,
+              "show": true,
+              "thickness": 2
+            }
+          }
+        },
+        {
+          "set": {
+            "surfaces": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "material",
+                    "color"
+                  ],
+                  [
+                    "material",
+                    "color"
+                  ],
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "curves": {
+              "color": {
+                "mode": "property",
+                "paths": [
+                  [
+                    "material",
+                    "color"
+                  ],
+                  [
+                    "material",
+                    "color"
+                  ],
+                  [
+                    "color"
+                  ]
+                ]
+              }
+            },
+            "object": {
+              "visible": true,
+              "locked": false
+            }
+          }
+        },
+        {
+          "query": {
+            "filter": [
+              {
+                "path": [
+                  "locked"
+                ],
+                "operator": "strictEq",
+                "value": true
+              }
+            ]
+          },
+          "set": {
+            "object": {
+              "locked": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elements": [],
+  "bounds": {
+    "width": 237.06666666666666,
+    "height": 169.33333333333334
+  },
+  "background": "transparent"
+}

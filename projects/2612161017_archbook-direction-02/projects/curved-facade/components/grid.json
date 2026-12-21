@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "Facade grid",
+  "definition": "library/grid/definition.json",
+  "inputs": { "boundaries": "boundaries" },
+  "parameters": { "floors": 3, "bays": 6 }
+}

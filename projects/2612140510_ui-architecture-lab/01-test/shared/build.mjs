@@ -18,7 +18,9 @@ try{
  for(const item of packages){
    const packageDir=join(scratch,item.folder);await mkdir(packageDir);
    // Download the exact immutable npm version at build time. npm verifies tarball integrity.
-   const [pack]=JSON.parse(execFileSync(process.execPath,[process.env.npm_execpath,"pack",item.name+"@"+item.version,"--json","--ignore-scripts","--pack-destination",packageDir],{encoding:"utf8",timeout:120000}));
+   const packed=JSON.parse(execFileSync(process.execPath,[process.env.npm_execpath,"pack",item.name+"@"+item.version,"--json","--ignore-scripts","--pack-destination",packageDir],{encoding:"utf8",timeout:120000}));
+   const pack=Array.isArray(packed)?packed[0]:packed[item.name];
+   if(!pack||typeof pack.filename!=="string")throw Error("Missing npm pack artifact: "+item.name);
    execFileSync("tar",["-xzf",join(packageDir,pack.filename),"-C",packageDir]);
    const source=join(packageDir,"package"),destination=join("build","vendor",item.folder),meta=JSON.parse(await readFile(join(source,"package.json"),"utf8"));
    if(meta.name!==item.name||meta.version!==item.version||meta.license!==(item.license??"MIT"))throw Error("Unexpected package identity or licence: "+item.name);

@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const [source, destination, mode = '--verify', ...extra] = process.argv.slice(2);
+const [source, destination, mode = '--verify', selectionFlag, selectionPath, ...extra] = process.argv.slice(2);
 const repository = /^[\w.-]+\/[\w.-]+$/;
 const categories = new Set(['spec', 'task', 'discussion', 'wishlist']);
 
@@ -98,16 +99,26 @@ function matches(actual, expected, sourceIssue) {
 
 async function main() {
   if (!repository.test(source ?? '') || !repository.test(destination ?? '') || source.toLowerCase() === destination.toLowerCase()
-    || !['--apply', '--verify', '--plan'].includes(mode) || extra.length) {
-    throw new Error('Usage: node scripts/import-issues.mjs SOURCE DESTINATION [--plan|--apply|--verify]');
+    || !['--apply', '--verify', '--plan'].includes(mode) || extra.length
+    || (selectionFlag !== undefined && (selectionFlag !== '--selection' || !selectionPath))) {
+    throw new Error('Usage: node scripts/import-issues.mjs SOURCE DESTINATION [--plan|--apply|--verify] [--selection FILE]');
   }
   const sourceRepo = api(source, '');
   const targetRepo = api(destination, '');
-  if (sourceRepo.id === targetRepo.id || sourceRepo.visibility !== 'public' || targetRepo.visibility !== 'public') {
-    throw new Error('Expected two distinct public repositories');
+  const selection = selectionPath ? JSON.parse(readFileSync(selectionPath, 'utf8')) : null;
+  if (selection && (selection.repository !== source || !Array.isArray(selection.issues)
+    || selection.issues.some(number => !Number.isSafeInteger(number) || number < 1))) {
+    throw new Error('Expected a reviewed issue selection for the source repository');
   }
+  if (sourceRepo.id === targetRepo.id || targetRepo.visibility !== 'public'
+    || (sourceRepo.visibility !== 'public' && !selection)) {
+    throw new Error('Expected distinct repositories and an explicit selection for a private source');
+  }
+  const selected = selection && new Set(selection.issues);
+  const shouldCopy = issue => !issue.pull_request && (!selected || selected.has(issue.number));
   const entries = new Map(list(source).map(issue => [issue.number, issue]));
-  const originals = [...entries.values()].filter(issue => !issue.pull_request).sort((a, b) => a.number - b.number);
+  const originals = [...entries.values()].filter(shouldCopy).sort((a, b) => a.number - b.number);
+  if (selected && originals.length !== selected.size) throw new Error('Some selected issue numbers were not found');
   const numbers = new Set(originals.map(issue => issue.number));
   let mapped = destinationMap(list(destination), numbers);
   const failures = [];
@@ -144,7 +155,7 @@ async function main() {
       }
     }
     mapped = destinationMap(list(destination), numbers);
-    const current = new Map(list(source).filter(issue => !issue.pull_request).map(issue => [issue.number, issue]));
+    const current = new Map(list(source).filter(shouldCopy).map(issue => [issue.number, issue]));
     if (current.size !== originals.length || originals.some(issue => JSON.stringify(issue) !== JSON.stringify(current.get(issue.number)))) {
       failures.push({ error: 'Source issue snapshot changed during the import' });
     }
