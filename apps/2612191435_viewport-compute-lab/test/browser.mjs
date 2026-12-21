@@ -8,7 +8,9 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH ||
 const page=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
 page.setDefaultTimeout(9000); const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const url=process.argv[2] || 'http://127.0.0.1:4357/';
-const cmd=async text=>{await page.getByRole('button',{name:'Commands',exact:false}).click();await page.getByRole('button',{name:text,exact:false}).click();};
+const cmd=async text=>{if(!await page.locator('#palette').isVisible())await page.getByRole('button',{name:'Commands',exact:true}).click();await page.locator('#choices').getByRole('button',{name:text,exact:false}).click();};
+const input=(name,value)=>page.getByLabel('Command input '+name,{exact:true}).selectOption(value);
+const apply=()=>page.locator('#command-form').getByRole('button',{name:'Apply',exact:true}).click();
 const entry=async name=>page.getByRole('option',{name:new RegExp('^'+name+' ')}).click();
 const doc=async()=>page.locator('.cm-content').innerText();
 async function pickPoint(p,facade=false){
@@ -33,7 +35,7 @@ async function dragX(p) {
 }
 
 try{
-  await page.goto(url);await page.getByText('Valid model',{exact:false}).waitFor();
+  await page.goto(url);await page.getByRole('combobox',{name:'Demo',exact:true}).selectOption('lines');await page.getByText('Valid model',{exact:false}).waitFor();
   await page.locator('#viewport canvas').waitFor();
   await page.getByRole('button',{name:'Source',exact:true}).click();
   await entry('span');
@@ -55,9 +57,9 @@ try{
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   assert.equal(await doc(),beforeDrag);
 
-  await entry('span'); await cmd('Line through points');await entry('A');await entry('C');
+  await entry('span'); await cmd('Line through points');await input('Start','A');await input('End','C');await apply();
   assert.match(await doc(),/const line1 = line\(A, C\);/);
-  await cmd('Line from vector');await entry('D');await entry('east');
+  await cmd('Line from vector');await input('Origin','D');await input('Direction','east');await apply();
   assert.match(await doc(),/const vectorLine1 = vectorLine\(D, east, 2\);/);
   await page.getByRole('button',{name:'Stretch length',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Stretch length',exact:true}).getAttribute('aria-pressed'),'true');
@@ -90,7 +92,8 @@ try{
   await entry('panels');await page.getByText('12 panels · one shared depth rule').waitFor();
   await page.getByRole('button',{name:'New depth field…',exact:true}).click();
   await page.getByRole('button',{name:'Distance field Depth field',exact:true}).click();
-  await pickPoint([-1.8,1.2,3.1],true);
+  await page.getByRole('button',{name:'Pick command input Attractor',exact:true}).click();
+  await pickPoint([-1.8,1.2,3.1],true);await apply();
   assert.match(await doc(),/distanceField1 = distanceField\(attractorA,/);
   assert.match(await doc(),/panelize\(cells, \/\* shared depth \*\/ distanceField1\)/);
   await pickPoint([-3,0.6,0.86],true);
@@ -103,7 +106,7 @@ try{
   await pickPoint([-3,0.6,0.86],true);
   await readout.waitFor();assert.notEqual(await readout.innerText(),depthBefore);
   await page.getByRole('button',{name:'New depth field…',exact:true}).click();
-  await page.getByRole('button',{name:'Local U gradient Depth field',exact:true}).click();
+  await page.getByRole('button',{name:'Local U gradient Depth field',exact:true}).click();await apply();
   assert.match(await doc(),/panelize\(cells, \/\* shared depth \*\/ gradientField1\)/);
   await page.locator('.cm-content').fill((await doc()).replace('shared depth */ gradientField1','shared depth */ distanceField1'));
   await page.getByText('distanceField1 · world-space distance', {exact:true}).waitFor();

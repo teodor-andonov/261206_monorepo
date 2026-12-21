@@ -4,9 +4,10 @@ import {history,historyKeymap,isolateHistory,redo,undo,indentWithTab} from '@cod
 import {javascript} from '@codemirror/lang-javascript';
 import {syntaxHighlighting,defaultHighlightStyle} from '@codemirror/language';
 import {type V,kind,minus,unit} from './geometry.ts';
-import {type Edit,type Entry,type Gizmo,type Model,portFor,numericSlot,addDeclaration,handlesFor,ops,parse,replace,spliceSource,numberText,operationOwner} from './model.ts';
+import {type Input,type Edit,type Entry,type Gizmo,type Model,portFor,numericSlot,addDeclaration,handlesFor,ops,parse,replace,spliceSource,numberText,operationOwner} from './model.ts';
 import {lineSource,facadeSource} from './seeds.ts';
 import {studySeed} from './study-seed.ts';
+import {gallerySource,exampleOrder} from './examples.ts';
 import {guidePosition,nearGuide,type StudyGrid} from './study.ts';
 import {drawReview} from './study-sheet.ts';
 import type {Assessment} from './study-review.ts';
@@ -20,23 +21,27 @@ root.innerHTML=`<header>
   <div class="brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5L3 7m9 5v10"/></svg></div>
   <h1>Viewport Compute Lab</h1>
   <span class="spacer"></span>
-  <select id="demo" aria-label="Demo"><option value="lines">Geometry study</option><option value="facade">Façade study</option><option value="guided">Guide-driven façade</option></select>
+  <select id="demo" aria-label="Demo"><option value="examples">Command examples</option><option value="lines">Geometry study</option><option value="facade">Façade study</option><option value="guided">Guide-driven façade</option></select>
   <button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button>
   <button id="review-toggle" aria-pressed="false" hidden>Review</button>
   <button id="source-toggle" aria-expanded="false" aria-controls="source">Source</button>
-  <button id="command">Commands <span class="keyboard">K</span></button>
+  <button id="command" aria-controls="palette" aria-expanded="true" title="Toggle commands (K)">Commands</button>
+  <button id="inspector-toggle" aria-controls="model-sidebar" aria-expanded="true" title="Toggle model and inspector">Inspector</button>
 </header>
-<div id="stage"><div class="scene-column">
+<div id="stage">
+<section id="palette" aria-label="Commands">
+  <div class="command-head"><div class="caps">Commands</div><input id="filter" aria-label="Find command" placeholder="Find a command"></div>
+  <div class="choices" id="choices"></div>
+</section><div id="left-resize" class="split vertical" role="separator" tabindex="0" aria-label="Resize commands" aria-orientation="vertical"></div><div class="scene-column">
   <div id="viewport"><div class="viewport-caption caps">Perspective</div>
     <div id="pickbar" hidden><span id="pick-text"></span><span class="spacer"></span><button id="apply-members" hidden>Apply picks</button><button id="cancel-pick">Cancel</button></div>
     <div id="hint" class="viewport-hint">Click a shape to inspect it. Drag empty space to orbit.</div>
-  </div><section id="review" aria-label="Façade review page" hidden></section><div id="source" hidden aria-label="Model source"></div>
-</div><aside aria-label="Model inspector">
+  </div><section id="review" aria-label="Façade review page" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0" aria-label="Resize source" aria-orientation="horizontal" hidden></div><div id="source" hidden aria-label="Model source"></div>
+</div><div id="right-resize" class="split vertical" role="separator" tabindex="0" aria-label="Resize inspector" aria-orientation="vertical"></div><aside id="model-sidebar" aria-label="Model inspector">
   <div class="index"><div class="index-head"><div class="caps" id="index-label">Model</div><button id="definitions" aria-pressed="false" hidden>All definitions</button></div><div id="entry-list" role="listbox" aria-label="Named model objects"></div></div>
-  <div class="inspect" id="inspect"></div>
+  <div id="explorer-resize" class="split horizontal" role="separator" tabindex="0" aria-label="Resize explorer" aria-orientation="horizontal"></div><div class="inspect" id="inspect"></div>
 </aside></div>
 <footer><span class="caps" id="footer-label">Source</span><span id="status" role="status" aria-live="polite"></span></footer>
-<dialog id="palette" aria-label="Command palette"><input id="filter" aria-label="Find command" placeholder="Find a command…"><div class="choices" id="choices"></div></dialog>
 <input id="open-file" type="file" accept=".ts,.txt,.lab" hidden>`;
 
 const $=<E extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<E>(s)!;
@@ -46,7 +51,8 @@ const mk=<K extends keyof HTMLElementTagNameMap>(tag:K,content='',cls='')=>{
 const button=(title:string,run:()=>void,cls='')=>{const e=mk('button',title,cls);e.type='button';e.onclick=run;return e;};
 const addCmd=(box:HTMLElement,text:string,run:()=>void)=>box.append(button(text,run));
 const viewHost=$('#viewport'), inspector=$('#inspect'), sourceHost=$('#source'), status=$('#status'), list=$('#entry-list');
-const palette=$<HTMLDialogElement>('#palette'), filter=$<HTMLInputElement>('#filter');
+const palette=$('#palette'), filter=$<HTMLInputElement>('#filter');
+let demoMode='examples';
 let model=parse(lineSource), selection:Pick={name:'span'}, activeHandle:number|undefined, valid=true, dragStart:string|undefined;
 let dragMoved=false,reviewOpen=false,showDefinitions=false,traceAssessment:string|undefined;
 let showInputsFor='';
@@ -54,11 +60,12 @@ const studyFocus:StudyFocus={guides:false,edges:true,vertices:false};
 const steps:Record<string,string>={assemble:'Overview',guideGrid:'Grid',opaqueFaces:'Panel types',edgeRule:'Fin rule',pickEdges:'Hand-picked fins',framing:'Mullions & transoms',capping:'Top cap'};
 const partLabels={glazed:'Glazed panel',opaque:'Opaque panel',mullion:'Mullion',transom:'Transom',fin:'Fin',cap:'Top cap'};
 let rules:Gizmo[]=[], nameOnNextEdit:string|undefined, cachedMessage='', handsOff=false, toastTimer:number|undefined;
-type Targeting={prompt:string,names:Set<string>,apply:(name:string)=>void};
+type Targeting={prompt:string,names:Set<string>,apply:(name:string)=>void,point?:boolean,index?:number};
 let picking:Targeting|undefined;
 let memberPick:{name:string;grid:string;mode:MemberSet['kind'];ids:Set<string>}|undefined;
 type Bind={name:string,index:number};
-let commandDraft:{op:string,args:(string|undefined)[],index:number,bind?:Bind}|undefined;
+type CommandDraft={op:string,args:(string|undefined)[],bind?:Bind,error?:string,points:Map<string,V>};
+let commandDraft:CommandDraft|undefined;
 let paletteBind:Bind|undefined;
 let liveScene:ReturnType<typeof makeViewport>|undefined;
 function statusLine(message:string,error=false){
@@ -81,7 +88,7 @@ const editor=new EditorView({parent:sourceHost,state:EditorState.create({doc:lin
 ]})});
 
 function showSource(show:boolean){
-  sourceHost.hidden=!show;$<HTMLButtonElement>('#source-toggle').setAttribute('aria-expanded',String(show));
+  sourceHost.hidden=!show;$('#source-resize').hidden=!show;$<HTMLButtonElement>('#source-toggle').setAttribute('aria-expanded',String(show));
   if(show)editor.requestMeasure();
 }
 function fileSave(){
@@ -90,7 +97,8 @@ function fileSave(){
   const a=mk('a');a.href=url;a.download='viewport-model.ts';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   notice('Downloaded viewport-model.ts');
 }
-function loadSource(text:string,facade=false){
+function loadSource(text:string,facade=false,mode?:string){
+  demoMode=mode??'';
   if(text.length>100000){notice('Model exceeds the 100 KB prototype limit.',true);return;}
   picking=undefined;memberPick=undefined;commandDraft=undefined;activeHandle=undefined;selection={name:''};reviewOpen=false;traceAssessment=undefined;showDefinitions=false;showInputsFor='';
   Object.assign(studyFocus,{guides:false,edges:true,vertices:false,gridOnly:false});
@@ -98,7 +106,8 @@ function loadSource(text:string,facade=false){
   editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:text},annotations:[isolateHistory.of('full'),Transaction.userEvent.of('input.open')]});
   handsOff=false;refresh();
   const guided=grids(model).length>0;
-  liveScene?.frame(facade||guided||[...model.entries.values()].some(e=>e.op==='panelize'),guided);
+  if(demoMode==='examples')liveScene?.frameAll();
+  else liveScene?.frame(facade||guided||[...model.entries.values()].some(e=>e.op==='panelize'||e.op==='loft'||e.op==='facade'),guided);
 }
 function commit(edits:Edit[],next?:string):boolean{
   if(!valid||!edits.length)return false;
@@ -159,8 +168,10 @@ function refresh(){
       ||old.rows!==now.rows||old.columns!==now.columns)
       selection={name:selection.name};
   }
-  if(picking){picking=undefined;commandDraft=undefined;}
-  $<HTMLSelectElement>('#demo').value=grids(model).length?'guided':[...model.entries.values()].some(e=>e.op==='panelize')?'facade':'lines';
+  if(picking||commandDraft){picking=undefined;commandDraft=undefined;}
+  if(!demoMode)demoMode=model.source.startsWith('// Command examples - one editable model')?'examples':grids(model).length?'guided':[...model.entries.values()].some(e=>e.op==='panelize')?'facade':'lines';
+  $<HTMLSelectElement>('#demo').value=demoMode;
+
   cachedMessage='Valid model · '+model.entries.size+' definitions';
   statusLine(cachedMessage);render();
 }
@@ -170,24 +181,24 @@ function relatedInputs(entry:Entry|undefined){
   function visit(e:Entry|undefined){for(const a of e?.args??[])if(a.target&&!sources.has(a.target)){sources.add(a.target);visit(model.entries.get(a.target));}}
   visit(entry);return sources;
 }
-function showModelScene(m:Model,gizmoRules=rules){
-  const kindName=m.entries.get(selection.name)?.value;
+function showModelScene(m:Model,gizmoRules=rules,pick=selection){
+  const kindName=m.entries.get(pick.name)?.value;
   const traced=traceAssessment?m.entries.get(traceAssessment)?.value:undefined;
   const highlight=typeof traced==='object'&&traced.kind==='assessment'?traced.flagged:undefined;
   if(typeof kindName!=='object'||kindName.kind!=='studyGrid')studyFocus.gridOnly=false;
   const overlay=typeof kindName==='object'&&(kindName.kind==='baySet'||kindName.kind==='divisionSet');
-  liveScene?.draw(m,selection,gizmoRules,activeHandle,relatedInputs(m.entries.get(selection.name)),
+  liveScene?.draw(m,pick,gizmoRules,commandDraft?undefined:activeHandle,relatedInputs(m.entries.get(pick.name)),
     memberPick?new Set([memberPick.grid]):picking?.names,{...studyFocus,highlight,guides:studyFocus.guides||overlay,memberMode:memberPick?{kind:memberPick.mode,ids:memberPick.ids}:undefined});
 }
 function editHandles(m:Model,e:Entry):Gizmo[]{
-  const g=e.value;const grid=grids(m)[0]?.grid;
-  if(grid&&typeof g==='object'&&(g.kind==='bayGuide'||g.kind==='divisionGuide')){
+  const g=e.value;const loft=grids(m)[0]?.grid.loft??[...m.entries.values()].map(e=>e.value).find((v):v is import('./study.ts').Loft=>typeof v==='object'&&v.kind==='loft');
+  if(loft&&typeof g==='object'&&(g.kind==='bayGuide'||g.kind==='divisionGuide')){
     const slot=numericSlot(m,e.args[0]);if(!slot)return [];
-    const position=guidePosition(grid.loft,g);
-    const before=guidePosition(grid.loft,{...g,at:Math.max(0,g.at-.01)});
-    const after=guidePosition(grid.loft,{...g,at:Math.min(1,g.at+.01)});
+    const position=guidePosition(loft,g);
+    const before=guidePosition(loft,{...g,at:Math.max(0,g.at-.01)});
+    const after=guidePosition(loft,{...g,at:Math.min(1,g.at+.01)});
     return [{label:'Slide guide',mode:'length',position,direction:unit(minus(after,before)),
-      edits:p=>[replace(slot,numberText(nearGuide(grid.loft,g,p)))]}];
+      edits:p=>[replace(slot,numberText(nearGuide(loft,g,p)))]}];
   }
   return handlesFor(m,e);
 }
@@ -219,7 +230,8 @@ function storeMembers(e:Entry,ids:string[]){
   }else commit([{from:arg.to,to:end,insert:next.length?', '+next.join(', '):''}],e.name);
 }
 function render(){
-  const pageEntry=[...model.entries.values()].find(e=>typeof e.value==='object'&&e.value.kind==='studyPage');
+  const selectedPage=activeEntry();
+  const pageEntry=selectedPage?.op==='reviewPage'?selectedPage:[...model.entries.values()].find(e=>typeof e.value==='object'&&e.value.kind==='studyPage');
   const page=pageEntry?.value;
   const review=$('#review');
   $('#review-toggle').hidden=!page;
@@ -238,15 +250,19 @@ function render(){
   const generated=e?.value&&typeof e.value==='object'&&e.value.kind==='panels'?e.value:undefined;
   const entryList=[...model.entries.values()];
   list.replaceChildren();
-  const guided=grids(model).length>0, simple=guided&&!showDefinitions;
-  $('#index-label').textContent=guided?'Façade':'Model';
-  $('#definitions').hidden=!guided;
+  const guided=grids(model).length>0, simple=guided&&!showDefinitions&&demoMode!=='examples';
+  $('#index-label').textContent=demoMode==='examples'?'Explorer':guided?'Façade':'Model';
+  $('#definitions').hidden=!guided||demoMode==='examples';
   $('#definitions').setAttribute('aria-pressed',String(showDefinitions));
   $('#definitions').textContent=showDefinitions?'Simple list':'All definitions';
   const names=picking?entryList.filter(x=>picking!.names.has(x.name)):
     simple?Object.keys(steps).flatMap(op=>entryList.filter(x=>x.op===op)):
     entryList.filter(x=>x.def||x.args[0].target===undefined);
+  const sectionStarts=demoMode==='examples'&&!picking?[...model.source.matchAll(/^\/\/ (0[1-4] - .*)$/gm)]:[];
+  let sectionIndex=-1;
   for(const item of names){
+    const section=sectionStarts.findLastIndex(m=>(m.index??0)<item.from);
+    if(section>=0&&section!==sectionIndex){sectionIndex=section;list.append(mk('div',sectionStarts[section][1],'explorer-group'));}
     const b=button('',()=>choose({name:item.name}),'entry');
     b.setAttribute('aria-label',item.name+' '+kind(item.value));
     b.setAttribute('role','option');b.setAttribute('aria-selected',String(item.name===e?.name));
@@ -255,13 +271,15 @@ function render(){
     else b.append(mk('span',item.name,'id'),mk('span',kind(item.value),'kind'));
     list.append(b);
   }
-  inspector.replaceChildren();inspector.append(mk('div',picking?'Pick an input':'Inspector','caps'));
-  if(!e){inspector.append(mk('p','No definitions yet. Use Commands or edit the source.','quiet'));}
-  if(e){
+  inspector.replaceChildren();inspector.append(mk('div',commandDraft?'Creating':picking?'Pick an input':'Inspector','caps'));
+  if(commandDraft){renderCommandForm();}
+  else if(!e){inspector.append(mk('p','No definitions yet. Use Commands or edit the source.','quiet'));}
+  if(e&&!commandDraft){
     const role=typeof e.value==='object'&&e.value.kind==='studyParts'
       ? e.value.pieces.find(p=>p.id===selection.member)?.role : undefined;
     inspector.append(mk('h2',simple?(role?partLabels[role]:steps[e.op??'']??e.name):e.name));
     if(!simple)inspector.append(mk('p',e.def?'Made by '+e.def.label:e.args[0].target?'Named reference':'Source value','quiet'));
+
     if(simple&&e.op==='assemble'){
       inspector.append(mk('p','Select a part in 3D to inspect it. To change the façade, choose Grid, Panel types or Fin rule.','quiet'));
       inspector.append(mk('p','Orange fins come from a rule and hand-picked edges. Review opens the flatness sheet.','quiet'));
@@ -354,35 +372,8 @@ function render(){
     }
     e.args.forEach((a,i)=>{
       if(simple&&showInputsFor!==e.name&&(a.target||((e.op==='opaqueFaces'||e.op==='pickEdges')&&i>0)))return;
-      const port=e.def?portFor(e.def,i):undefined,label=port?.label??'Value';
-      const row=mk('div','','port');row.append(mk('span',label));
-      const inputValue=a.target?model.entries.get(a.target)?.value:e.def?undefined:e.value;
-      if(e.op==='edgeRule'&&i===1&&!a.target){
-        const select=mk('select');select.setAttribute('aria-label','Rule');
-        for(const [name,label] of [['none','None'],['primary','Primary vertical edges'],['all','All vertical edges']]){
-          const option=mk('option',label);option.value=name;select.append(option);
-        }
-        select.value=a.text.slice(1,-1);select.disabled=!valid;
-        select.onchange=()=>commit([replace(a,JSON.stringify(select.value))],e.name);row.append(select);
-      }else if(a.target){
-        const follow=button(a.target,()=>choose({name:a.target!}),'reference id');
-        follow.setAttribute('aria-label','Follow '+label+' '+a.target);row.append(follow);
-      }else if(port?.kinds.every(k=>k==='number'||k==='string')||typeof inputValue!=='object'){
-        const f=mk('input');const numeric=port?port.kinds.includes('number')&&typeof port.fallback!=='string':typeof inputValue==='number';
-        f.type=numeric?'number':'text';f.step='any';
-        f.value=numeric?a.text.replaceAll('_','').replace(/^-\s+/,'-'):(a.text.startsWith('"')||a.text.startsWith("'")?a.text.slice(1,-1):a.text);
-        f.setAttribute('aria-label',label);f.disabled=!valid;
-        const apply=()=>{
-          if(numeric&&(!f.value.trim()||!Number.isFinite(Number(f.value)))){f.value=a.text;return;}
-          if(!commit([replace(a,numeric?numberText(Number(f.value)):JSON.stringify(f.value))],e.name))f.value=numeric?a.text:f.defaultValue;
-        };
-        f.defaultValue=f.value;f.addEventListener('change',apply);f.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();f.blur();}});
-        row.append(f);
-      }else row.append(mk('span',a.text,'id'));
-      if(port?.pick||a.target&&port){
-        const b=button('Pick',()=>startRewire(e,i),'pick');b.disabled=!valid||Boolean(picking);b.setAttribute('aria-label','Pick source for '+label);row.append(b);
-      }
-      inspector.append(row);
+      const port=e.def?portFor(e.def,i):undefined;
+      renderInputPort(inspector,port,port?.label??'Value',a.text,i,e);
     });
     if(e.op==='panelize'){
       const add=button('New depth field…',()=>openCommands({name:e.name,index:1}));
@@ -396,12 +387,16 @@ function render(){
     }else if(e.op==='intersection')inspector.append(mk('p','Derived geometry. Follow a plane input to change it.','quiet'));
     inspector.append(button('Show in source',()=>{if(valid)revealSource(e);else showSource(true);}));
   }
-  $('#pickbar').hidden=!picking&&!memberPick;
+  $('#pickbar').hidden=!picking&&!memberPick&&!commandDraft;
   $('#apply-members').hidden=!memberPick;
   if(memberPick)$('#pick-text').textContent=(memberPick.mode==='faceSet'?'Pick opaque faces':'Pick vertical edges')+' · '+memberPick.ids.size+' selected';
-  if(picking)$('#pick-text').textContent=picking.prompt+' · click in the scene or Model list';
+  if(picking)$('#pick-text').textContent=picking.prompt+' · click in the scene or Explorer';
+  if(commandDraft&&picking?.point)$('#pick-text').textContent+='; or click empty ground to create a point.';
+  if(commandDraft&&!picking)$('#pick-text').textContent=ops[commandDraft.op].label+' - set inputs in Inspector, then Apply.';
+  $('#cancel-pick').textContent=commandDraft?'Cancel command':'Cancel';
   $('#hint').textContent=activeHandle===undefined?'Click a shape to inspect it. Drag empty space to orbit.':'Drag the gizmo to edit its source input. Esc cancels.';
-  showModelScene(model);liveScene?.useGizmo(valid&&!picking&&!memberPick&&activeHandle!==undefined?rules[activeHandle]:undefined);
+  if(commandDraft)showDraftPreview();else showModelScene(model);
+  liveScene?.useGizmo(valid&&!commandDraft&&!picking&&!memberPick&&activeHandle!==undefined?rules[activeHandle]:undefined);
 }
 function onDrag(phase:'start'|'preview'|'end'|'cancel',p:V,d:V){
   if(phase==='cancel'){dragStart=undefined;showModelScene(model);return;}
@@ -417,42 +412,160 @@ function onDrag(phase:'start'|'preview'|'end'|'cancel',p:V,d:V){
     dragStart=undefined;if(!dragMoved||!commit(edits,selection.name))render();
   }
 }
-try{liveScene=makeViewport(viewHost,choose,setHandle,onDrag);}
+try{liveScene=makeViewport(viewHost,choose,setHandle,onDrag,p=>{if(commandDraft&&picking?.point)createDraftPoint(p);});}
 catch{viewHost.prepend(mk('p','This browser could not start WebGL. The source and inspector are still usable.','viewport-hint'));}
 
-function continueCommand(){
-  const draft=commandDraft;if(!draft)return;
-  const def=ops[draft.op];
-  while(draft.index<def.inputs.length&&draft.args[draft.index]!==undefined)draft.index++;
-  if(draft.index>=def.inputs.length){
-    commandDraft=undefined;picking=undefined;
-    const target=draft.bind?model.entries.get(draft.bind.name):undefined;
-    const {name,edit}=addDeclaration(model,draft.op,draft.args as string[],target);
-    if(target&&draft.bind)commit([edit,replace(target.args[draft.bind.index],name)],target.name);
-    else commit([edit],name);
-    render();return;
+function setCommands(show:boolean){
+  palette.hidden=!show;$('#command').setAttribute('aria-expanded',String(show));
+  $('#stage').classList.toggle('no-commands',!show);
+}
+function setInspector(show:boolean){
+  $('#model-sidebar').hidden=!show;$('#inspector-toggle').setAttribute('aria-expanded',String(show));
+  $('#stage').classList.toggle('no-inspector',!show);
+}
+function loadGallery(){
+  paletteBind=undefined;filter.value='';loadSource(gallerySource,false,'examples');
+  selection={name:'span'};render();filterCommands();liveScene?.frameAll();
+}
+function draftWithPoints(d:CommandDraft){
+  const declared=[...d.points].map(([name,p])=>'const '+name+' = point('+p.map(numberText).join(', ')+');\n').join('');
+  return declared?parse(model.source+'\n'+declared):model;
+}
+function candidatesFor(kinds:import('./geometry.ts').Kind[],bind?:Bind){
+  const m=commandDraft?draftWithPoints(commandDraft):model;
+  return [...m.entries.values()].filter(e=>e.name!==bind?.name&&kinds.includes(kind(e.value)));
+}
+function commandEdits(d:CommandDraft){
+  const target=d.bind?model.entries.get(d.bind.name):undefined;
+  const {name,edit}=addDeclaration(model,d.op,d.args as string[],target);
+  const points=[...d.points].filter(([key])=>d.args.includes(key)).map(([key,p])=>'const '+key+' = point('+p.map(numberText).join(', ')+');\n').join('');
+  const insertion={...edit,insert:(points?'\n'+points:'')+edit.insert};
+  return {name,next:target?.name??name,edits:target&&d.bind?[insertion,replace(target.args[d.bind.index],name)]:[insertion]};
+}
+function showDraftPreview(){
+  const d=commandDraft;if(!d)return;
+  let preview=draftWithPoints(d), pick:Pick=selection,ready=false;
+  if(d.args.every(a=>a!==undefined&&a.trim())){
+    try{const {name,edits}=commandEdits(d);preview=parse(spliceSource(model.source,edits));pick={name};ready=true;}
+    catch{/* Invalid or incomplete draft never changes the committed scene. */}
   }
-  const index=draft.index,port=def.inputs[index];
-  const names=new Set([...model.entries.values()].filter(e=>port.kinds.includes(kind(e.value))).map(e=>e.name));
-  if(!names.size){commandDraft=undefined;picking=undefined;render();notice('No '+port.kinds.join(' or ')+' available for '+port.label+'.',true);return;}
-  picking={prompt:def.label+' · pick '+port.label.toLowerCase(),names,apply:name=>{
-    draft.args[index]=name;draft.index++;continueCommand();
-  }};
-  render();
+  if(!picking&&ready)$('#pick-text').textContent=ops[d.op].label+' - Preview ready. Apply to create or edit the inputs.';
+  showModelScene(preview,[],pick);
+}
+function nextCommandInput(){
+  const d=commandDraft;if(!d)return;
+  const i=d.args.findIndex((arg,i)=>arg===undefined&&portFor(ops[d.op],i)?.pick);
+  if(i>=0)commandPick(i,false);else picking=undefined;
 }
 function startCommand(op:string,bind?:Bind){
-  memberPick=undefined;
+  memberPick=undefined;picking=undefined;activeHandle=undefined;reviewOpen=false;
   if(!valid){notice('Fix the source error before making viewport edits.',true);return;}
-  const args=ops[op].inputs.map(a=>a.fallback===undefined?undefined:JSON.stringify(a.fallback));
-  const e=activeEntry(),first=ops[op].inputs.findIndex((p,i)=>p.pick&&args[i]===undefined);
-  if(e&&first!==-1&&ops[op].inputs[first].kinds.includes(kind(e.value)))args[first]=e.name;
-  activeHandle=undefined;commandDraft={op,args,index:0,bind};continueCommand();
+  const def=ops[op],args=def.inputs.map(p=>p.fallback===undefined?undefined:JSON.stringify(p.fallback));
+  if(op==='point'){const e=activeEntry();if(e&&typeof e.value==='object'&&e.value.kind==='point')args[0]=numberText(e.value.p[0]+1);}
+  commandDraft={op,args,bind,points:new Map()};setInspector(true);nextCommandInput();render();filterCommands();
 }
-const actions:{label:string,tag:string,run:()=>void}[]=[
-  {label:'Open model source…',tag:'File',run:()=>$<HTMLInputElement>('#open-file').click()},
+function cancelCommand(){
+  commandDraft=undefined;picking=undefined;paletteBind=undefined;render();filterCommands();
+}
+function setDraftArg(i:number,value:string|undefined,advance=true){
+  const d=commandDraft;if(!d)return;
+  d.args[i]=value;d.error=undefined;
+  if(advance&&picking?.index===i){picking=undefined;nextCommandInput();}
+}
+function commandPick(i:number,redraw=true){
+  const d=commandDraft;if(!d)return;
+  const port=i>=0?portFor(ops[d.op],i)!:undefined;
+  const names=new Set(port?candidatesFor(port.kinds,d.bind).map(x=>x.name):[]);
+  setInspector(true);
+  picking={prompt:ops[d.op].label+' - '+(port?'pick '+port.label:'pick location on ground'),names,index:i,
+    point:i<0||Boolean(port?.kinds.includes('point')),
+    apply:name=>{if(commandDraft!==d)return;setDraftArg(i,name,false);nextCommandInput();}
+  };
+  if(redraw)render();
+}
+function createDraftPoint(p:V){
+  const d=commandDraft,i=picking?.index;if(!d||i===undefined)return;
+  if(i<0){d.args=p.map(numberText);picking=undefined;render();return;}
+  let n=1,name='point'+n;
+  while(model.entries.has(name)||d.points.has(name))name='point'+(++n);
+  d.points.set(name,p);setDraftArg(i,name,false);picking=undefined;nextCommandInput();render();
+}
+function applyCommand(){
+  const d=commandDraft;if(!d||!valid)return;
+  if(d.args.some(a=>a===undefined||!a.trim())){d.error='Choose or enter every input before applying.';render();return;}
+  const {name,next,edits}=commandEdits(d);
+  try{parse(spliceSource(model.source,edits));}
+  catch(e){d.error=e instanceof Error?e.message:String(e);render();return;}
+  commandDraft=undefined;picking=undefined;paletteBind=undefined;
+  if(commit(edits,next)){notice('Created '+name+'.');}
+  render();filterCommands();
+}
+const enumOptions:Record<string,[string,string][]>={Orientation:[['XY','XY'],['XZ','XZ'],['YZ','YZ']],Rule:[['none','None'],['primary','Primary vertical edges'],['all','All vertical edges']],Camera:[['front','front'],['axon','axon']],Colors:[['material','material'],['type','type'],['flatness','flatness']]};
+// Both creation and editing render the same port rows. Only their write target differs.
+function renderInputPort(host:HTMLElement,port:Input|undefined,label:string,value:string|undefined,i:number,e?:Entry){
+  const d=e?undefined:commandDraft;
+  const target=e?e.args[i]?.target:value&&candidatesFor(port?.kinds??[],d?.bind).some(x=>x.name===value)?value:undefined;
+  const row=mk('div','','port');row.dataset.port=label;
+  if(d&&picking?.index===i)row.classList.add('active-port');
+  row.append(mk('span',label));
+  const literal=port?port.kinds.some(k=>k==='number'||k==='string'):typeof e?.value!=='object';
+  const opts=port?candidatesFor(port.kinds,d?.bind):[];
+  const write=(arg:string|undefined)=>{if(d){setDraftArg(i,arg);render();}else if(arg!==undefined&&e)commit([replace(e.args[i],arg)],e.name);};
+  const chooseReference=Boolean(d&&port&&(port.pick||!literal||opts.length));
+  if(chooseReference){
+    const select=mk('select');select.setAttribute('aria-label','Command input '+label);
+    const option=(v:string,name:string)=>{const item=mk('option',name);item.value=v;select.append(item);};
+    option('','Choose '+port!.kinds.join(' / '));if(literal)option('@literal','Enter a value');
+    opts.forEach(x=>option(x.name,x.name+' ('+kind(x.value)+')'));
+    select.value=target??(literal&&value!==undefined?'@literal':'');
+    select.onchange=()=>write(select.value==='@literal'?JSON.stringify(port!.fallback??(port!.kinds.includes('number')?0:'')):select.value||undefined);
+    row.append(select);
+    if(!opts.length&&!literal)row.append(mk('small',port!.kinds.includes('point')?'Pick empty ground to create a point.':'No compatible input yet. Create one first.','quiet port-help'));
+  }else if(e&&target){
+    const follow=button(target,()=>choose({name:target}),'reference id');follow.setAttribute('aria-label','Follow '+label+' '+target);row.append(follow);
+  }
+  if(literal&&!target&&(!chooseReference||value!==undefined)){
+    const numeric=port?port.kinds.includes('number')&&typeof port.fallback!=='string':typeof e?.value==='number';
+    const options=enumOptions[label];let f:HTMLInputElement|HTMLSelectElement;
+    if(options){f=mk('select');for(const [v,t] of options){const item=mk('option',t);item.value=v;f.append(item);}}
+    else {f=mk('input');f.type=numeric?'number':'text';f.step='any';}
+    try{f.value=numeric?(value??'').replaceAll('_','').replace(/^-\s+/,'-'):JSON.parse(value??'""');}catch{f.value=(value??'').replace(/^['"]|['"]$/g,'');}
+    f.setAttribute('aria-label',d?(chooseReference?'Command value ':'Command input ')+label:label);
+    f.disabled=!valid;if(chooseReference)f.classList.add('port-literal');
+    const val=()=>numeric?(f.value.trim()&&Number.isFinite(Number(f.value))?numberText(Number(f.value)):undefined):JSON.stringify(f.value);
+    if(d)f.oninput=()=>{setDraftArg(i,val(),false);showDraftPreview();};
+    else {
+      const original=f.value;
+      f.addEventListener('change',()=>{const arg=val();if(arg===undefined){f.value=original;return;}write(arg);});
+      f.addEventListener('keydown',ev=>{if((ev as KeyboardEvent).key==='Enter'){ev.preventDefault();f.blur();}});
+    }
+    row.append(f);
+  }
+  if(port&&(port.pick||target||d&&opts.length)){
+    const b=button('Pick',()=>d?commandPick(i):startRewire(e!,i),'pick');b.disabled=!valid||!opts.length&&!port.kinds.includes('point');
+    b.setAttribute('aria-label',(d?'Pick command input ':'Pick source for ')+label);row.append(b);
+  }
+  if(d&&i>=ops[d.op].inputs.length)row.append(button('Remove',()=>{d.args.splice(i,1);picking=undefined;nextCommandInput();render();}));
+  host.append(row);
+}
+function renderCommandForm(){
+  const d=commandDraft;if(!d)return;
+  const host=mk('div','','command-form');host.id='command-form';inspector.append(host);
+  const def=ops[d.op];host.append(mk('h2',def.label),mk('p','New construct - not saved until Apply. Pick an input or choose its name.','quiet'));
+  if(d.op==='point')host.append(button('Pick location',()=>commandPick(-1)));
+  d.args.forEach((arg,i)=>{const port=portFor(def,i)!;renderInputPort(host,port,port.label,arg,i);});
+  if(def.extra)host.append(button('Add '+def.extra.label,()=>{d.args.push(def.extra!.fallback===undefined?undefined:JSON.stringify(def.extra!.fallback));nextCommandInput();render();}));
+  if(d.error)host.append(mk('p',d.error,'error command-error'));
+  const controls=mk('div','','command-controls');
+  const apply=button('Apply',applyCommand,'primary');apply.disabled=!valid;controls.append(apply,button('Cancel command',cancelCommand));host.append(controls);
+}
+
+const actions:{label:string,tag:string,op?:string,run:()=>void}[]=[
+  ...exampleOrder.map(op=>({label:ops[op].label,tag:ops[op].group,op,run:()=>startCommand(op)})),
+  ...Object.entries(ops).filter(([op])=>!exampleOrder.includes(op as typeof exampleOrder[number])).map(([op,def])=>({label:def.label,tag:def.group,op,run:()=>startCommand(op)})),
+  {label:'Open model source.',tag:'File',run:()=>$<HTMLInputElement>('#open-file').click()},
   {label:'Download model source',tag:'File',run:fileSave},
-  {label:'Frame demo',tag:'View',run:()=>liveScene?.frame($<HTMLSelectElement>('#demo').value!=='lines',grids(model).length>0)},
-  ...Object.entries(ops).map(([op,def])=>({label:def.label,tag:def.group,run:()=>startCommand(op)}))
+  {label:'Frame demo',tag:'View',run:()=>demoMode==='examples'?liveScene?.frameAll():liveScene?.frame($<HTMLSelectElement>('#demo').value!=='lines',grids(model).length>0)}
 ];
 function filterCommands(){
   const q=filter.value.toLowerCase().trim(),choices=$('#choices');choices.replaceChildren();
@@ -460,24 +573,44 @@ function filterCommands(){
     label:ops[op].label,tag:'Depth field',run:()=>startCommand(op,paletteBind)
   })):actions;
   for(const action of available.filter(a=>(a.label+' '+a.tag).toLowerCase().includes(q))){
-    const b=button('',()=>{palette.close();action.run();});
+    const b=button('',()=>action.run());
     b.append(mk('span',action.label),mk('span',action.tag,'kind'));choices.append(b);
   }
   if(!choices.children.length)choices.append(mk('p','No commands match.','quiet'));
 }
 function openCommands(bind?:Bind){
-  if(palette.open)return;
-  paletteBind=bind;filter.value='';filterCommands();palette.showModal();filter.focus();
+  commandDraft=undefined;picking=undefined;paletteBind=bind;filter.value='';
+  setCommands(true);filterCommands();render();filter.focus();
 }
 filter.oninput=filterCommands;
 filter.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$<HTMLButtonElement>('#choices button')?.click();}};
+$('#inspector-toggle').onclick=()=>setInspector(Boolean($('#model-sidebar').hidden));
+function splitter(id:string,axis:'x'|'y',initial:()=>number,apply:(n:number)=>void,direction=1){
+  const bar=$(id);
+  let start=0,original=0;
+  bar.addEventListener('pointerdown',e=>{e.preventDefault();start=axis==='x'?e.clientX:e.clientY;original=initial();bar.setPointerCapture(e.pointerId);});
+  bar.addEventListener('pointermove',e=>{if(bar.hasPointerCapture(e.pointerId))apply(original+direction*((axis==='x'?e.clientX:e.clientY)-start));});
+  bar.addEventListener('keydown',e=>{
+    const key=axis==='x'?(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0):(e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0);
+    if(key){e.preventDefault();apply(initial()+key*direction*20);}
+  });
+}
+const stage=$('#stage'), sidebar=$('#model-sidebar'), sceneColumn=$('.scene-column');
+const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+splitter('#left-resize','x',()=>palette.clientWidth,n=>stage.style.setProperty('--left-size',clamp(n,155,Math.min(440,stage.clientWidth*.42))+'px'));
+splitter('#right-resize','x',()=>sidebar.clientWidth,n=>stage.style.setProperty('--right-size',clamp(n,200,Math.min(520,stage.clientWidth*.48))+'px'),-1);
+splitter('#source-resize','y',()=>sourceHost.clientHeight,n=>{sceneColumn.style.setProperty('--source-size',clamp(n,85,sceneColumn.clientHeight*.72)+'px');editor.requestMeasure();},-1);
+splitter('#explorer-resize','y',()=>$('.index').clientHeight,n=>sidebar.style.setProperty('--explorer-size',clamp(n,75,sidebar.clientHeight-100)+'px'));
+
 $('#review-toggle').onclick=()=>{reviewOpen=!reviewOpen;activeHandle=undefined;memberPick=undefined;picking=undefined;commandDraft=undefined;render();};
 $('#definitions').onclick=()=>{showDefinitions=!showDefinitions;render();};
 $('#source-toggle').onclick=()=>showSource(Boolean(sourceHost.hidden));
-$('#command').onclick=()=>openCommands();$('#undo').onclick=()=>undo(editor);$('#redo').onclick=()=>redo(editor);
+$('#command').onclick=()=>setCommands(Boolean(palette.hidden));$('#undo').onclick=()=>undo(editor);$('#redo').onclick=()=>redo(editor);
 $<HTMLSelectElement>('#demo').onchange=()=>{
   const demo=$<HTMLSelectElement>('#demo').value,facade=demo!=='lines';
-  loadSource(demo==='guided'?studySeed:facade?facadeSource:lineSource,facade);
+  if(demo==='examples'){loadGallery();return;}
+  paletteBind=undefined;filter.value='';
+  loadSource(demo==='guided'?studySeed:facade?facadeSource:lineSource,facade,demo);filterCommands();
   if(facade&&demo!=='guided'){selection={name:'panels'};render();}
   notice('Opened '+(facade?'façade':'geometry')+' study · undo to restore the previous source');
 };
@@ -486,7 +619,7 @@ $('#apply-members').onclick=()=>{
   const e=model.entries.get(memberPick.name),ids=[...memberPick.ids];memberPick=undefined;
   if(e)storeMembers(e,ids);render();
 };
-$('#cancel-pick').onclick=()=>{picking=undefined;memberPick=undefined;commandDraft=undefined;render();};
+$('#cancel-pick').onclick=()=>{if(commandDraft){cancelCommand();return;}picking=undefined;memberPick=undefined;render();};
 $<HTMLInputElement>('#open-file').onchange=async(e)=>{
   const file=(e.target as HTMLInputElement).files?.[0];if(!file)return;
   (e.target as HTMLInputElement).value='';
@@ -494,9 +627,9 @@ $<HTMLInputElement>('#open-file').onchange=async(e)=>{
   try{loadSource(await file.text());}catch{notice('Could not read the selected source file.',true);}
 };
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!palette.open){liveScene?.cancel();picking=undefined;memberPick=undefined;commandDraft=undefined;render();}
+  if(e.key==='Escape'){liveScene?.cancel();picking=undefined;memberPick=undefined;cancelCommand();}
   const typed=(e.target as HTMLElement)?.closest('input,select,textarea,[contenteditable]');
-  if((e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey||!typed))&&!palette.open){e.preventDefault();openCommands();}
+  if((e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey||!typed)) ){e.preventDefault();setCommands(true);filter.focus();}
   if(!typed&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();if(e.shiftKey)redo(editor);else undo(editor);
   }
@@ -509,5 +642,6 @@ function theme(){
 }
 media.addEventListener('change',theme);window.addEventListener('testlab:themechange',theme);
 theme();
-if(new URLSearchParams(location.search).get('study')==='guided')loadSource(studySeed,true);
-else refresh();
+if(new URLSearchParams(location.search).get('study')==='guided'){loadSource(studySeed,true,'guided');filterCommands();}
+else loadGallery();
+if(matchMedia('(max-width: 720px)').matches&&demoMode!=='examples')setCommands(false);

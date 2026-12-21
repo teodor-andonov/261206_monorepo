@@ -11,22 +11,26 @@ export function studyMarks(m:Model,selected:StudyPick|undefined,opts:StudyFocus,
   const marks:Mark[]=[];
   const group=grids(m);
   const index=group.find(({name})=>name===selected?.name)??group[0];
-  if(!index)return marks;
+  const loft=index?.grid.loft??[...m.entries.values()].map(e=>e.value).find((v):v is import('./study.ts').Loft=>typeof v==='object'&&v.kind==='loft');
+  const selectedSet=m.entries.get(selected?.name??'')?.value;
+  const setGuides=typeof selectedSet==='object'&&(selectedSet.kind==='baySet'||selectedSet.kind==='divisionSet')?new Set(selectedSet.items.map(g=>g.name)):undefined;
   function mark(pick:StudyPick,points:V[],shape:Mark['shape'],color:number,opacity=1,label?:string){
     marks.push({pick,points,shape,color:selected?.name===pick.name&&selected.member===pick.member?0x438dff:color,opacity,label});
   }
+  const gridLofts=new Set([...m.entries.values()].filter(e=>e.op==='guideGrid').map(e=>e.args[0].target));
+  const usedRails=new Set([...m.entries.values()].filter(e=>gridLofts.has(e.name)).flatMap(e=>e.args.map(a=>a.target)));
   for(const e of m.entries.values()){
     const v=e.value;if(typeof v!=='object')continue;
-    if(v.kind==='rail'&&(opts.guides||selected?.name===e.name||picking?.has(e.name)))mark({name:e.name},railPath(v),'line',0xc46a36,1,e.name);
-    if(v.kind==='loft'&&(picking?.has(e.name)||selected?.name===e.name)){
+    if(v.kind==='rail'&&(!index||!usedRails.has(e.name)||opts.guides||selected?.name===e.name||picking?.has(e.name)))mark({name:e.name},railPath(v),'line',0xc46a36,1,e.name);
+    if(v.kind==='loft'&&(!index||!gridLofts.has(e.name)||picking?.has(e.name)||selected?.name===e.name)){
       for(let i=0;i<32;i++){
         const a=i/32,b=(i+1)/32;
         mark({name:e.name},[onLoft(v,a,0),onLoft(v,b,0),onLoft(v,b,1),onLoft(v,a,1)],'face',0x8a9cbd,.16);
       }
     }
-    if((v.kind==='bayGuide'||v.kind==='divisionGuide')&&(picking?.has(e.name)||selected?.name===e.name||opts.guides&&
-      [...index.grid.bays,...index.grid.divisions].some(g=>g.name===e.name))){
-      mark({name:e.name},guidePath(index.grid.loft,v),'line',v.kind==='bayGuide'?0x3a8d80:0xcc8640,.8,selected?.name===e.name?e.name:undefined);
+    if((v.kind==='bayGuide'||v.kind==='divisionGuide')&&loft&&(picking?.has(e.name)||selected?.name===e.name||setGuides?.has(e.name)||opts.guides&&
+      [...(index?.grid.bays??[]),...(index?.grid.divisions??[])].some(g=>g.name===e.name))){
+      mark({name:e.name},guidePath(loft,v),'line',v.kind==='bayGuide'?0x3a8d80:0xcc8640,.8,selected?.name===e.name?e.name:undefined);
     }
   }
   const components=[...m.entries.values()].filter(e=>typeof e.value==='object'&&e.value.kind==='studyParts');

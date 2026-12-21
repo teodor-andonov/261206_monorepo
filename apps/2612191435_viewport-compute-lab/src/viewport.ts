@@ -11,7 +11,7 @@ const v=(p:V)=>new T.Vector3(...p);
 function points(ps:V[]){return new T.BufferGeometry().setFromPoints(ps.map(v));}
 
 export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:(i:number)=>void,
-  drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void){
+  drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void,onGround?:(p:V)=>void){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.domElement.setAttribute('aria-label','Interactive 3D viewport');
@@ -34,7 +34,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
   const targets:T.Object3D[]=[];
   const tempColor=new T.Color();
   let color={background:0x141820,text:0xe0e9fa,muted:0x8b98ac};
-  let labelData:{point:T.Vector3,element:HTMLElement}[]=[];
+  let labelData:{point:T.Vector3,element:HTMLElement,nearOnly:boolean}[]=[];
   let isDragging=false,swallowUntil=0,active:Gizmo|undefined;
   let down:{x:number,y:number}|undefined;
   let candidates:Set<string>|undefined;
@@ -64,7 +64,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
       ??hits.find(h=>h.object.userData.priority===2)
       ??hits.find(h=>h.object.userData.priority===1)
       ??hits[0];
-    if(!chosen)return;
+    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());if(point)onGround(point.toArray());}return;}
     const hit=chosen.object.userData.hit as Hit;
     if(hit.handle!==undefined)onHandle(hit.handle);
     else onPick({name:hit.name,member:hit.member,cell:chosen.object.userData.panelBatch&&chosen.faceIndex!=null?Math.floor(chosen.faceIndex/10):hit.cell});
@@ -76,9 +76,9 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
   function put(obj:T.Object3D,hit?:Hit,priority=0,container=content){
     container.add(obj);if(hit){obj.userData={hit,priority};targets.push(obj);}return obj;
   }
-  function label(text:string,position:V,selected=false){
+  function label(text:string,position:V,selected=false,nearOnly=false){
     const span=document.createElement('span');span.textContent=text;span.classList.toggle('strong',selected);
-    labels.append(span);labelData.push({point:v(position),element:span});
+    labels.append(span);labelData.push({point:v(position),element:span,nearOnly});
   }
   function dot(p:V,c:number,hit:Hit,r=0.085,group=content){
     const mesh=new T.Mesh(new T.SphereGeometry(r,12,8),new T.MeshBasicMaterial({color:c,depthTest:group!==decorations}));
@@ -132,6 +132,10 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
     candidates=picking;
     clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
     const all=[...model.entries.values()];
+    const gallery=model.source.startsWith('// Command examples - one editable model');
+    const loftNames=new Set(all.filter(e=>e.op==='guideGrid').map(e=>e.args[0].target));
+    const rails=new Set(all.filter(e=>loftNames.has(e.name)).flatMap(e=>e.args.map(a=>a.target)));
+    const railPoints=new Set(all.filter(e=>rails.has(e.name)).flatMap(e=>e.args.map(a=>a.target)));
     const guideStudy=all.some(e=>e.op==='guideGrid');
     const hasPanels=all.some(e=>typeof e.value==='object'&&e.value.kind==='panels');
     const hasGrid=all.some(e=>typeof e.value==='object'&&e.value.kind==='grid');
@@ -141,12 +145,18 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
       if(typeof g!=='object')continue;
       const selected=pick?.name===e.name,related=inputs.has(e.name),candidate=picking?.has(e.name);
       const c=selected?blue:candidate?amber:related?teal:color.text;
-      if(g.kind==='point'&&(!guideStudy||selected||candidate||study?.guides)){
-        dot(g.p,c,hit,selected||candidate?0.112:0.083);label(e.name,plus(g.p,[0,0.18,0]),selected||!!candidate);
+      if(g.kind==='point'&&(!guideStudy||!railPoints.has(e.name)||selected||candidate||study?.guides)){
+        dot(g.p,c,hit,selected||candidate?0.112:0.083);label(e.name,plus(g.p,[0,0.18,0]),selected||!!candidate,gallery&&!selected);
+      }
+      if(g.kind==='vector'&&selected){
+        const consumer=all.find(x=>x.op==='vectorLine'&&x.args[1].target===e.name);
+        const base=consumer?.args[0].target?model.entries.get(consumer.args[0].target)?.value:undefined;
+        const origin:V=typeof base==='object'&&base.kind==='point'?base.p:[0,1,0],end=plus(origin,scale(g.p,2));
+        stroke([origin,end],c,hit);dot(end,c,hit,.08);label(e.name,plus(end,[0,.16,0]),true);
       }
       if(g.kind==='line'){
         stroke([g.a,g.b],e.op==='intersection'&&!selected?amber:c,hit);
-        const mid=scale(plus(g.a,g.b),0.5);label(e.name,plus(mid,[0,0.13,0]),selected);
+        const mid=scale(plus(g.a,g.b),0.5);label(e.name,plus(mid,[0,0.13,0]),selected,gallery&&!selected);
       }
       if(g.kind==='plane')quad(planeCorners(g),selected||related||candidate?c:color.muted,hit,selected?0.3:0.13,true);
       if(g.kind==='surface'){
@@ -163,7 +173,10 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
       if(m.shape==='line')stroke(m.points,m.color,m.pick,m.opacity);
       if(m.shape==='face')quad(m.points as Quad,m.color,m.pick,m.opacity);
       if(m.shape==='point')dot(m.points[0],m.color,m.pick,.045);
-      if(m.label)label(m.label,m.points[Math.floor(m.points.length/2)]);
+      if(m.label)label(m.label,m.points[Math.floor(m.points.length/2)],pick?.name===m.pick.name,gallery&&pick?.name!==m.pick.name);
+    }
+    if(gallery){
+      label('01 Lines and planes',[-12,5,1]);label('02 Rails and loft',[-5,4,-5]);label('03 Fields and arrays',[0,4.5,0]);label('04 Guide-driven facade',[12,5,0]);
     }
     rules.forEach((g,i)=>{
       if(i!==activeIndex && !picking)dot(g.position,g.mode==='length'?amber:teal,{name:pick!.name,handle:i},0.105,decorations);
@@ -201,13 +214,23 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
   renderer.setAnimationLoop(()=>{
     orbit.update();renderer.render(scene,camera);
     for(const a of labelData){const p=a.point.clone().project(camera);
-      a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1;
+      a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||a.nearOnly&&camera.position.distanceTo(orbit.target)>22;
       if(!a.element.hidden)a.element.style.transform='translate('+
         ((p.x+1)*host.clientWidth/2)+'px,'+((1-p.y)*host.clientHeight/2)+'px) translate(-50%, -100%)';
     }
   });
   theme();
-  return {draw,useGizmo,theme,cancel,frame(facade:boolean,wide=false){
+  return {draw,useGizmo,theme,cancel,frameAll(){
+    const box=new T.Box3().setFromObject(content);if(box.isEmpty())return;
+    const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
+    fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
+    const fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom);
+    const horizontal=2*Math.atan(Math.tan(fov/2)*camera.aspect);
+    const dist=Math.max(size.x/(2*Math.tan(horizontal/2)),size.y/(2*Math.tan(fov/2)),size.z)*1.22+4;
+    orbit.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(.09,.58,1).normalize(),dist);
+    grid.scale.setScalar(2);orbit.update();
+  },frame(facade:boolean,wide=false){
+    grid.scale.setScalar(1);
     fitWide=wide;
     if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     orbit.target.set(0,facade?1.75:1.4,0);
