@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
-import type {V,Quad,Primitive} from '../portable-project/runtime.ts';
+import type {V,Quad,Primitive} from '../portable-project/core.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
 export type Pick={name:string,cell?:number,member?:string};
 type Hit=Pick & {handle?:number};
@@ -17,12 +17,13 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   host.prepend(renderer.domElement);
   const labels=document.createElement('div');labels.className='labels';host.append(labels);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
+  camera.up.set(0,0,1);
   const orbit=new OrbitControls(camera,renderer.domElement);
   orbit.enableDamping=true;
-  orbit.target.set(0,1.4,0);
-  camera.position.set(6.7,5,10.4);
+  orbit.target.set(0,0,1.4);
+  camera.position.set(6.7,-10.4,5);
   orbit.update();
-  const grid=new T.GridHelper(26,26,0x404755,0x303744);scene.add(grid);
+  const grid=new T.GridHelper(26,26,0x404755,0x303744);grid.rotation.x=Math.PI/2;scene.add(grid);
   const content=new T.Group(), decorations=new T.Group();
   scene.add(content,decorations);
   const proxy=new T.Object3D();scene.add(proxy);
@@ -62,7 +63,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       ??hits.find(h=>h.object.userData.priority===2)
       ??hits.find(h=>h.object.userData.priority===1)
       ??hits[0];
-    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
+    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
     const hit=chosen.object.userData.hit as Hit;
     if(hit.handle!==undefined)onHandle(hit.handle);
     else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
@@ -107,7 +108,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   }
   function setCamera(preset:string){
     const target=orbit.target.clone(),distance=camera.position.distanceTo(target);
-    camera.position.copy(target).addScaledVector(preset==='front'?new T.Vector3(0,0,1):new T.Vector3(.09,.58,1).normalize(),distance);orbit.update();
+    camera.position.copy(target).addScaledVector(preset==='front'?new T.Vector3(0,-1,0):new T.Vector3(.09,-1,.58).normalize(),distance);orbit.update();
   }
   function useGizmo(g?:Gizmo){
     if(isDragging)return;
@@ -153,15 +154,15 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     const fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom);
     const horizontal=2*Math.atan(Math.tan(fov/2)*camera.aspect);
-    const dist=Math.max(size.x/(2*Math.tan(horizontal/2)),size.y/(2*Math.tan(fov/2)),size.z)*1.22+4;
-    orbit.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(.09,.58,1).normalize(),dist);
+    const dist=Math.max(size.x/(2*Math.tan(horizontal/2)),size.z/(2*Math.tan(fov/2)),size.y)*1.22+4;
+    orbit.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(.09,-1,.58).normalize(),dist);
     grid.scale.setScalar(2);orbit.update();
   },frame(facade:boolean,wide=false){
     grid.scale.setScalar(1);
     fitWide=wide;
     if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
-    orbit.target.set(0,facade?1.75:1.4,0);
-    camera.position.set(facade?5.7:6.7,facade?4.7:5,facade?10.8:10.4);
+    orbit.target.set(0,0,facade?1.75:1.4);
+    camera.position.set(facade?5.7:6.7,facade?-10.8:-10.4,facade?4.7:5);
     orbit.update();
   }};
 }

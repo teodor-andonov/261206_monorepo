@@ -1,27 +1,25 @@
-import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands} from './runtime.ts';
-import {vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands} from './commands.ts';
-import {makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands} from './recipes.ts';
+import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
-export const P1=point(-15,0.35,2);
-export const P2=point(-12.5,2,2);
-export const P3=point(-13,1.3,3.6);
-export const P4=point(-11,0.55,2.3);
-export const east=vector(1,0.5,-0.35);
+export const P1=point(-15,-2,0.35);
+export const P2=point(-12.5,-2,2);
+export const P3=point(-13,-3.6,1.3);
+export const P4=point(-11,-2.3,0.55);
+export const east=vector(1,0.35,0.5);
 export const sharedLine=line(P1,P2);
 export const brace=line(P3,P2);
 export const ray=vectorLine(P4,east,3.4);
-export const wallOrigin=point(-12,2,-1.4);
-export const floorOrigin=point(-11.6,1.25,-1.4);
-export const wall=plane(wallOrigin,"XY",5.6,3.5);
-export const datum=plane(floorOrigin,"XZ",4.2,2.6);
+export const wallOrigin=point(-12,1.4,2);
+export const floorOrigin=point(-11.6,1.4,1.25);
+export const wall=plane(wallOrigin,"XZ",5.6,3.5);
+export const datum=plane(floorOrigin,"XY",4.2,2.6);
 export const seam=intersection(wall,datum);
 // 02 – compatible curves, grid and per-member inputs.
 export const A = point(-2,0,0);
-export const B = point(0,0,0.7);
+export const B = point(0,-0.7,0);
 export const C = point(2,0,0);
-export const topOrigin = point(0,2,0);
-export const upperPlane = plane(topOrigin,"XZ",4,4);
-export const frontPlane = plane(topOrigin,"XY",4,4);
+export const topOrigin = point(0,0,2);
+export const upperPlane = plane(topOrigin,"XY",4,4);
+export const frontPlane = plane(topOrigin,"XZ",4,4);
 export const upper = intersection(upperPlane,frontPlane);
 export const lower = rail(A,B,C);
 export const span = line(A,C);
@@ -30,19 +28,19 @@ export const cells = grid(skin,[{"id":"left","at":0},{"id":"middle","at":0.5},{"
 export const panels = makePanels(cells,200,{});
 export const analysis = summarizePanels(panels,250);
 // 03 – surface subdivision, fields and generated panel arrays.
-export const fieldSkin=facade(6,3.6,1.2,0,-7);
+export const fieldSkin=facade(6,3.6,1.2,0,7);
 export const fieldCells=subdivide(fieldSkin,6,3);
-export const attractor=point(-2,1.3,-4);
+export const attractor=point(-2,4,1.3);
 export const distance=distanceField(attractor,5,.08,.55);
 export const gradient=gradientField(.08,.55);
 export const fieldPanels=panelize(fieldCells,distance);
 // 04 – guide-driven assembly and its analysis.
 export const lowA=point(7,0,0);
-export const lowB=point(12,0,-1.8);
+export const lowB=point(12,1.8,0);
 export const lowC=point(17,0,0);
-export const highA=point(7.35,3.4,-.42);
-export const highB=point(12.75,4.4,2.45);
-export const highC=point(16.85,3.65,.45);
+export const highA=point(7.35,.42,3.4);
+export const highB=point(12.75,-2.45,4.4);
+export const highC=point(16.85,-.45,3.65);
 export const lowRail=rail(lowA,lowB,lowC);
 export const highRail=rail(highA,highB,highC);
 export const guideSurface=loft(lowRail,highRail);
@@ -67,6 +65,20 @@ export const cap=capping(facadeGrid,.22);
 export const assembly=assemble(glazingParts,framingParts,pickedFins,ruleFins,cap);
 export const measurements=measureFlatness(glazingParts);
 export const assessment=assessFlatness(measurements,24);
+// 05 - additive transformations with explicit frames.
+export const trOrigin=point(-12,7,0);
+export const trX=point(-11,7,0);
+export const trY=point(-12,8,0);
+export const trPlane=planeFromPoints(trOrigin,trX,trY,2,2);
+export const trTargetOrigin=point(-7,8,1);
+export const trTarget=plane(trTargetOrigin,"XZ",2,2);
+export const trVector=vector(2,0,0);
+export const trLine=line(trOrigin,trY);
+export const moved=move([trLine],trVector);
+export const rotated=rotate([trLine],trPlane,45);
+export const scaled=scale([moved],trOrigin,1.5);
+export const oriented=orient([trLine],trPlane,trTarget);
+export const transformed=transform([trLine],trPlane,[0,3,0],[0,0,45],1.5);
 // Views and Pages are ordinary reusable named values.
 export const axonCamera=camera("axon");
 export const frontCamera=camera("front");
@@ -82,12 +94,13 @@ export const facadeAnalysis=studyView("assembly",assessment,frontCamera,"flatnes
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
 export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
-export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","assembly"];
+export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","assembly","trLine","moved","rotated","scaled","oriented","transformed"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
  "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis"],
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels"],
  "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","b0","b1","b2","b3","d0","d1","d2","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","framingParts","pickedFins","ruleFins","cap","assembly","measurements","assessment"],
+ "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],
  "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","slot1","slot2","facadeSheet"]
 };
-export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands];
+export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands,...transformCommands];

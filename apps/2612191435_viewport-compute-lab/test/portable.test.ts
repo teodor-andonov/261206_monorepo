@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {evaluate,type Files} from '../src/portable-eval.ts';
 const root=new URL('../portable-project/',import.meta.url);
-const files=Object.fromEntries(['runtime.ts','recipes.ts','commands.ts','project.ts','run.ts','package.json','README.md'].map(n=>[n,readFileSync(new URL(n,root),'utf8')])) as Files;
+const files=Object.fromEntries(['core.ts','commands.ts','project.ts','run.ts','package.json','README.md'].map(n=>[n,readFileSync(new URL(n,root),'utf8')])) as Files;
 test('ordinary module evaluates the same way outside the Lab and in its evaluator',()=>{
  const directory=mkdtempSync(join(tmpdir(),'compute-project-'));
  try{cpSync(root,directory,{recursive:true});const child=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8'});assert.equal(child.status,0,child.stderr);
@@ -30,7 +30,7 @@ test('every declared command has an executable spatial example; no hardcoded ope
  assert(model.values.assembly.members!.some(m=>m.kind==='mullion'));
  assert(model.values.assembly.members!.some(m=>m.kind==='transom'));
  assert(model.values.assembly.members!.some(m=>m.kind==='cap'));
- const moved=evaluate({...files,'project.ts':editArgument(files['project.ts'],'B',2,'1.5')});
+ const moved=evaluate({...files,'project.ts':editArgument(files['project.ts'],'B',1,'-1.5')});
  assert.notDeepEqual(moved.values.panels.members![1].geometry,model.values.panels.members![1].geometry);
  assert.notDeepEqual(moved.values.analysis.properties!.rows,model.values.analysis.properties!.rows);
 });
@@ -64,7 +64,26 @@ test('folder sync chooses a direction from two explicit baselines; paths remain 
  assert.equal(syncDirection({'project.ts':'b'},{'project.ts':'c','other.md':'keep'},base),'choose');
  assert(!safeProjectPath('../other.ts'));assert(!safeProjectPath('node_modules/x.ts'));assert(safeProjectPath('lib/extra.ts'));
  assert.throws(()=>validateProject({'project.ts':'x','../other.ts':'y'}));
- const nested={...files,'project.ts':"import {more} from './lib/extra.ts';\n"+files['project.ts']+"\nexport const extraPoint=more();",'lib/extra.ts':"import {point} from '../runtime.ts';export const more=()=>point(1,2,3);"};
+ const nested={...files,'project.ts':"import {more} from './lib/extra.ts';\n"+files['project.ts']+"\nexport const extraPoint=more();",'lib/extra.ts':"import {point} from '../core.ts';export const more=()=>point(1,2,3);"};
  assert.equal(evaluate(nested).values.extraPoint.properties!.z,3);
- assert.throws(()=>evaluate({'project.ts':"import {point} from '../runtime.ts';export const p=point(0,0,0);"}),/escapes project/);
+ assert.throws(()=>evaluate({'project.ts':"import {point} from '../core.ts';export const p=point(0,0,0);"}),/escapes project/);
 });
+
+import {point,line,plane,planeFromPoints,intersection,loft} from '../portable-project/core.ts';
+import {move,rotate,scale,orient,transform,vector} from '../portable-project/commands.ts';
+test('right handed frames and additive transforms preserve computational coordinates',()=>{
+ const origin=point(0,0,0),P=point(2,0,0),f=plane(origin,'XY',10,10);
+ const rotated=rotate([P],f,90) as typeof P;
+ const near=(a:number[],b:number[])=>a.forEach((n,i)=>assert(Math.abs(n-b[i])<1e-8));
+ near(rotated.p,[0,2,0]);near(P.p,[2,0,0]);near((scale(P,origin,2) as typeof P).p,[4,0,0]);
+ near((move([P],vector(0,0,3)) as typeof P).p,[2,0,3]);
+ const q=planeFromPoints(point(0,0,5),point(0,1,5),point(0,0,6),10,10);
+ near((orient(P,f,q) as typeof P).p,[0,2,5]);
+ near((transform(P,f,[1,2,3],[0,0,90],2) as typeof P).p,[1,6,3]);
+ const rail=line(origin,P);const moved=move(rail,vector(0,0,3)) as typeof rail;
+ near(moved.points[0],[0,0,3]);near(loft(rail,moved).upper.points[1],[2,0,3]);
+ const vertical=plane(origin,'XZ',10,10);const tilted=rotate(vertical,f,45) as typeof vertical;
+ const cut=intersection(f,tilted);assert(Math.abs(cut.points[0][0]-cut.points[0][1])<1e-8);
+ assert.equal(move([origin,P],vector(1,0,0)).members!.length,2);
+});
+

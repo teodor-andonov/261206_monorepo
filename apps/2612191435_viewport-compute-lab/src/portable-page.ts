@@ -1,5 +1,5 @@
 import type {Evaluation} from './portable-eval.ts';
-import type {Camera,PageItem,Primitive,Value,V} from '../portable-project/runtime.ts';
+import type {Camera,PageItem,Primitive,Value,V} from '../portable-project/core.ts';
 import type {Pick} from './viewport.ts';
 export type Mark={pick:Pick;primitive:Primitive;label?:string};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>};
@@ -16,7 +16,7 @@ const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x
 const svgEl=(tag:string,attrs:Record<string,string|number>={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));return e};
 export function drawViewSvg(marks:Mark[],camera:string,onPick?:(p:Pick)=>void):SVGElement{
  const svg=svgEl('svg',{viewBox:'0 0 320 200',role:'img','aria-label':'Projected model view'});
- const project=([x,y,z]:V):[number,number,number]=>camera==='front'?[x,-y,z]:[.94*x-.34*z,-.91*y+.14*x+.4*z,.3*x+.45*y+.84*z];
+ const project=([x,y,z]:V):[number,number,number]=>camera==='front'?[x,-z,-y]:[.94*x+.34*y,-.91*z+.14*x-.4*y,.3*x-.84*y+.45*z];
  const projected=marks.map(m=>({m,p:m.primitive.points.map(project)}));const points=projected.flatMap(m=>m.p);
  if(!points.length)return svg;const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);const minX=Math.min(...xs),minY=Math.min(...ys),width=Math.max(.001,Math.max(...xs)-minX),height=Math.max(.001,Math.max(...ys)-minY),scale=Math.min(290/width,170/height);
  const pos=(p:number[])=>[(p[0]-minX)*scale+(320-width*scale)/2,(p[1]-minY)*scale+(200-height*scale)/2];

@@ -1,6 +1,6 @@
 import ts from 'typescript';
 type Span={from:number;to:number;text:string};
-export type Argument=Span & {ref?:string;literal?:unknown;editable:boolean};
+export type Argument=Span & {ref?:string;refs?:string[];literal?:unknown;editable:boolean};
 export type Definition=Span & {name:string;command?:string;args:Argument[];value:Argument};
 function readLiteral(e:ts.Expression):{ok:true;value:unknown}|{ok:false}{
  if(ts.isNumericLiteral(e))return {ok:true,value:Number(e.text)};
@@ -15,7 +15,7 @@ function readLiteral(e:ts.Expression):{ok:true;value:unknown}|{ok:false}{
 export function definitions(source:string):Map<string,Definition>{
  const f=ts.createSourceFile('project.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS),out=new Map<string,Definition>();
  const span=(node:ts.Node)=>({from:node.getStart(f),to:node.getEnd(),text:node.getText(f)});
- const arg=(e:ts.Expression):Argument=>{const l=readLiteral(e);return {...span(e),ref:ts.isIdentifier(e)?e.text:undefined,literal:l.ok?l.value:undefined,editable:l.ok||ts.isIdentifier(e)}};
+ const arg=(e:ts.Expression):Argument=>{const l=readLiteral(e);const refs=ts.isArrayLiteralExpression(e)&&e.elements.every(ts.isIdentifier)?e.elements.map(x=>x.getText(f)):undefined;return {...span(e),refs,ref:ts.isIdentifier(e)?e.text:undefined,literal:l.ok?l.value:undefined,editable:l.ok||ts.isIdentifier(e)||!!refs}};
  for(const st of f.statements){if(!ts.isVariableStatement(st)||!st.modifiers?.some(x=>x.kind===ts.SyntaxKind.ExportKeyword))continue;for(const d of st.declarationList.declarations){if(!ts.isIdentifier(d.name)||!d.initializer)continue;const e=d.initializer,call=ts.isCallExpression(e)&&ts.isIdentifier(e.expression)?e:undefined;out.set(d.name.text,{...span(st),name:d.name.text,command:call?call.expression.getText(f):undefined,args:call?.arguments.map(arg)??[],value:arg(e)})}}
  return out
 }

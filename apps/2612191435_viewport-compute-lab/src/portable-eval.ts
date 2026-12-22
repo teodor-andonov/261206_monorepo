@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import {collectValues,type Command,type Value} from '../portable-project/runtime.ts';
+import {collectValues,type Command,type Value} from '../portable-project/core.ts';
 export type Files=Record<string,string>;
 export type Evaluation={values:Record<string,Value>;commands:Command[];display:string[];groups:Record<string,string[]>};
 export function evaluate(files:Files):Evaluation{

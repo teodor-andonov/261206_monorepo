@@ -4,7 +4,7 @@ import {starterFiles} from './portable-files.ts';
 import {makeViewport,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
 import {renderPage,viewMarks,viewSettings} from './portable-page.ts';
-import {length,sub,unit,mul,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/runtime.ts';
+import {length,sub,unit,mul,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
 import {EditorState} from '@codemirror/state';
 import {EditorView,lineNumbers,highlightActiveLine} from '@codemirror/view';
@@ -88,7 +88,7 @@ function onPickReference(name:string){const target=pickTarget!;pickTarget=undefi
 function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>p.kind==='reference'&&!draft!.args[i]);pickTarget=i>=0?{port:draft.descriptor.ports[i],index:i}:undefined}
 let previewTimer=0,previewGeneration=0;
 function queuePreview(){clearTimeout(previewTimer);const generation=++previewGeneration;if(draft&&draft.args.every(Boolean))previewTimer=window.setTimeout(()=>void previewDraft(generation),100)}
-function start(c:Command){if(!ready||busy)return;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};preview=undefined;nextPick();render();queuePreview()}
+function start(c:Command){if(!ready||busy)return;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().filter(x=>!x.member&&compatible(x.name,p)).map(x=>x.name).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};preview=undefined;nextPick();render();queuePreview()}
 function cancel(){clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;render()}
 function rawInput(port:Port,text:string):string{
  if(port.kind==='number'){if(text.trim()===''||!Number.isFinite(Number(text)))throw Error('Enter a finite number');return String(Number(text))}
@@ -104,6 +104,13 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
   if(value&&!names.includes(value)){const o=el('option',value+' (expression)');o.value=value;select.append(o)}
   select.value=opts.mixed?'':value;select.disabled=!opts.editable;select.onchange=()=>{if(select.value)update(select.value)};box.append(select);
   const actions=el('div','','portable-actions');const pick=button('Pick '+port.label,opts.pick);pick.disabled=!opts.editable;if(!opts.batch)actions.append(pick);if(opts.follow)actions.append(button('Follow '+port.label,opts.follow));box.append(actions);
+ }else if(port.kind==='objects'){
+  const chosen=new Set(value.trim().slice(1,-1).split(',').map(n=>n.trim()).filter(Boolean));
+  const emit=()=>update('['+[...chosen].join(', ')+']');
+  for(const name of Object.keys(model.values).filter(n=>compatible(n,port))){
+   const lab=el('label'),input=el('input');input.type='checkbox';input.checked=chosen.has(name);input.disabled=!opts.editable;
+   input.setAttribute('aria-label',port.label+' '+name);input.onchange=()=>{if(input.checked)chosen.add(name);else chosen.delete(name);emit()};lab.append(input,document.createTextNode(' '+name));box.append(lab)
+  }
  }else if(port.kind==='references'){
   let values:string[]=[];try{values=JSON.parse(value)}catch{};const chosen=new Set(Array.isArray(values)?values:[]);
   for(const [name,v] of Object.entries(model.values)){if(!v.geometry?.length&&!v.members?.some(m=>m.geometry?.length))continue;const lab=el('label'),input=el('input');input.type='checkbox';input.checked=chosen.has(name);input.disabled=!opts.editable;input.setAttribute('aria-label',port.label+' '+name);input.onchange=()=>{if(input.checked)chosen.add(name);else chosen.delete(name);update(JSON.stringify([...chosen]))};lab.append(input,document.createTextNode(' '+name));box.append(lab)}
@@ -178,13 +185,13 @@ function renderInspector(){
  if(def&&cmd){inspector.append(el('div','Inputs · '+cmd.label,'caps'));
  cmd.ports.forEach((p,i)=>{const a=def.args[i];if(!a)return;
  if(v.kind==='view'&&p.kind==='references'){inspector.append(el('p','Displayed objects: use Explorer visibility checkboxes.','quiet'));return;}
- const editable=ready&&!busy&&a.editable&&(p.kind==='reference'?!!a.ref:a.literal!==undefined);
+ const editable=ready&&!busy&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs:a.literal!==undefined);
  inspector.append(inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,v=>{try{void commit(editArgument(source(),selection.name,i,v),selection)}catch(e){status(String(e),true)}},{editable,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined}));if(!editable){inspector.append(el('small','Computed or unsupported expression · read-only','quiet'));if(a.ref&&current(a.ref)&&p.kind!=='reference')inspector.append(button('Follow '+p.label,()=>followInput(a.ref!)))}});
  const override=cmd.memberOverride;if(member&&override){const a=def.args[override.argument],allowed=ready&&!busy&&!!a?.literal&&typeof a.literal==='object'&&!Array.isArray(a.literal);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',override.label);field.value=String(member.properties[override.property]??'');field.disabled=!allowed;
  const onChange=()=>{if(!field.value.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(field.value)),selection)}catch(e){status(String(e),true)}};field.onchange=onChange;const section=el('div','','portable-edit');section.append(el('label',override.label),field,button('Clear override',()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}));inspector.append(section)}
  handles().forEach((h,i)=>{const b=button(movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label,()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()});b.disabled=!ready;inspector.append(b)})
  }
- const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name)).map(d=>d.name);if(consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
+ const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);if(consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
  if(member?.source)inspector.append(el('p','Source member: '+member.source,'quiet'));
  const properties=member?.properties??v.properties??{};const result=el('details','','results');result.append(el('summary','Results'));
  const normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
