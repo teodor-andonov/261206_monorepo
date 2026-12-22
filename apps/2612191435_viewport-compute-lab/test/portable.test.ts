@@ -9,7 +9,7 @@ const root=new URL('../portable-project/',import.meta.url);
 const files=Object.fromEntries(['core.ts','commands.ts','project.ts','run.ts','package.json','README.md'].map(n=>[n,readFileSync(new URL(n,root),'utf8')])) as Files;
 test('ordinary module evaluates the same way outside the Lab and in its evaluator',()=>{
  const directory=mkdtempSync(join(tmpdir(),'compute-project-'));
- try{cpSync(root,directory,{recursive:true});const child=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8'});assert.equal(child.status,0,child.stderr);
+ try{cpSync(root,directory,{recursive:true});const child=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(child.status,0,child.stderr);
  const external=JSON.parse(child.stdout),internal=evaluate(files).values;assert.deepEqual(external,JSON.parse(JSON.stringify(internal)));
  assert.deepEqual(internal.panels.members!.map(m=>[m.id,m.properties.depthMm]),[['left/middle',200],['middle/right',200]]);
  assert.equal(internal.upper.kind,'curve');assert.equal(internal.lower.kind,'curve');assert.equal(internal.skin.kind,'surface');
@@ -93,7 +93,7 @@ test('field colors and depth change with the attractor input and guide keys stay
  assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.color),b.values.fieldPanels.members!.map(m=>m.properties.color));
  assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.depthMm),b.values.fieldPanels.members!.map(m=>m.properties.depthMm));
  assert(new Set(a.values.gradientPanels.members!.map(m=>m.properties.color)).size>1);
- assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':editArgument(files['project.ts'],'b1',1,'.4')}).values.facadeGrid.members!.map(m=>m.id));
+ assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':editArgument(files['project.ts'],'b1',1,'.09')}).values.facadeGrid.members!.map(m=>m.id));
 });
 
 
@@ -117,5 +117,27 @@ test('nested members are addressed by explicit paths and queries share existing 
  assert.deepEqual(aliases,v);assert(v.some(m=>m.pick.member===pathKey(['Module A','middle/right'])));
  const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'cells',1,'[{"id":"left","at":0},{"id":"right","at":1}]')});
  assert(isMemberSelection(changed.values.chosenPanel));assert.deepEqual(changed.values.chosenPanel.properties!.unresolved,[['Module A','middle/right']]);
+});
+
+
+test('24 adaptive modules contain panels frames and fixing occurrences, and update their downstream views and schedules',()=>{
+ const a=evaluate(files),assembly=a.values.assembly,modules=a.values.modules;
+ assert.equal(modules.members!.length,24);
+ assert.equal(a.values.facadeSchedule.properties!.count,21);
+ const module=memberAt(assembly,['F/b6/b7/d0/d1'])!,panel=memberAt(assembly,['F/b6/b7/d0/d1','panel'])!;
+ assert.equal(module.properties.depthMm,150);assert.equal(panel.properties.depthMm,150);
+ assert(memberAt(assembly,['F/b6/b7/d0/d1','frame','left','fixing1'])?.geometry.length);
+ assert.equal(memberAt(modules,['F/b6/b7/d0/d1','panel']),panel);
+ assert.equal(a.values.copiedModule.members!.length,1);
+ const original=memberAt(assembly,['F/b0/b1/d0/d1','panel'])!,copy=a.values.copiedModule.members![0].members!.find(m=>m.id==='panel')!;
+ assert(Math.abs(copy.geometry[0].points[0][0]-original.geometry[0].points[0][0]-11)<1e-8);
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'facadeAttractor',0,'15')});
+ assert.deepEqual(changed.values.modules.members!.map(m=>m.id),modules.members!.map(m=>m.id));
+ assert.notDeepEqual(changed.values.facadeSchedule.properties!.rows,a.values.facadeSchedule.properties!.rows);
+ assert.notDeepEqual(changed.values.facadeDepthView.properties!.colors,a.values.facadeDepthView.properties!.colors);
+ const removed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'bays',0,'[b0,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12]')});
+ assert.equal(removed.values.modules.members!.length,22);
+ assert.deepEqual(removed.values.pickedModule.properties!.unresolved,[['F/b0/b1/d0/d1']]);
+ assert.equal(removed.values.copiedModule.members!.length,0);
 });
 

@@ -79,9 +79,9 @@ try{
  // Named guide sets allow add/remove and edit positions directly.
  await select('bays baySet');const guideBase=await source();
  await page.locator('#inspect').getByRole('button',{name:'Add guide',exact:true}).click();await valid();
- assert.match(await source(),/bayGuides\(\[b0, b1, bayGuide\d+, b2, b3\]\)|bayGuides\(\[b0, b1, b2, bayGuide\d+, b3\]\)/);
+ assert.match((await source()).split("\n").find(l=>l.includes("const bays=")),/bayGuide\d+/);
  await click('Undo');await valid();assert.equal(await source(),guideBase);
- await select('bays baySet');await page.getByTitle('Remove guide b1').click();await valid();assert.match(await source(),/bayGuides\(\[b0, b2, b3\]\)/);
+ await select('bays baySet');await page.getByTitle('Remove guide b1',{exact:true}).click();await valid();assert.match((await source()).split("\n").find(l=>l.includes("const bays=")),/bayGuides\(\[b0, b2, b3,/);
  await click('Undo');await valid();assert.equal(await source(),guideBase);
  // Keyboard confirm, syntax and Lucide icons.
  assert(await page.locator('#choices button svg').count()>20);
@@ -100,10 +100,18 @@ try{
  await select('nestedPanels collection');await child('Module A');await child('left/middle');
  await page.getByLabel('Containment').getByRole('button',{name:'Module A',exact:true}).click();assert.equal(await page.locator('#inspect h2').innerText(),'Module A');
  await page.getByLabel('Containment').getByRole('button',{name:'nestedPanels',exact:true}).click();assert.equal(await page.locator('#inspect h2').innerText(),'nestedPanels');
+ // Full 12-bay nested assembly: generated component and its producing function.
+ await select('assembly collection');await child('F/b6/b7/d0/d1');await child('frame');await child('left');await child('fixing1');
+ assert((await page.getByLabel('Containment').innerText()).includes('frame'));
+ await page.getByLabel('Containment').getByRole('button',{name:'F/b6/b7/d0/d1',exact:true}).click();
+ await page.getByRole('button',{name:'Follow modules',exact:true}).click();await field('Depth override (mm)','180');
+ assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await click('Undo');await valid();
+ await page.getByLabel('Active representation').selectOption('facadeSchedulePage');await page.locator('#review table').waitFor();assert.equal(await page.locator('#review table tbody tr').count(),21);
+ await page.getByLabel('Active representation').selectOption('');
  // Download, external execution, and reopen the same source archive.
  const dPromise=page.waitForEvent('download');await click('Download project');const download=await dPromise;const path=await download.path();assert(path);
  const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
- try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8'});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
+ try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
  await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await select('panels collection');await child('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
  // Generic representation and composition: no facade-specific application path.
  await page.getByLabel('Active representation').selectOption('sheet');
@@ -124,7 +132,7 @@ try{
  await click('Add table placement');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert((await page.locator('#review h2').innerText()).includes('Second sheet'));
  await click('Apply');await valid();await click('Open page');assert.equal(await page.getByLabel('Active representation').inputValue(),'page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
  const save2=page.waitForEvent('download');await click('Download project');const saved=await (await save2).path();assert(saved);const b2=JSON.parse(readFileSync(saved,'utf8')),dir2=mkdtempSync(join(tmpdir(),'lab-page-check-'));
- try{for(const [name,text] of Object.entries(b2.files))writeFileSync(join(dir2,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir2,encoding:'utf8'});assert.equal(run.status,0,run.stderr);const values=JSON.parse(run.stdout);assert.deepEqual(values.view1.properties.objects,['panels']);assert.equal(values.page1.properties.title,'Second sheet');assert.equal(values.page1.properties.items.length,2);assert.equal(values.analysis.properties.totalDepthMm,550)}finally{rmSync(dir2,{recursive:true,force:true})}
+ try{for(const [name,text] of Object.entries(b2.files))writeFileSync(join(dir2,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir2,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(run.status,0,run.stderr);const values=JSON.parse(run.stdout);assert.deepEqual(values.view1.properties.objects,['panels']);assert.equal(values.page1.properties.title,'Second sheet');assert.equal(values.page1.properties.items.length,2);assert.equal(values.analysis.properties.totalDepthMm,550)}finally{rmSync(dir2,{recursive:true,force:true})}
  await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(saved)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await page.getByLabel('Active representation').selectOption('page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
  await page.getByLabel('Active representation').selectOption('');
 

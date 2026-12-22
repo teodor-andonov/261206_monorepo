@@ -91,21 +91,30 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   function stroke(ps:V[],c:number,hit?:Hit,opacity=1){
     return put(new T.Line(points(ps),new T.LineBasicMaterial({color:c,transparent:opacity<1,opacity})),hit,1);
   }
-  function quad(q:Quad,c:number,hit?:Hit,opacity=1,edges=false){
-    const geom=points(q);geom.setIndex([0,1,2,0,2,3]);
-    put(new T.Mesh(geom,new T.MeshBasicMaterial({color:c,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),hit);
-    if(edges)stroke([...q,q[0]],c,undefined,Math.min(1,opacity+0.28));
-  }
   // Generic primitive adapter used by independently executable projects.
   function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,related=new Set<string>(),multi:Pick[]=[] ){
     dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
+    // One mesh and one edge buffer per member/appearance, instead of a mesh and line per face.
+    // Pick identity remains attached to the whole member while geometry batches reduce idle/drag draw calls.
+    const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:Quad[]}>();
     for(const {pick:hit,primitive:p,label:title} of marks){
       const selected=[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit));
       const c=selected?blue:eligible?.has(hit.name)?amber:related.has(hit.name)?teal:p.color??color.text;
       if(p.type==='point')dot(p.points[0],c,hit,.085);
       if(p.type==='line')stroke(p.points,c,hit,p.opacity??1);
-      if(p.type==='quad'){quad(p.points as Quad,c,hit,p.opacity??1);const edge=new T.Color(c).multiplyScalar(.56).getHex();stroke([...p.points,p.points[0]],edge,undefined,Math.min(1,(p.opacity??1)+.3));}
+      if(p.type==='quad'){const opacity=p.opacity??1,key=JSON.stringify([hit.name,hit.member,c,opacity]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,quads:[]};batches.set(key,batch)}batch.quads.push(p.points as Quad);}
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected);
+    }
+    for(const {hit,color,opacity,quads} of batches.values()){
+      const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
+      for(const q of quads){
+        const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2,i,i+2,i+3);
+        for(let j=0;j<4;j++){const a=q[j],b=q[(j+1)%4],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
+      }
+      const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));mesh.setIndex(indices);
+      put(new T.Mesh(mesh,new T.MeshBasicMaterial({color,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),hit);
+      const edgeBuffer=new T.BufferGeometry();edgeBuffer.setAttribute('position',new T.Float32BufferAttribute(edges,3));
+      put(new T.LineSegments(edgeBuffer,new T.LineBasicMaterial({color:new T.Color(color).multiplyScalar(.56),opacity:Math.min(1,opacity+.3),transparent:opacity<.7})));
     }
     rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,teal,{name:pick.name,handle:i},.105,decorations)});
   }

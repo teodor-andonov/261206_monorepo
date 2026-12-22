@@ -177,8 +177,8 @@ export function assemble(...parts:Value[]):Value{
  return makeCollection([...result.values()]);
 }
 export function measureFlatness(panels:Value):Value{
- const rows=(panels.members??[]).filter(m=>m.properties.material==='glazed').map(m=>{
-  const q=m.geometry[0].points as Quad;return {id:m.id,flatnessMm:cornerFlatness(q)};
+ const rows=memberEntries(panels).filter(({member})=>member.kind==='panel'&&member.properties.material==='glazed').map(({member,path})=>{
+  const q=member.geometry.find(p=>p.type==='quad')?.points as Quad|undefined;return {id:path.join('/'),flatnessMm:q?cornerFlatness(q):null};
  });
  return {kind:'table',properties:{rows,count:rows.length}};
 }
@@ -326,4 +326,37 @@ export const selectionCommands:Command[]=[
  {name:'pickMembers',label:'Pick members',category:'Collections',ports:[ref('Collection','collection'),{label:'Members',kind:'memberKeys',default:[]}]},
  {name:'filterMembers',label:'Filter members',category:'Collections',ports:[ref('Collection','collection','selection'),str('Property','kind'),{label:'Equals',kind:'json',default:'panel'}]},
  {name:'memberSchedule',label:'Member schedule',category:'Data / Analysis',ports:[ref('Selection','selection')]}
+];
+
+// A project-level adaptive module. The assembly owns the editable rule; child properties are computed.
+function adaptiveModule(cell:Cell,material:string,depth:number,width:number,fieldValue:number):Member{
+ const c=recipeCenter(cell.corners),inset=(f:number)=>cell.corners.map(p=>add(c,mul(sub(p,c),f))) as Quad;
+ const q=inset(.88),ring=inset(.93),normal=cell.normal;
+ const panel:Member={id:'panel',kind:'panel',source:cell.id,properties:{
+  material,depthMm:depth*1000,width:length(sub(q[1],q[0])),height:length(sub(q[3],q[0])),fieldValue,fieldColor:blendColor(0xf8b65b,0x3b72b6,fieldValue)
+ },geometry:extrudeQuad(q,normal,depth,material==='opaque'?0xd5c6a8:0x89b6c6)};
+ const names=['bottom','right','top','left'];
+ const rails:Member[]=ring.map((p,i)=>{
+  const e:Edge={id:names[i],a:p,b:ring[(i+1)%4],axis:i%2?'vertical':'cross',primary:false,normal};
+  const rail:Member={id:names[i],kind:'frameProfile',properties:{material:'metal',length:length(sub(e.b,e.a)),width},geometry:bar(e,width,width*1.4,-width*.7,0x657484,width*.25)};
+  if(i===3){
+   rail.members=[.23,.77].map((t,j)=>{
+    const center=add(add(e.a,mul(sub(e.b,e.a),t)),mul(normal,width*.9));
+    return {id:'fixing'+(j+1),kind:'fixing',properties:{material:'metal',diameterMm:12},geometry:[{type:'point',points:[center],color:0xf0a02b}]};
+   })
+  }return rail;
+ });
+ return {id:cell.id,kind:'module',source:cell.id,properties:{material,depthMm:depth*1000,fieldValue,width:panel.properties.width,height:panel.properties.height},geometry:[],members:[panel,{id:'frame',kind:'frame',properties:{material:'metal',width},geometry:[],members:rails}]};
+}
+export function adaptiveModules(assignments:Selection,field:Field,width:number,overrides:Record<string,number>):Value{
+ size(width);const ids=new Set(assignments.grid.members.map(c=>c.id)),missing=Object.keys(overrides).filter(k=>!ids.has(k));
+ const members=assignments.grid.members.map(cell=>{
+  const t=field.attractor?Math.min(1,length(sub(recipeCenter(cell.corners),field.attractor))/field.radius!):Number(cell.properties.u??0);
+  const depth=overrides[cell.id]===undefined?field.near+(field.far-field.near)*t:overrides[cell.id]/1000;
+  return adaptiveModule(cell,assignments.ids.includes(cell.id)?'opaque':'glazed',size(depth),width,t);
+ });
+ return {kind:'collection',members,properties:{count:members.length,unresolved:[...missing,...(assignments.properties?.unresolved as string[]??[])]}};
+}
+export const adaptiveCommands:Command[]=[
+ {name:'adaptiveModules',label:'Adaptive façade modules',category:'Project recipes',ports:[ref('Assignments','faceSet'),ref('Depth field','field'),num('Frame width',.045),{label:'Depth overrides (mm)',kind:'json',default:{}}],memberOverride:{argument:3,property:'depthMm',label:'Depth override (mm)'}}
 ];
