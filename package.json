@@ -9,7 +9,8 @@
     "dev": "npm run dev --workspace @monorepo/testlab",
     "build": "node scripts/site.mjs build",
     "build:plan": "node scripts/site.mjs plan",
-    "test": "node scripts/site.mjs test",
+    "test": "node --test scripts/lock-inputs.test.mjs && node scripts/site.mjs test",
+    "test:build-cache": "node --test scripts/lock-inputs.test.mjs",
     "preview": "node apps/2611142042_testlab/dev.mjs --dist"
   }
 }
