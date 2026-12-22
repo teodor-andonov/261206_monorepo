@@ -22,6 +22,7 @@ const button=(text:string,run:()=>void,cls='')=>{const b=el('button',text,cls);b
 type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,V>};
 type PickTarget={port:Port;index:number;edit?:string};
 let representation='';
+let placementSelection:number|undefined;
 let multi:Pick[]=[];
 let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,revision=0,ready=false,first=true,busy=false;
 let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated=false,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
@@ -36,7 +37,7 @@ function current(name:string){return model.values[name]}
 function activeView(){return viewSettings(current(representation))}
 function shownNames(){return activeView()?.objects??model.display}
 function changeVisible(text:string,names:string[]){return activeView()?editArgument(text,representation,0,JSON.stringify([...new Set(names)])):editDisplay(text,names)}
-function openRepresentation(name:string){representation=name;isolated=false;revealed.clear();movePoint=false;if(name&&current(name)){selection={name};multi=[]}render();const view=activeView();if(view)viewport.setCamera(view.camera)}
+function openRepresentation(name:string){placementSelection=undefined;representation=name;isolated=false;revealed.clear();movePoint=false;if(name&&current(name)){selection={name};multi=[]}render();const view=activeView();if(view)viewport.setCamera(view.camera)}
 function descriptor(name:string){const def=definitions(source()).get(name);return model.commands.find(c=>c.name===def?.command)}
 const samePick=(a:Pick,b:Pick)=>a.name===b.name&&a.member===b.member;
 function selectedPicks(){return selection.name?[selection,...multi]:[]}
@@ -121,7 +122,7 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  }else if(port.kind==='placements'){
   let items:PageItem[]=[];try{items=JSON.parse(value)}catch{};if(!Array.isArray(items))items=[];
   const emit=()=>update(JSON.stringify(items));
-  items.forEach((item,i)=>{const row=el('div','','placement-editor');row.append(el('strong',item.type+' '+(item.ref??'')));
+  items.forEach((item,i)=>{const row=el('div','','placement-editor');row.classList.toggle('placement-selected',placementSelection===i);row.append(el('strong',item.type+' '+(item.ref??'')));
    if(item.type==='text'){const input=el('input');input.value=item.text??'';input.setAttribute('aria-label','Placement '+(i+1)+' text');input.disabled=!opts.editable;input.onchange=()=>{item.text=input.value;emit()};row.append(input)}
    else{const select=el('select');select.setAttribute('aria-label','Placement '+(i+1)+' reference');for(const [n,v] of Object.entries(model.values))if(v.kind===item.type){const o=el('option',n);o.value=n;select.append(o)}select.value=item.ref??'';select.disabled=!opts.editable;select.onchange=()=>{item.ref=select.value;emit()};row.append(select)}
    const coords=el('div','','placement-coords');for(const key of ['x','y','w','h']as const){const input=el('input');input.type='number';input.step='0.01';input.value=String(item[key]);input.setAttribute('aria-label','Placement '+(i+1)+' '+key);input.disabled=!opts.editable;input.onchange=()=>{item[key]=Number(input.value);emit()};const lab=el('label',key);lab.append(input);coords.append(lab)}row.append(coords);
@@ -196,7 +197,17 @@ function render(){
  const rep=$<HTMLSelectElement>('#representation');rep.replaceChildren();const free=el('option','Model');free.value='';rep.append(free);
  for(const [name,v] of Object.entries(model.values))if(v.kind==='view'||v.kind==='page'){const o=el('option',v.kind+' · '+name);o.value=name;rep.append(o)}
  if(representation&&!current(representation))representation='';rep.value=representation;
- const previewValue=draft&&preview?.values[draft.name];const pageActive=!pickTarget&&(previewValue?previewValue.kind==='page':current(representation)?.kind==='page');$('#viewport').hidden=pageActive;$('#review').hidden=!pageActive;if(pageActive)renderPage($('#review'),previewValue?.kind==="page"&&preview?preview:model,previewValue?.kind==="page"&&draft?draft.name:representation,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},choose);
+ const previewValue=draft&&preview?.values[draft.name];const pageActive=!pickTarget&&(previewValue?previewValue.kind==='page':current(representation)?.kind==='page');$('#viewport').hidden=pageActive;$('#review').hidden=!pageActive;if(pageActive){
+  const previewPage=previewValue?.kind==='page'&&preview&&draft;const pageName=previewPage?draft!.name:representation;
+  const def=definitions(source()).get(pageName),cmd=descriptor(pageName),index=cmd?.ports.findIndex(p=>p.kind==='placements')??-1;
+  const editable=!previewPage&&ready&&!busy&&index>=0&&Array.isArray(def?.args[index]?.literal);
+  const selectPlacement=(i:number)=>{selection={name:pageName};multi=[];placementSelection=i;render()};
+  renderPage($('#review'),previewPage?preview!:model,pageName,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},choose,editable?{
+   selected:placementSelection,select:selectPlacement,edit:(i,item)=>{
+    try{const items=[...def!.args[index].literal as PageItem[]];items[i]=item;selection={name:pageName};multi=[];placementSelection=i;void commit(editArgument(source(),pageName,index,JSON.stringify(items)),selection).then(success=>{if(!success)render()})}catch(e){status(String(e),true);render()}
+   }
+  }:undefined)
+ }
  const list=$('#entry-list');list.replaceChildren();
  const visible=new Set(shownNames());const names=Object.keys(model.values);const grouped=new Set<string>();
  function row(name:string){if(!current(name)||grouped.has(name)||$<HTMLInputElement>('#visible-only').checked&&!visible.has(name))return;grouped.add(name);const v=current(name);

@@ -1,10 +1,10 @@
 import type {Evaluation} from './portable-eval.ts';
-import type {PageItem,Primitive,Value,V} from '../portable-project/runtime.ts';
+import type {Camera,PageItem,Primitive,Value,V} from '../portable-project/runtime.ts';
 import type {Pick} from './viewport.ts';
 export type Mark={pick:Pick;primitive:Primitive;label?:string};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>};
 export function viewSettings(v:Value|undefined):ViewSettings|undefined{
- if(v?.kind!=='view')return;const p=v.properties;return {objects:p?.objects as string[]??[],camera:String(p?.camera??'axon'),colors:p?.colors as Record<string,number>??{}};
+ if(v?.kind!=='view')return;const p=v.properties;return {objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};
 }
 export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
  const result:Mark[]=[];
@@ -28,12 +28,36 @@ export function drawViewSvg(marks:Mark[],camera:string,onPick?:(p:Pick)=>void):S
  if(onPick){shape.style.cursor='pointer';shape.addEventListener('click',()=>onPick(m.pick))}svg.append(shape);
  }return svg;
 }
-export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick)=>void){
+export type PlacementControls={selected:number|undefined;select:(index:number)=>void;edit:(index:number,item:PageItem)=>void};
+export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick)=>void,controls?:PlacementControls){
  host.replaceChildren();const value=model.values[name];if(value?.kind!=='page')return;
  const p=value.properties??{},title=el('h2',String(p.title??name));host.append(title);
  const sheet=el('div','','portable-sheet');host.append(sheet);
  for(const [i,item] of ((p.items??[]) as PageItem[]).entries()){
  const card=el('article','','portable-sheet-item');Object.assign(card.style,{left:(100*item.x)+'%',top:(100*item.y)+'%',width:(100*item.w)+'%',height:(100*item.h)+'%'});card.setAttribute('aria-label','Placement '+(i+1));
+ if(controls){
+  const control=controls;
+  card.classList.toggle('placement-selected',controls.selected===i);
+  const move=el('button','↕','placement-move');move.title='Move placement '+(i+1);move.setAttribute('aria-label','Move placement '+(i+1));
+  const resize=el('button','↘','placement-resize');resize.title='Resize placement '+(i+1);resize.setAttribute('aria-label','Resize placement '+(i+1));
+  function gesture(handle:HTMLButtonElement,mode:'move'|'resize'){
+   handle.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const bounds=sheet.getBoundingClientRect(),start={x:e.clientX,y:e.clientY};let next={...item},moved=false;
+    handle.setPointerCapture(e.pointerId);card.classList.add('placement-selected');
+    handle.onpointermove=m=>{if(!handle.hasPointerCapture(m.pointerId))return;
+     const dx=(m.clientX-start.x)/bounds.width,dy=(m.clientY-start.y)/bounds.height;
+     moved=moved||Math.hypot(m.clientX-start.x,m.clientY-start.y)>3;
+     const clamp=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
+     const round=(x:number)=>Number(x.toFixed(4));
+     if(mode==='move'){next.x=round(clamp(item.x+dx,0,1-item.w));next.y=round(clamp(item.y+dy,0,1-item.h))}
+     else{next.w=round(clamp(item.w+dx,.025,1-item.x));next.h=round(clamp(item.h+dy,.025,1-item.y))}
+     Object.assign(card.style,{left:next.x*100+'%',top:next.y*100+'%',width:next.w*100+'%',height:next.h*100+'%'});
+    };
+    handle.onpointerup=m=>{if(handle.hasPointerCapture(m.pointerId))handle.releasePointerCapture(m.pointerId);handle.onpointermove=null;if(moved)control.edit(i,next);else control.select(i)};
+    handle.onpointercancel=()=>{handle.onpointermove=null;control.select(i)};
+   }
+  }
+  gesture(move,'move');gesture(resize,'resize');card.append(move,resize);card.addEventListener('click',e=>{if(!(e.target as HTMLElement).closest('button,svg'))control.select(i)});
+ }
  if(item.type==='text'){card.append(el('p',item.text??''));sheet.append(card);continue}
  const ref=item.ref??'',v=model.values[ref],head=el('div','','sheet-head');head.append(el('strong',ref));const b=el('button',item.type==='view'?'Open view':'Inspect table');b.onclick=()=>onOpen(ref);head.append(b);card.append(head);
  if(item.type==='view'&&v?.kind==='view'){const settings=viewSettings(v)!;card.append(drawViewSvg(viewMarks(model,settings),settings.camera,onPick));const missing=settings.objects.filter(n=>!model.values[n]);if(missing.length)card.append(el('p','Unresolved: '+missing.join(', '),'error'))}

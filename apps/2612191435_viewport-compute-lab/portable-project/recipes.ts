@@ -21,7 +21,7 @@ export const panelCommands:Command[]=[
 ];
 
 // Project-level façade functions; this module can be replaced without changing the application.
-import {point,rail,loft,onLoft,add,mul,cross,unit,view,page,type Loft,type Primitive,type V,type Quad,type Member,type Port,type PageItem} from './runtime.ts';
+import {point,rail,loft,onLoft,add,mul,cross,unit,view,page,type Camera,type Loft,type Primitive,type V,type Quad,type Member,type Port,type PageItem} from './runtime.ts';
 import type {GuideGrid,Edge} from './commands.ts';
 export function facade(width:number,height:number,bow:number,x:number,z:number):Loft{
  if(width<=0||height<=0)throw Error('Positive façade dimensions required');
@@ -81,7 +81,7 @@ export function assessFlatness(measurements:Value,thresholdMm:number):Value{
  const rows=(measurements.properties?.rows as {id:string;flatnessMm:number|null}[]).map(r=>({...r,aboveThreshold:r.flatnessMm!==null&&r.flatnessMm>thresholdMm}));
  return {kind:'table',properties:{rows,thresholdMm,count:rows.length,flagged:rows.filter(r=>r.aboveThreshold).length}};
 }
-export function studyView(assemblyName:string,assessment:Value,camera:'front'|'axon',colors:string):Value{
+export function studyView(assemblyName:string,assessment:Value,camera:Camera,colors:string):Value{
  if(!['material','flatness'].includes(colors))throw Error('Choose material or flatness.');
  const rows=assessment.properties?.rows as {id:string;flatnessMm:number|null;aboveThreshold:boolean}[];
  return view([assemblyName],camera,colors==='flatness'?Object.fromEntries(rows.map(r=>[assemblyName+'/'+r.id,r.flatnessMm===null?0xaf85c7:r.aboveThreshold?0xe47745:0x4e9e95])):{});
@@ -109,7 +109,7 @@ export const facadeCommands:Command[]=[
  {name:'assemble',label:'Collect façade parts',category:'Project recipes',ports:[ref('First parts','collection'),ref('Second parts','collection')]},
  {name:'measureFlatness',label:'Measure glazing flatness',category:'Data / Analysis',ports:[ref('Panels','collection')]},
  {name:'assessFlatness',label:'Assess glazing flatness',category:'Data / Analysis',ports:[ref('Measurements','table'),num('Cutoff (mm)',24)]},
- {name:'studyView',label:'Analysis view',category:'Views / Pages',ports:[str('Assembly name','assembly'),ref('Assessment','table'),str('Camera','axon',['front','axon']),str('Colors','flatness',['material','flatness'])]},
+ {name:'studyView',label:'Analysis view',category:'Views / Pages',ports:[str('Assembly name','assembly'),ref('Assessment','table'),ref('Camera','camera'),str('Colors','flatness',['material','flatness'])]},
  {name:'viewPlacement',label:'Place view on page',category:'Views / Pages',ports:[str('View name','facadeView'),num('Left',.04),num('Top',.06),num('Width',.43),num('Height',.48)]},
  {name:'reviewPage',label:'Compose review page',category:'Views / Pages',ports:[ref('First placement','placement'),ref('Second placement','placement'),str('Table name','assessment'),str('Title','Review page')]}
 ];

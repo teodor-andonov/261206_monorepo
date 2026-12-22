@@ -1,4 +1,4 @@
-import {point,line,plane,intersection,rail,loft,grid,geometryCommands,view,page,representationCommands} from './runtime.ts';
+import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands} from './runtime.ts';
 import {vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands} from './commands.ts';
 import {makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands} from './recipes.ts';
 // 01 – points, lines, vectors and finite plane intersection.
@@ -68,15 +68,17 @@ export const assembly=assemble(glazingParts,framingParts,pickedFins,ruleFins,cap
 export const measurements=measureFlatness(glazingParts);
 export const assessment=assessFlatness(measurements,24);
 // Views and Pages are ordinary reusable named values.
-export const assemblyView = view(["lower","upper","panels"],"axon",{});
-export const depthView = view(["panels"],"front",Object.fromEntries((analysis.properties?.rows as {id:string;aboveThreshold:boolean}[]).map(row=>["panels/"+row.id,row.aboveThreshold?0xe47745:0x4e9e95])));
+export const axonCamera=camera("axon");
+export const frontCamera=camera("front");
+export const assemblyView = view(["lower","upper","panels"],axonCamera,{});
+export const depthView = view(["panels"],frontCamera,Object.fromEntries((analysis.properties?.rows as {id:string;aboveThreshold:boolean}[]).map(row=>["panels/"+row.id,row.aboveThreshold?0xe47745:0x4e9e95])));
 export const sheet = page("Panel study",[
  {"type":"view","ref":"assemblyView","x":0.04,"y":0.06,"w":0.43,"h":0.48},
  {"type":"view","ref":"depthView","x":0.53,"y":0.06,"w":0.43,"h":0.48},
  {"type":"table","ref":"analysis","x":0.04,"y":0.61,"w":0.92,"h":0.34}
 ]);
-export const facadeView=studyView("assembly",assessment,"axon","material");
-export const facadeAnalysis=studyView("assembly",assessment,"front","flatness");
+export const facadeView=studyView("assembly",assessment,axonCamera,"material");
+export const facadeAnalysis=studyView("assembly",assessment,frontCamera,"flatness");
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
 export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
@@ -86,6 +88,6 @@ export const groups={
  "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis"],
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels"],
  "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","b0","b1","b2","b3","d0","d1","d2","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","framingParts","pickedFins","ruleFins","cap","assembly","measurements","assessment"],
- "Views and pages":["assemblyView","depthView","sheet","facadeView","facadeAnalysis","slot1","slot2","facadeSheet"]
+ "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","slot1","slot2","facadeSheet"]
 };
 export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands];

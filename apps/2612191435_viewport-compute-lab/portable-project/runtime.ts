@@ -96,8 +96,13 @@ export function collectValues(exports:Record<string,unknown>):Record<string,Valu
 
 // Representation values are generic and independent of geometry recipes.
 export type PageItem={type:'view'|'table'|'text';ref?:string;text?:string;x:number;y:number;w:number;h:number};
-export function view(objects:string[],camera:'front'|'axon',colors:Record<string,number>):Value{
- if(!Array.isArray(objects)||objects.some(n=>typeof n!=='string')||!['front','axon'].includes(camera)||Object.values(colors).some(n=>!Number.isInteger(n)||n<0||n>0xffffff))throw Error('Invalid view settings');
+export type Camera=Value&{kind:'camera';properties:{preset:'front'|'axon'}};
+export function camera(preset:'front'|'axon'):Camera{
+ if(!['front','axon'].includes(preset))throw Error('Use front or axon camera.');
+ return {kind:'camera',properties:{preset}};
+}
+export function view(objects:string[],camera:Camera,colors:Record<string,number>):Value{
+ if(!Array.isArray(objects)||objects.some(n=>typeof n!=='string')||camera?.kind!=='camera'||Object.values(colors).some(n=>!Number.isInteger(n)||n<0||n>0xffffff))throw Error('Invalid view settings');
  return {kind:'view',properties:{objects:[...new Set(objects)],camera,colors}};
 }
 export function page(title:string,items:PageItem[]):Value{
@@ -105,6 +110,7 @@ export function page(title:string,items:PageItem[]):Value{
  return {kind:'page',properties:{title,items}};
 }
 export const representationCommands:Command[]=[
- {name:'view',label:'View',category:'Views / Pages',ports:[{label:'Displayed objects',kind:'references',default:[]},{label:'Camera',kind:'string',default:'axon',options:['axon','front']},{label:'Display color overrides',kind:'json',default:{}}]},
+ {name:'camera',label:'Camera',category:'Views / Pages',ports:[{label:'Preset',kind:'string',default:'axon',options:['front','axon']}]},
+ {name:'view',label:'View',category:'Views / Pages',ports:[{label:'Displayed objects',kind:'references',default:[]},{label:'Camera',kind:'reference',accept:['camera']},{label:'Display color overrides',kind:'json',default:{}}]},
  {name:'page',label:'Page',category:'Views / Pages',ports:[{label:'Title',kind:'string',default:'Untitled page'},{label:'Placements',kind:'placements',default:[]}]}
 ];

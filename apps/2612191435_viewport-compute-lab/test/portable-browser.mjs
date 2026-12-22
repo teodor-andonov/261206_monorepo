@@ -61,12 +61,15 @@ try{
  await page.getByLabel('Active representation').selectOption('sheet');
  await page.locator('#review table').waitFor();assert((await page.locator('#review table').innerText()).includes('350'));
  assert.equal(await page.locator('#review svg').count(),2);
- await select('sheet page');await field('Placement 1 x','0.08');assert((await source()).includes('"x":0.08'));
+ await select('frontCamera camera');await page.locator('#inspect').getByLabel('Preset',{exact:true}).selectOption('axon');await valid();assert((await source()).includes('frontCamera=camera("axon")'));await click('Undo');await valid();
+ await select('sheet page');const placement=page.getByRole('button',{name:'Move placement 1',exact:true});const pb=await placement.boundingBox();await page.mouse.move(pb.x+pb.width/2,pb.y+pb.height/2);await page.mouse.down();await page.mouse.move(pb.x+pb.width/2+20,pb.y+pb.height/2+8,{steps:4});await page.mouse.up();await valid();assert(!(await source()).includes('"x":0.04,"y":0.06,"w":0.43'));
+ await click('Undo');await valid();await select('sheet page');const resizer=page.getByRole('button',{name:'Resize placement 1',exact:true});const rb=await resizer.boundingBox();await page.mouse.move(rb.x+rb.width/2,rb.y+rb.height/2);await page.mouse.down();await page.mouse.move(rb.x+rb.width/2-15,rb.y+rb.height/2-10,{steps:4});await page.mouse.up();await valid();assert(!(await source()).includes('"x":0.04,"y":0.06,"w":0.43,"h":0.48'));
+ await click('Undo');await valid();await select('sheet page');await field('Placement 1 x','0.08');assert((await source()).includes('"x":0.08'));
  await page.getByLabel('Active representation').selectOption('depthView');
  await select('panels collection');await page.getByLabel('Show panels in view',{exact:true}).uncheck();await valid();assert((await source()).includes('depthView = view([]'));
  await select('analysis table');assert((await page.locator('#inspect').textContent()).includes('totalDepthMm 550'));assert((await source()).includes('assemblyView = view(["lower","upper","panels"]'));
  await page.getByLabel('Active representation').selectOption('');
- await click('View');await page.locator('#inspect').getByLabel('Displayed objects panels',{exact:true}).check();await page.locator('#inspect').getByLabel('Camera',{exact:true}).selectOption('front');await click('Apply');await valid();
+ await click('View');await page.locator('#inspect').getByLabel('Displayed objects panels',{exact:true}).check();await page.locator('#inspect').getByLabel('Camera',{exact:true}).selectOption('frontCamera');await click('Apply');await valid();
  await click('Open view');assert.equal(await page.getByLabel('Active representation').inputValue(),'view1');
  await click('Page');await page.locator('#inspect').getByLabel('Title',{exact:true}).fill('Second sheet');await page.locator('#inspect').getByLabel('Title',{exact:true}).press('Tab');
  await click('Add view placement');await page.locator('#inspect').getByLabel('Placement 1 reference',{exact:true}).selectOption('view1');

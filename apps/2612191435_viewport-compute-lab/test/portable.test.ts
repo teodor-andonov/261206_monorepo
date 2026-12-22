@@ -42,3 +42,15 @@ test('every command can append a fresh invocation with example inputs',()=>{
   assert(evaluate({...files,'project.ts':code}).values.testCommand,c.name)
  }
 });
+
+test('named camera and computed view colors stay independent of generated geometry',()=>{
+ const a=evaluate(files),b=evaluate({...files,'project.ts':editArgument(files['project.ts'],'frontCamera',0,'"axon"')});
+ assert.deepEqual(a.values.panels,b.values.panels);
+ for(const name of ['depthView','facadeAnalysis']){
+  assert.equal((a.values[name].properties!.camera as any).properties.preset,'front');
+  assert.equal((b.values[name].properties!.camera as any).properties.preset,'axon');
+ }
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'analysis',1,'100')});
+ assert.deepEqual(changed.values.panels,a.values.panels);
+ assert.notDeepEqual(changed.values.depthView.properties!.colors,a.values.depthView.properties!.colors);
+});
