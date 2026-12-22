@@ -1,4 +1,5 @@
 import type {Files,Evaluation} from './portable-eval.ts';
+import {validateProject,readFolder,writeFolder,syncDirection,type Folder,type Snapshot} from './project-folder.ts';
 import {starterFiles} from './portable-files.ts';
 import {makeViewport,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
@@ -12,10 +13,10 @@ import {syntaxHighlighting,defaultHighlightStyle} from '@codemirror/language';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<header><h1>Viewport Compute Lab</h1><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="open">Open project</button><button id="save">Download project</button><button id="folder">Save folder</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
+root.innerHTML=`<header><h1>Viewport Compute Lab</h1><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="open">Open project</button><button id="open-archive">Open archive</button><button id="save">Download project</button><button id="folder">Save folder</button><button id="sync" disabled>Sync with folder</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
 <div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="isolation-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div></div></div>
-<div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span></footer><input id="open-file" type="file" accept=".json,.ts,.md" multiple hidden>`;
+<div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span><span class="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div class="portable-actions"><button value="push">Push app changes</button><button value="pull">Pull folder changes</button><button value="cancel">Cancel</button></div></form></dialog><input id="open-file" type="file" accept=".json,.ts,.md" multiple hidden>`;
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
 const button=(text:string,run:()=>void,cls='')=>{const b=el('button',text,cls);b.onclick=run;return b};
@@ -255,12 +256,48 @@ async function previewDraft(generation=previewGeneration){if(!draft||busy||!draf
 async function applyDraft(){if(!draft||busy)return;try{const d=draft,raw=draftSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...files,'project.ts':raw});busy=false;const newObject=trial.values[d.name];const geometry=!!newObject?.geometry?.length||newObject?.members?.some(m=>m.geometry.length);const names=[...shownNames(),...Object.keys(d.pending),...(geometry?[d.name]:[])];const next=geometry||Object.keys(d.pending).length?changeVisible(raw,names):raw;await commit(next,{name:d.name})}catch(e){busy=false;status(String(e),true)}}
 async function history(back:boolean){if(busy)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;to.push({...files});setFiles(from.pop()!);cancel();await evaluate()}
 function download(name:string,data:string,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function validate(next:unknown):Files{if(!next||typeof next!=='object'||Array.isArray(next))throw Error('Invalid project files');const f=next as Files;if(!f['project.ts']||Object.entries(f).some(([name,value])=>!(/^[A-Za-z0-9_-]+\.(ts|json|md)$/.test(name))||typeof value!=='string'))throw Error('Project requires project.ts and safe local filenames');return f}
-$('#open').onclick=()=>{if(confirm('Only open project code you trust. This runs editable TypeScript in a browser worker.'))$<HTMLInputElement>('#open-file').click()};
-$<HTMLInputElement>('#open-file').onchange=async e=>{const picked=Array.from((e.target as HTMLInputElement).files??[]);try{const next=picked.length===1&&picked[0].name.endsWith('.json')?validate(JSON.parse(await picked[0].text()).files):validate(Object.fromEntries(await Promise.all(picked.map(async f=>[f.name,await f.text()]))));undoStack=[];redoStack=[];setFiles(next,'project.ts');representation='';selection={name:''};multi=[];isolated=false;revealed.clear();cancel();await evaluate(true)}catch(err){status(String(err),true)}};
+let folder:Folder|undefined,baseline:Snapshot|undefined;
+const picker=()=> (window as unknown as {showDirectoryPicker?:(options:{mode:'readwrite'})=>Promise<Folder>}).showDirectoryPicker;
+function attachFolder(next:Folder|undefined,base?:Snapshot){folder=next;baseline=base;$('#attached-folder').textContent=next?next.name:'No folder';$<HTMLButtonElement>('#sync').disabled=!next}
+async function applyFiles(next:Files,reset:boolean){
+ const validated=validateProject(next);const result=await runFiles(validated);
+ if(reset){undoStack=[];redoStack=[];representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
+ else{undoStack.push({...files});redoStack=[]}
+ draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
+}
+function archive(){if(confirm('Only open project code you trust. This runs editable TypeScript in a browser worker.'))$<HTMLInputElement>('#open-file').click()}
+$('#open-archive').onclick=archive;
+$('#open').onclick=async()=>{
+ const choose=picker();if(!choose){archive();return}if(!confirm('Only open project code you trust. This runs editable TypeScript in a browser worker.'))return;
+ try{const dir=await choose({mode:'readwrite'});if(busy)return;busy=true;status('Opening project folder…');const disk=validateProject(await readFolder(dir));await applyFiles(disk,true);attachFolder(dir,{app:{...files},disk:{...disk}});status('Opened project folder: '+dir.name)}
+ catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
+};
+$<HTMLInputElement>('#open-file').onchange=async e=>{
+ const input=e.target as HTMLInputElement,picked=Array.from(input.files??[]);input.value='';if(!picked.length||busy)return;
+ try{busy=true;status('Opening project archive…');const next=picked.length===1&&picked[0].name.endsWith('.json')?validateProject(JSON.parse(await picked[0].text()).files):validateProject(Object.fromEntries(await Promise.all(picked.map(async f=>[f.name,await f.text()]))));await applyFiles(next,true);attachFolder(undefined);status('Opened project archive')}
+ catch(err){status(String(err),true)}finally{busy=false;render()}
+};
 $('#save').onclick=()=>download('compute-project.json',JSON.stringify({format:1,files},null,2),'application/json');
 $('#download-file').onclick=()=>download(filename,files[filename]);
-$('#folder').onclick=async()=>{try{const picker=(window as unknown as {showDirectoryPicker?:()=>Promise<any>}).showDirectoryPicker;if(!picker){status('Folder access unavailable; download the project archive or files.',true);return}const dir=await picker();for(const [name,contents] of Object.entries(validate(files))){const file=await dir.getFileHandle(name,{create:true});const stream=await file.createWritable();await stream.write(contents);await stream.close()}status('Saved ordinary project files. Run node run.ts in that folder.')}catch(e){status(String(e),true)}};
+$('#folder').onclick=async()=>{
+ const choose=picker();if(!choose){status('Folder access unavailable; download the project archive.',true);return}
+ try{const dir=await choose({mode:'readwrite'});if(busy)return;busy=true;status('Saving project folder…');
+  const previous=await readFolder(dir),desired=validateProject(files);
+  if(Object.keys(desired).some(k=>Object.hasOwn(previous,k)&&previous[k]!==desired[k])&&!confirm('Replace matching project files in '+dir.name+'? Other files are preserved.'))return;
+  const evaluated=await runFiles(desired);await writeFolder(dir,desired,previous);const disk=await readFolder(dir);attachFolder(dir,{app:{...desired},disk});lastRun={...files};showResult(evaluated);status('Saved ordinary project files. Run node run.ts in that folder.')
+ }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
+};
+function chooseSync():Promise<string>{const dialog=$<HTMLDialogElement>('#sync-choice');return new Promise(resolve=>{dialog.returnValue='cancel';dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true});dialog.showModal()})}
+$('#sync').onclick=async()=>{
+ if(!folder||!baseline||busy)return;const dir=folder;busy=true;status('Checking project folder…');
+ try{const disk=await readFolder(dir),app={...files};let direction:string=syncDirection(app,disk,baseline);
+  if(direction==='choose')direction=await chooseSync();
+  if(direction==='cancel')return;
+  if(direction==='none'){status('Folder and app unchanged');return}
+  if(direction==='pull'){await applyFiles(disk,false);baseline={app:{...files},disk:{...disk}};status('Pulled project files from '+dir.name);return}
+  if(direction==='push'){const desired=validateProject(app);const result=await runFiles(desired);await writeFolder(dir,desired,disk);baseline={app:{...desired},disk:await readFolder(dir)};lastRun={...files};showResult(result);status('Pushed project files to '+dir.name)}
+ }catch(e){status('Sync failed: '+String(e),true)}finally{busy=false;render()}
+};
 fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename])};
 $<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=render;$('#visible-only').onchange=render;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(draft||pickTarget)cancel();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(selectedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});

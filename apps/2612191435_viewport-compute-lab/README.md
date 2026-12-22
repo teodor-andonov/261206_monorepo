@@ -16,4 +16,4 @@ npm run dev -- --host 127.0.0.1 --port 4382
 node test/portable-browser.mjs
 ```
 
-Save folder writes ordinary project source. In that directory, run `node run.ts` with Node 26 to evaluate it independently; this demo has no external dependencies. No 3D rendering is required for this headless result.
+Open project selects an ordinary project folder (Chrome/Edge with File System Access). Save folder writes and attaches the source files. Sync with folder explicitly compares the last app/disk snapshots; if both changed, choose which side to keep. Other files are not deleted. Open archive and Download project remain portable fallbacks. Save folder writes ordinary project source. In that directory, run `node run.ts` with Node 26 to evaluate it independently; this demo has no external dependencies. No 3D rendering is required for this headless result.

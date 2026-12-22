@@ -11,8 +11,10 @@ export function evaluate(files:Files):Evaluation{
   const compiled=ts.transpileModule(files[name],{compilerOptions:{target:ts.ScriptTarget.ES2023,module:ts.ModuleKind.CommonJS},reportDiagnostics:true,fileName:name});
   if(compiled.diagnostics?.some(x=>x.category===ts.DiagnosticCategory.Error))throw Error(compiled.diagnostics.map(x=>ts.flattenDiagnosticMessageText(x.messageText,' ')).join('; '));
   const requireLocal=(ref:string)=>{
-   if(!/^\.\/[A-Za-z0-9_-]+\.ts$/.test(ref))throw Error('Use local .ts imports in the portable prototype: '+ref);
-   return load(ref.slice(2));
+   if(!/^\.\.?\/[A-Za-z0-9_./-]+\.ts$/.test(ref))throw Error('Use relative local .ts imports: '+ref);
+   const parts=name.split('/').slice(0,-1);
+   for(const segment of ref.split('/')){if(segment==='.')continue;if(segment==='..'){if(!parts.length)throw Error('Import escapes project: '+ref);parts.pop()}else parts.push(segment)}
+   return load(parts.join('/'));
   };
   new Function('exports','module','require',compiled.outputText)(module.exports,module,requireLocal);
   return module.exports;

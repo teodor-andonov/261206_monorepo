@@ -54,3 +54,17 @@ test('named camera and computed view colors stay independent of generated geomet
  assert.deepEqual(changed.values.panels,a.values.panels);
  assert.notDeepEqual(changed.values.depthView.properties!.colors,a.values.depthView.properties!.colors);
 });
+
+import {syncDirection,validateProject,safeProjectPath} from '../src/project-folder.ts';
+test('folder sync chooses a direction from two explicit baselines; paths remain local',()=>{
+ const base={app:{'project.ts':'a'},disk:{'project.ts':'a','other.md':'keep'}};
+ assert.equal(syncDirection(base.app,base.disk,base),'none');
+ assert.equal(syncDirection({'project.ts':'b'},base.disk,base),'push');
+ assert.equal(syncDirection(base.app,{'project.ts':'c','other.md':'keep'},base),'pull');
+ assert.equal(syncDirection({'project.ts':'b'},{'project.ts':'c','other.md':'keep'},base),'choose');
+ assert(!safeProjectPath('../other.ts'));assert(!safeProjectPath('node_modules/x.ts'));assert(safeProjectPath('lib/extra.ts'));
+ assert.throws(()=>validateProject({'project.ts':'x','../other.ts':'y'}));
+ const nested={...files,'project.ts':"import {more} from './lib/extra.ts';\n"+files['project.ts']+"\nexport const extraPoint=more();",'lib/extra.ts':"import {point} from '../runtime.ts';export const more=()=>point(1,2,3);"};
+ assert.equal(evaluate(nested).values.extraPoint.properties!.z,3);
+ assert.throws(()=>evaluate({'project.ts':"import {point} from '../runtime.ts';export const p=point(0,0,0);"}),/escapes project/);
+});
