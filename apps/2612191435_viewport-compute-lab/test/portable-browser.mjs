@@ -15,15 +15,20 @@ const source=async()=>{const pending=page.waitForEvent('download');await click('
 const field=async(label,value)=>{const input=page.locator('#inspect').getByLabel(label,{exact:true});await input.fill(value);await input.press('Tab');await valid()};
 try{
  await page.goto(new URL('./',process.argv[2]||'http://127.0.0.1:4382/').href);await valid();
+ await select('A point');await page.getByRole('option',{name:'B point',exact:true}).click({modifiers:['Control']});
+ assert((await page.locator('#inspect h2').textContent()).includes('2 selected'));
+ const baseline=await source();await field('X','-1');assert((await source()).includes('A = point(-1,0,0)'));assert((await source()).includes('B = point(-1,0,0.7)'));await click('Undo');await valid();assert.equal(await source(),baseline);
+ await click('Isolate');assert(await page.getByText('Isolation active',{exact:true}).isVisible());await click('Zoom');await click('Exit isolation');assert.equal(await source(),baseline);
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),0);await page.keyboard.press('f');
  await select('panels collection');await click('middle/right');
- assert((await page.locator('#inspect').innerText()).includes('depthMm 200'));
+ assert((await page.locator('#inspect').textContent()).includes('depthMm 200'));
  const before=await source();
  await field('Depth override (mm)','350');
  assert((await source()).includes('makePanels(cells,200,{"middle/right":350})'));
  assert.equal((await source()).replace('makePanels(cells,200,{"middle/right":350})','makePanels(cells,200,{})'),before);
  await click('Undo');await valid();assert.equal(await source(),before);
  await click('Redo');await valid();assert((await source()).includes('"middle/right":350'));
- await select('analysis table');assert((await page.locator('#inspect').innerText()).includes('totalDepthMm 550'));
+ await select('analysis table');assert((await page.locator('#inspect').textContent()).includes('totalDepthMm 550'));
  // New command: compatible point selection, then ground pick.
  await click('Line through points');await select('A point');
  assert((await page.locator('#pickbar').innerText()).includes('End'));
@@ -42,24 +47,24 @@ try{
  await click('Loft between curves');await select('lower curve');await select('upper curve');await click('Apply');await valid();assert.match(await source(),/loft\(lower, upper\)/);
  // Stable keys survive a guide movement; removal reports the now-invalid exception.
  await select('cells collection');
- await field('Guides','[{"id":"left","at":0},{"id":"middle","at":0.6},{"id":"right","at":1}]');
- await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').innerText()).includes('depthMm 350'));
- await select('cells collection');await field('Guides','[{"id":"left","at":0},{"id":"right","at":1}]');
- await select('panels collection');assert((await page.locator('#inspect').innerText()).includes('middle/right'));
+ await field('Guide middle position','0.6');
+ await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
+ await select('cells collection');await page.getByTitle('Remove guide middle').click();await valid();
+ await select('panels collection');assert((await page.locator('#inspect').textContent()).includes('middle/right'));
  await click('Undo');await valid();
  // Download, external execution, and reopen the same source archive.
  const dPromise=page.waitForEvent('download');await click('Download project');const download=await dPromise;const path=await download.path();assert(path);
  const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
  try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8'});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
- await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await valid();await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').innerText()).includes('depthMm 350'));
+ await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await valid();await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
  // Generic representation and composition: no facade-specific application path.
  await page.getByLabel('Active representation').selectOption('sheet');
  await page.locator('#review table').waitFor();assert((await page.locator('#review table').innerText()).includes('350'));
  assert.equal(await page.locator('#review svg').count(),2);
  await select('sheet page');await field('Placement 1 x','0.08');assert((await source()).includes('"x":0.08'));
  await page.getByLabel('Active representation').selectOption('depthView');
- await select('panels collection');await click('Hide in view');await valid();assert((await source()).includes('depthView = view([]'));
- await select('analysis table');assert((await page.locator('#inspect').innerText()).includes('totalDepthMm 550'));assert((await source()).includes('assemblyView = view(["lower","upper","panels"]'));
+ await select('panels collection');await page.getByLabel('Show panels in view',{exact:true}).uncheck();await valid();assert((await source()).includes('depthView = view([]'));
+ await select('analysis table');assert((await page.locator('#inspect').textContent()).includes('totalDepthMm 550'));assert((await source()).includes('assemblyView = view(["lower","upper","panels"]'));
  await page.getByLabel('Active representation').selectOption('');
  await click('View');await page.locator('#inspect').getByLabel('Displayed objects panels',{exact:true}).check();await page.locator('#inspect').getByLabel('Camera',{exact:true}).selectOption('front');await click('Apply');await valid();
  await click('Open view');assert.equal(await page.getByLabel('Active representation').inputValue(),'view1');

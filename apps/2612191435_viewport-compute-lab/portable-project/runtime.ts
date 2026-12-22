@@ -11,7 +11,7 @@ export type Loft = Value & {kind:'surface';lower:Curve;upper:Curve};
 export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
-export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements';accept?:string[];options?:string[];default?:number|string|object};
+export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides';accept?:string[];options?:string[];default?:number|string|object};
 export type Command={name:string;label:string;category:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:'point'|'vector'|'length';argument:number}[]};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
@@ -79,7 +79,7 @@ export const geometryCommands:Command[]=[
  {name:'plane',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
  {name:'intersection',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
  {name:'loft',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
- {name:'grid',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'json',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
+ {name:'grid',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
 ];
 export function isValue(value:unknown):value is Value{return !!value&&typeof value==='object'&&typeof (value as Value).kind==='string'}
 
