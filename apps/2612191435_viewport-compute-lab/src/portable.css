@@ -14,3 +14,13 @@
 .guide-ref-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(46px,.55fr) repeat(3,auto);gap:3px;align-items:center}
 .guide-ref-row button,.guide-ref-row input{padding:3px;font-size:11px}
 
+
+.containment-nav{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:5px 0;position:relative}
+.containment-nav .breadcrumb{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:3px 5px;white-space:nowrap}
+.containment-nav .child-toggle{font-size:16px;line-height:1;padding:3px 8px}
+.child-list{width:100%;background:var(--well);border:1px solid var(--border);border-radius:4px;padding:5px;display:grid;gap:4px}
+.child-list[hidden]{display:none}.child-options{display:grid;gap:3px;max-height:180px;overflow:auto}
+.child-options button{text-align:left;font-size:11px}
+.selected-member-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;font-size:11px}
+.selected-member-row span{overflow-wrap:anywhere}
+

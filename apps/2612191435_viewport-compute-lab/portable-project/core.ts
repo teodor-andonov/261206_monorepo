@@ -2,8 +2,34 @@
 export type V = [number, number, number];
 export type Quad = [V,V,V,V];
 export type Primitive = {type:'point'|'line'|'quad';points:V[];color?:number;opacity?:number};
-export type Member = {id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string};
+export type Member = {id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
 export type Value = {kind:string;geometry?:Primitive[];properties?:Record<string,unknown>;members?:Member[]};
+// Keys are arrays of explicit local identifiers; a slash inside an ID is not a hierarchy separator.
+export type MemberPath=string[];
+export type MemberEntry={member:Member;path:MemberPath};
+export const pathKey=(path:MemberPath)=>JSON.stringify(path);
+export function keyPath(key:string):MemberPath{try{const a=JSON.parse(key);if(Array.isArray(a)&&a.every(x=>typeof x==='string'))return a}catch{}return [key]}
+export function containsPath(parent:MemberPath,child:MemberPath){return parent.length<=child.length&&parent.every((x,i)=>x===child[i])}
+export function memberAt(root:Value|Member,path:MemberPath):Member|undefined{
+ let current:Value|Member=root;for(const id of path){const found=current.members?.find(x=>x.id===id);if(!found)return;current=found}return path.length?current as Member:undefined;
+}
+export function memberEntries(root:Value|Member,prefix:MemberPath=[],ancestors:ReadonlySet<Value|Member>=new Set()):MemberEntry[]{
+ if(ancestors.has(root))throw Error("Cyclic assembly containment");const next=new Set(ancestors);next.add(root);
+ const out:MemberEntry[]=[];const seen=new Set<string>();for(const member of root.members??[]){
+  if(seen.has(member.id))throw Error('Duplicate member key: '+member.id);seen.add(member.id);
+  const path=[...prefix,member.id];out.push({member,path},...memberEntries(member,path,next));
+ }return out;
+}
+export type MemberSelection=Value&{kind:'selection';target:Value;paths:MemberPath[]};
+export function isMemberSelection(v:Value):v is MemberSelection{return v.kind==='selection'&&'target' in v&&'paths' in v}
+export function selectionEntries(v:MemberSelection):MemberEntry[]{
+ const paths=v.paths.filter((p,i)=>!v.paths.some((q,j)=>i!==j&&q.length<p.length&&containsPath(q,p)));
+ return paths.flatMap(path=>{const member=memberAt(v.target,path);return member?[{member,path}]:[]});
+}
+export function hasGeometry(v:Value|Member):boolean{
+ if(isMemberSelection(v))return selectionEntries(v).some(({member})=>hasGeometry(member));
+ return !!v.geometry?.length||!!v.members?.some(hasGeometry);
+}
 export type Point = Value & {kind:'point';p:V};
 export type Curve = Value & {kind:'curve';points:V[]};
 export type Frame={origin:V;x:V;y:V;z:V};
@@ -12,7 +38,7 @@ export type Loft = Value & {kind:'surface';lower:Curve;upper:Curve};
 export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
-export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'guideRefs';accept?:string[];options?:string[];default?:number|string|object};
+export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'guideRefs'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object};
 export type Command={name:string;label:string;category:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:'point'|'vector'|'length';argument:number}[]};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;

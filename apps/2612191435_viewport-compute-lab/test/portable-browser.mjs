@@ -13,6 +13,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const valid=()=>page.getByRole('status').filter({hasText:/Valid executable project|Opened project archive/}).waitFor();
 const select=(name)=>page.getByRole('option',{name,exact:true}).click();
 const click=(name)=>page.getByRole('button',{name,exact:true}).click();
+const child=async(name)=>{await page.locator('#inspect').getByRole('button',{name:'Choose child',exact:true}).click();await page.locator('#inspect .child-options').getByRole('button',{name,exact:true}).click()};
 const source=async()=>{const pending=page.waitForEvent('download');await click('Download file');return readFileSync(await (await pending).path(),'utf8')};
 const field=async(label,value)=>{const input=page.locator('#inspect').getByLabel(label,{exact:true});await input.fill(value);await input.press('Tab');await valid()};
 try{
@@ -28,7 +29,7 @@ try{
  const baseline=await source();await field('X','-1');assert((await source()).includes('A = point(-1,0,0)'));assert((await source()).includes('B = point(-1,-0.7,0)'));await click('Undo');await valid();assert.equal(await source(),baseline);
  await click('Isolate');assert(await page.getByText('Isolation active',{exact:true}).isVisible());await click('Zoom');await click('Exit isolation');assert.equal(await source(),baseline);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),0);await page.keyboard.press('f');
- await select('panels collection');await click('middle/right');
+ await select('panels collection');await child('middle/right');
  assert((await page.locator('#inspect').textContent()).includes('depthMm 200'));
  const before=await source();
  await field('Depth override (mm)','350');
@@ -56,7 +57,7 @@ try{
  // Stable keys survive a guide movement; removal reports the now-invalid exception.
  await select('cells collection');
  await field('Guide middle position','0.6');
- await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
+ await select('panels collection');await child('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
  await select('cells collection');await page.getByTitle('Remove guide middle').click();await valid();
  await select('panels collection');assert((await page.locator('#inspect').textContent()).includes('middle/right'));
  await click('Undo');await valid();
@@ -86,11 +87,24 @@ try{
  assert(await page.locator('#choices button svg').count()>20);
  await click('Point');await page.locator('#inspect').getByLabel('X',{exact:true}).fill('123');await page.locator('#inspect').getByLabel('X',{exact:true}).press('Enter');await valid();
  assert.match(await source(),/point\(123, 0, 0\)/);await click('Undo');await valid();
+ // Compact definition Explorer; traverse real containment, then create a source-backed reference.
+ await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member').count(),0);
+ await child('Module A');await child('middle/right');await click('Isolate');await click('Zoom');await page.waitForTimeout(150);
+ const memberBox=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);
+ assert.equal(await page.locator('#inspect h2').innerText(),'middle/right');
+ assert((await page.getByLabel('Containment').innerText()).includes('Module A'));await click('Exit isolation');
+ await click('Pick members');assert((await page.locator('#inspect').innerText()).includes('Module A / middle/right'));await click('Apply');await valid();
+ assert.match(await source(),/pickMembers\(nestedPanels, \[\["Module A","middle\/right"\]\]\)/);
+ await click('Move');await page.locator('#inspect').getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();
+ assert.match(await source(),/move\(\[pickMembers\d+\], trVector\)/);await click('Undo');await valid();await click('Undo');await valid();
+ await select('nestedPanels collection');await child('Module A');await child('left/middle');
+ await page.getByLabel('Containment').getByRole('button',{name:'Module A',exact:true}).click();assert.equal(await page.locator('#inspect h2').innerText(),'Module A');
+ await page.getByLabel('Containment').getByRole('button',{name:'nestedPanels',exact:true}).click();assert.equal(await page.locator('#inspect h2').innerText(),'nestedPanels');
  // Download, external execution, and reopen the same source archive.
  const dPromise=page.waitForEvent('download');await click('Download project');const download=await dPromise;const path=await download.path();assert(path);
  const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
  try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8'});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
- await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await select('panels collection');await click('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
+ await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await select('panels collection');await child('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
  // Generic representation and composition: no facade-specific application path.
  await page.getByLabel('Active representation').selectOption('sheet');
  await page.locator('#review table').waitFor();assert((await page.locator('#review table').innerText()).includes('350'));
@@ -114,7 +128,7 @@ try{
  await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(saved)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await page.getByLabel('Active representation').selectOption('page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
  await page.getByLabel('Active representation').selectOption('');
 
- const noDescriptors=(await source()).replace('...panelCommands,','');await page.locator('.cm-content').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await click('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
+ const noDescriptors=(await source()).replace('...panelCommands,','');await page.locator('.cm-content').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await child('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
  // Explicit folder sync uses browser File System handles (OPFS stands in for the native picker).
  await click('Save folder');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();
  const diskRead=()=>page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('project-folder-test');return (await (await dir.getFileHandle('project.ts')).getFile()).text()});

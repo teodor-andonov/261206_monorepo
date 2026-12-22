@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
-import type {V,Quad,Primitive} from '../portable-project/core.ts';
+import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
 export type Pick={name:string,cell?:number,member?:string};
+export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
 type Hit=Pick & {handle?:number};
 const blue=0x408af5, teal=0x16a894, amber=0xf0a02b;
 const v=(p:V)=>new T.Vector3(...p);
@@ -99,7 +100,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,related=new Set<string>(),multi:Pick[]=[] ){
     dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
     for(const {pick:hit,primitive:p,label:title} of marks){
-      const selected=[...(pick?[pick]:[]),...multi].some(p=>p.name===hit.name&&(!p.member||hit.member===p.member));
+      const selected=[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit));
       const c=selected?blue:eligible?.has(hit.name)?amber:related.has(hit.name)?teal:p.color??color.text;
       if(p.type==='point')dot(p.points[0],c,hit,.085);
       if(p.type==='line')stroke(p.points,c,hit,p.opacity??1);
@@ -152,7 +153,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   });
   theme();
   return {drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(picks:Pick[]=[]){
-    const box=picks.length?targets.filter(o=>picks.some(p=>p.name===o.userData.hit?.name&&(!p.member||p.member===o.userData.hit?.member))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
+    const box=picks.length?targets.filter(o=>picks.some(p=>o.userData.hit&&pickContains(p,o.userData.hit))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     const fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom);

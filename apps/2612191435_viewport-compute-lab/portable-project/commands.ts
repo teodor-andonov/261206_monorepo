@@ -1,4 +1,4 @@
-import {point,line,rail,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera} from './core.ts';
+import {point,line,rail,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
 export {point,line,rail,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
 type Vector=Value&{kind:'vector';p:V};
@@ -249,17 +249,18 @@ export function cornerFlatness(q:Quad):number|null{
 // Additive rigid/uniform transformations. Source objects remain unchanged.
 type Mapping={point:(p:V)=>V;direction:(p:V)=>V;scale:number};
 const finiteV=(v:V)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
-const geometryKinds=['point','curve','plane','surface','collection'];
+const geometryKinds=['point','curve','plane','surface','collection','selection'];
 function scaledProperties(p:Record<string,unknown>|undefined,s:number){
  if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;return out;
 }
 function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
 function mapMember(v:Member,m:Mapping):Member{
- const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!};
+ const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
  if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,corners:cell.corners.map(m.point) as Quad,normal:unit(m.direction(cell.normal))} as Cell}
  return result;
 }
 function mapValue(v:Value,m:Mapping):Value{
+ if(isMemberSelection(v))return {kind:'collection',properties:{count:v.paths.length,unresolved:v.properties?.unresolved??[]},members:selectionEntries(v).map(({member,path})=>({...mapMember(member,m),id:pathKey(path),source:pathKey(path)}))};
  if(!geometryKinds.includes(v.kind))throw Error('Choose geometric results.');
  if(v.kind==='point'){const p=v as Point;return point(...m.point(p.p))}
  if(v.kind==='curve'){const c=v as Curve;return {...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
@@ -274,7 +275,7 @@ function applyMapping(objects:Value|Value[],m:Mapping):Value{
  if(list.length===1)return mapValue(list[0],m);
  return {kind:'collection',properties:{count:list.length},members:list.flatMap((v,i)=>{
   const result=mapValue(v,m);
-  return result.members?.map(p=>({...p,id:i+'/'+p.id,source:p.id}))??[{id:'item'+(i+1),kind:result.kind,geometry:result.geometry??[],properties:result.properties??{},source:'item'+(i+1)}];
+  return [{...result,id:'item'+(i+1),kind:result.kind,geometry:result.geometry??[],properties:result.properties??{},source:'item'+(i+1)}];
  })};
 }
 const worldFrame=frame([0,0,0],[1,0,0],[0,1,0]);
@@ -301,3 +302,28 @@ export const transformCommands:Command[]=[
  {name:'transform',label:'Transform',category:'Transform',ports:[objectPort,ref('Reference frame','plane'),{label:'Translation XYZ',kind:'json',default:[0,0,0]},{label:'Rotation XYZ (degrees)',kind:'json',default:[0,0,0]},num('Scale factor',1)]}
 ];
 
+
+// Pick and query existing members by stable keys; never duplicate geometry.
+export function pickMembers(target:Value,paths:MemberPath[]):MemberSelection{
+ const root=isMemberSelection(target)?target.target:target;
+ if(!Array.isArray(paths)||paths.some(p=>!Array.isArray(p)||!p.length||p.some(id=>typeof id!=='string')))throw Error('Use nonempty member key paths.');
+ const unique=[...new Map(paths.map(p=>[pathKey(p),[...p]])).values()];
+ const allowed=isMemberSelection(target)?target.paths:undefined;
+ const valid=unique.filter(p=>!!memberAt(root,p)&&(!allowed||allowed.some(q=>containsPath(q,p))));
+ return {kind:'selection',target:root,paths:valid,properties:{count:valid.length,paths:valid,unresolved:unique.filter(p=>!valid.some(q=>pathKey(q)===pathKey(p)))}};
+}
+export function filterMembers(target:Value,property:string,match:unknown):MemberSelection{
+ const root=isMemberSelection(target)?target.target:target;
+ const allowed=isMemberSelection(target)?target.paths:undefined;
+ const paths=memberEntries(root).filter(({member,path})=>(!allowed||allowed.some(q=>containsPath(q,path)))&&Object.is(property==='kind'?member.kind:member.properties[property],match)).map(x=>x.path);
+ return pickMembers(root,paths);
+}
+export function memberSchedule(selection:MemberSelection):Value{
+ const rows=selectionEntries(selection).map(({member,path})=>({key:path.join(' / '),kind:member.kind,...member.properties}));
+ return {kind:'table',properties:{count:rows.length,rows,unresolved:selection.properties?.unresolved??[]}};
+}
+export const selectionCommands:Command[]=[
+ {name:'pickMembers',label:'Pick members',category:'Collections',ports:[ref('Collection','collection'),{label:'Members',kind:'memberKeys',default:[]}]},
+ {name:'filterMembers',label:'Filter members',category:'Collections',ports:[ref('Collection','collection','selection'),str('Property','kind'),{label:'Equals',kind:'json',default:'panel'}]},
+ {name:'memberSchedule',label:'Member schedule',category:'Data / Analysis',ports:[ref('Selection','selection')]}
+];

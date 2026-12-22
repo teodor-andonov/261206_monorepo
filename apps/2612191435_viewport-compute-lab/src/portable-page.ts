@@ -1,5 +1,5 @@
 import type {Evaluation} from './portable-eval.ts';
-import type {Camera,PageItem,Primitive,Value,V} from '../portable-project/core.ts';
+import {memberEntries,selectionEntries,isMemberSelection,pathKey,memberAt,type Camera,type PageItem,type Primitive,type Value,type V} from '../portable-project/core.ts';
 import type {Pick} from './viewport.ts';
 export type Mark={pick:Pick;primitive:Primitive;label?:string};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>};
@@ -7,10 +7,26 @@ export function viewSettings(v:Value|undefined):ViewSettings|undefined{
  if(v?.kind!=='view')return;const p=v.properties;return {objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};
 }
 export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
- const result:Mark[]=[];
- for(const name of settings.objects){const v=e.values[name];if(!v)continue;for(const [i,p] of (v.geometry??[]).entries())result.push({pick:{name},primitive:{...p,color:settings.colors[name]??p.color},label:p.type!=='quad'&&i===0?name:undefined});
- for(const m of v.members??[])for(const p of m.geometry)result.push({pick:{name,member:m.id},primitive:{...p,color:settings.colors[name+'/'+m.id]??settings.colors[name]??p.color}})}
- return result
+ const result:Mark[]=[],seen=new Set<Primitive>();
+ const put=(pick:Pick,p:Primitive,label?:string,legacyColor?:string)=>{
+  if(seen.has(p))return;seen.add(p);
+  result.push({pick,primitive:{...p,color:settings.colors[pick.name+'/'+(pick.member??'')]??(legacyColor?settings.colors[legacyColor]:undefined)??settings.colors[pick.name]??p.color},label});
+ };
+ const walk=(name:string,v:Value)=>{
+  if(isMemberSelection(v)){
+   const owner=Object.entries(e.values).find(([,value])=>value===v.target)?.[0]??name;
+   for(const {path,member} of selectionEntries(v)){
+    for(const p of member.geometry)put({name:owner,member:pathKey(path)},p,undefined,owner+'/'+path.join('/'));
+    for(const entry of memberEntries(member,path))for(const p of entry.member.geometry)put({name:owner,member:pathKey(entry.path)},p,undefined,owner+'/'+entry.path.join('/'));
+   }return;
+  }
+  for(const [i,p] of (v.geometry??[]).entries())put({name},p,p.type!=='quad'&&i===0?name:undefined);
+  for(const {path,member} of memberEntries(v))for(const p of member.geometry)put({name,member:pathKey(path)},p,undefined,name+'/'+path.join('/'));
+ };
+ // Draw actual named occurrences before alias selections, so picking preserves physical provenance.
+ for(const name of settings.objects){const v=e.values[name];if(v&&!isMemberSelection(v))walk(name,v)}
+ for(const name of settings.objects){const v=e.values[name];if(v&&isMemberSelection(v))walk(name,v)}
+ return result;
 }
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;return x};
 const svgEl=(tag:string,attrs:Record<string,string|number>={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));return e};

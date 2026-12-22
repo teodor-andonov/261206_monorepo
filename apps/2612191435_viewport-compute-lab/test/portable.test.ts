@@ -96,3 +96,26 @@ test('field colors and depth change with the attractor input and guide keys stay
  assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':editArgument(files['project.ts'],'b1',1,'.4')}).values.facadeGrid.members!.map(m=>m.id));
 });
 
+
+import {memberAt,memberEntries,isMemberSelection,selectionEntries,pathKey} from '../portable-project/core.ts';
+import {pickMembers,filterMembers,memberSchedule} from '../portable-project/commands.ts';
+import {viewMarks} from '../src/portable-page.ts';
+test('nested members are addressed by explicit paths and queries share existing occurrences',()=>{
+ const e=evaluate(files),root=e.values.nestedPanels;
+ assert.equal(memberEntries(root).length,3);
+ const sel=pickMembers(root,[['Module A','middle/right']]);
+ const member=memberAt(root,['Module A','middle/right'])!;
+ assert.equal(selectionEntries(sel)[0].member,member);
+ assert.equal(selectionEntries(filterMembers(root,'kind','panel')).length,2);
+ assert.equal(memberSchedule(sel).properties!.count,1);
+ const missing=pickMembers(root,[['Module A','deleted']]);assert.deepEqual(missing.properties!.unresolved,[['Module A','deleted']]);
+ const moved=move(sel,vector(0,0,2));
+ assert.notEqual(moved.members![0].geometry,member.geometry);
+ assert.equal(moved.members![0].source,pathKey(['Module A','middle/right']));
+ const v=viewMarks(e,{objects:['nestedPanels'],camera:'axon',colors:{}});
+ const aliases=viewMarks(e,{objects:['nestedPanels','chosenPanel','panelSelection'],camera:'axon',colors:{}});
+ assert.deepEqual(aliases,v);assert(v.some(m=>m.pick.member===pathKey(['Module A','middle/right'])));
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'cells',1,'[{"id":"left","at":0},{"id":"right","at":1}]')});
+ assert(isMemberSelection(changed.values.chosenPanel));assert.deepEqual(changed.values.chosenPanel.properties!.unresolved,[['Module A','middle/right']]);
+});
+

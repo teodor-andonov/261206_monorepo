@@ -1,4 +1,4 @@
-import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -28,6 +28,11 @@ export const cells = grid(skin,[{"id":"left","at":0},{"id":"middle","at":0.5},{"
 export const panels = makePanels(cells,200,{});
 export const analysis = summarizePanels(panels,250);
 // 03 – surface subdivision, fields and generated panel arrays.
+// Nested composition retains the original panel member keys.
+export const nestedPanels = {kind:'collection',properties:{count:1},members:[{id:'Module A',kind:'module',geometry:[],properties:{label:'Two-panel module'},members:panels.members!}]};
+export const chosenPanel = pickMembers(nestedPanels,[["Module A","middle/right"]]);
+export const panelSelection = filterMembers(nestedPanels,"kind","panel");
+export const panelSchedule = memberSchedule(panelSelection);
 export const fieldSkin=facade(6,3.6,1.2,0,7);
 export const fieldCells=subdivide(fieldSkin,6,3);
 export const attractor=point(-2,4,1.3);
@@ -100,10 +105,10 @@ export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assem
 export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","trLine","moved","rotated","scaled","oriented","transformed"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
- "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis"],
+ "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule"],
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels","gradientSkin","gradientCells","gradientPanels"],
  "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","b0","b1","b2","b3","d0","d1","d2","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","framingParts","pickedFins","ruleFins","cap","assembly","measurements","assessment"],
  "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],
  "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","slot1","slot2","facadeSheet"]
 };
-export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands,...transformCommands];
+export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands,...transformCommands,...selectionCommands];
