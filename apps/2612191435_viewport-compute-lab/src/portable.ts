@@ -3,14 +3,18 @@ import {starterFiles} from './portable-files.ts';
 import {makeViewport,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
 import {renderPage,viewMarks,viewSettings} from './portable-page.ts';
-import type {Command,Port,Primitive,V,PageItem} from '../portable-project/runtime.ts';
-import type {Gizmo} from './model.ts';
+import {length,sub,unit,mul,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/runtime.ts';
+import type {Gizmo} from './viewport.ts';
+import {EditorState} from '@codemirror/state';
+import {EditorView,lineNumbers,highlightActiveLine} from '@codemirror/view';
+import {javascript} from '@codemirror/lang-javascript';
+import {syntaxHighlighting,defaultHighlightStyle} from '@codemirror/language';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<header><h1>Executable projects</h1><a class="mode-link" href="./index.html">Command examples</a><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="open">Open project</button><button id="save">Download project</button><button id="folder">Save folder</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
+root.innerHTML=`<header><h1>Viewport Compute Lab</h1><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="open">Open project</button><button id="save">Download project</button><button id="folder">Save folder</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
-<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><textarea id="code" spellcheck="false" aria-label="Project source"></textarea></div></div>
+<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div></div></div>
 <div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span></footer><input id="open-file" type="file" accept=".json,.ts,.md" multiple hidden>`;
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
@@ -20,17 +24,20 @@ type PickTarget={port:Port;index:number;edit?:string};
 let representation='';
 let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,revision=0,ready=false,first=true,busy=false;
 let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated:string|undefined,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
-const code=$<HTMLTextAreaElement>('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
+const code=$('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
+let syncingEditor=false;
+const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename],extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(defaultHighlightStyle),EditorView.theme({'&':{background:'var(--well)',color:'var(--ink)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--shell)',color:'var(--muted)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--hover)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();ready=false;draft=undefined;pickTarget=undefined;preview=undefined;status('Source changed – Run to evaluate');render()}})]})});
+function updateEditor(value:string){syncingEditor=true;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value}});syncingEditor=false}
 const source=()=>files['project.ts'];
 function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'error':'ok'}
-function setFiles(next:Files,focus=filename){files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;code.value=files[filename]??'';}
+function setFiles(next:Files,focus=filename){files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename]??'');}
 function current(name:string){return model.values[name]}
 function activeView(){return viewSettings(current(representation))}
 function shownNames(){return activeView()?.objects??model.display}
 function changeVisible(text:string,names:string[]){return activeView()?editArgument(text,representation,0,JSON.stringify([...new Set(names)])):editDisplay(text,names)}
 function openRepresentation(name:string){representation=name;isolated=undefined;revealed.clear();movePoint=false;if(name&&current(name))selection={name};render();const view=activeView();if(view)viewport.setCamera(view.camera)}
 function descriptor(name:string){const def=definitions(source()).get(name);return model.commands.find(c=>c.name===def?.command)}
-function choose(p:Pick){if(pickTarget){const port=pickTarget.port;if(current(p.name)&&compatible(p.name,port)){onPickReference(p.name);return}status('Choose a compatible '+port.label,true);return}selection=p;movePoint=false;render()}
+function choose(p:Pick){if(pickTarget){const port=pickTarget.port;if(current(p.name)&&compatible(p.name,port)){onPickReference(p.name);return}status('Choose a compatible '+port.label,true);return}selection=p;activeHandle=0;movePoint=false;render()}
 function compatible(name:string,port:Port){const g=current(name);return !!g&&(!port.accept?.length||port.accept.includes(g.kind));}
 function marks(evaluation:Evaluation,visible:string[]):{pick:Pick;primitive:Primitive;label?:string}[]{
  const result:{pick:Pick;primitive:Primitive;label?:string}[]=[];
@@ -38,16 +45,43 @@ function marks(evaluation:Evaluation,visible:string[]):{pick:Pick;primitive:Prim
  for(const member of v.members??[])member.geometry?.forEach(primitive=>result.push({pick:{name,member:member.id},primitive}));}
  return result;
 }
-const viewport=makeViewport($('#viewport'),choose,()=>{},(phase,p)=>{
- if(phase==='end'&&movePoint&&ready){try{let next=source();for(let i=0;i<3;i++)next=editArgument(next,selection.name,i,String(Number(p[i].toFixed(4))));void commit(next,selection)}catch(e){status(String(e),true)}}
+type HandlePlan=Gizmo&{rewrite:(p:V,d:V)=>string};
+let activeHandle=0,dragPreview:Evaluation|undefined,dragGeneration=0,dragTimer=0,dragPlan:HandlePlan|undefined;
+const numeric=(n:number)=>String(Number(n.toFixed(4)));
+function handles():HandlePlan[]{
+ const name=selection.name,v=current(name),cmd=descriptor(name),def=definitions(source()).get(name);
+ if(!v||!cmd||!def||selection.member)return [];
+ const coord=(target:string,p:V)=>{let next=source();for(let i=0;i<3;i++)next=editArgument(next,target,i,numeric(p[i]));return next};
+ const position=(target:string):V|undefined=>{const value=current(target);return value?.geometry?.[0]?.points.at(-1)};
+ const validCoords=(target:string)=>definitions(source()).get(target)?.args.length===3&&definitions(source()).get(target)!.args.every(a=>typeof a.literal==='number');
+ const shape=v.geometry?.find(p=>p.type==='line'),origin=shape?.points[0],end=shape?.points.at(-1),direction=origin&&end&&length(sub(end,origin))>0?unit(sub(end,origin)):undefined;
+ const plans:HandlePlan[]=[];
+ if(cmd.handle&&validCoords(name)&&position(name)){const pos=position(name)!;plans.push({label:cmd.handle==='point'?'Move point':'Rotate vector',mode:cmd.handle==='point'?'point':'vector',position:cmd.handle==='point'?pos:[0,0,0],direction:cmd.handle==='vector'?unit(pos):undefined,rewrite:(p,d)=>coord(name,cmd.handle==='point'?p:mul(d,length(pos)))})}
+ for(const rule of cmd.handles??[]){const arg=def.args[rule.argument],target=arg?.ref;
+  if(rule.mode==='point'&&target&&validCoords(target)&&position(target))plans.push({label:rule.label,mode:'point',position:position(target)!,rewrite:p=>coord(target,p)});
+  if(rule.mode==='vector'&&target&&validCoords(target)&&position(target)&&origin&&direction)plans.push({label:rule.label,mode:'vector',position:origin,direction,rewrite:(_,d)=>coord(target,mul(d,length(position(target)!)))});
+  if(rule.mode==='length'&&typeof arg?.literal==='number'&&origin&&end&&direction)plans.push({label:rule.label,mode:'length',position:end,direction,rewrite:p=>editArgument(source(),name,rule.argument,numeric(Math.max(.05,sub(p,origin).reduce((s,n,i)=>s+n*direction[i],0))))});
+ }
+ return plans
+}
+const viewport=makeViewport($('#viewport'),choose,i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
+ if(phase==='start'){dragPlan=handles()[activeHandle];return}
+ if(phase==='cancel'){dragGeneration++;clearTimeout(dragTimer);dragPlan=undefined;dragPreview=undefined;render();return}
+ if(!dragPlan||!ready)return;
+ try{const next=dragPlan.rewrite(p,d);const generation=++dragGeneration;clearTimeout(dragTimer);
+  if(phase==='preview'){dragTimer=window.setTimeout(async()=>{try{const r=await runFiles({...files,'project.ts':next});if(generation===dragGeneration&&dragPlan){dragPreview=r;render()}}catch{}},60)}
+  else{dragPlan=undefined;dragPreview=undefined;void commit(next,selection)}
+ }catch(e){status(String(e),true)}
 },p=>{
  if(!draft||!pickTarget||!pickTarget.port.accept?.includes('point'))return;
  const name=uniqueName(source()+Object.keys(draft.pending).join(' '),'point');draft.pending[name]=p;onPickReference(name);
-});
-function onPickReference(name:string){const target=pickTarget!;pickTarget=undefined;preview=undefined;if(target.edit){try{void commit(editArgument(source(),target.edit,target.index,name),{name:target.edit})}catch(e){status(String(e),true)}}else if(draft){draft.args[target.index]=name;nextPick();render()}}
+},undefined,p=>{selection=p;activeHandle=0;movePoint=true;render()});
+function onPickReference(name:string){const target=pickTarget!;pickTarget=undefined;preview=undefined;if(target.edit){try{void commit(editArgument(source(),target.edit,target.index,name),{name:target.edit})}catch(e){status(String(e),true)}}else if(draft){draft.args[target.index]=name;nextPick();render();queuePreview()}}
 function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>p.kind==='reference'&&!draft!.args[i]);pickTarget=i>=0?{port:draft.descriptor.ports[i],index:i}:undefined}
-function start(c:Command){if(!ready||busy)return;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};preview=undefined;nextPick();render()}
-function cancel(){draft=undefined;pickTarget=undefined;preview=undefined;render()}
+let previewTimer=0,previewGeneration=0;
+function queuePreview(){clearTimeout(previewTimer);const generation=++previewGeneration;if(draft&&draft.args.every(Boolean))previewTimer=window.setTimeout(()=>void previewDraft(generation),100)}
+function start(c:Command){if(!ready||busy)return;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};preview=undefined;nextPick();render();queuePreview()}
+function cancel(){clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;render()}
 function rawInput(port:Port,text:string):string{
  if(port.kind==='number'){if(text.trim()===''||!Number.isFinite(Number(text)))throw Error('Enter a finite number');return String(Number(text))}
  if(port.kind==='string')return JSON.stringify(text);
@@ -86,9 +120,9 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
 function renderInspector(){
  const inspector=$('#inspect');inspector.replaceChildren(el('div',draft?'Creating':'Inspector','caps'));
  if(draft){const d=draft;const form=el('div');form.id='command-form';form.append(el('h2',d.descriptor.label));
- const name=el('input');name.setAttribute('aria-label','Object name');name.value=d.name;name.onchange=()=>{d.name=name.value;preview=undefined};form.append(el('label','Name'),name);
- d.descriptor.ports.forEach((p,i)=>form.append(inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render()},{editable:true,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})));
- const actions=el('div','','portable-actions');actions.append(button('Preview',()=>void previewDraft()),button('Apply',()=>void applyDraft(),'primary'),button('Cancel',cancel));form.append(actions);inspector.append(form);return
+ const name=el('input');name.setAttribute('aria-label','Object name');name.value=d.name;name.onchange=()=>{d.name=name.value;preview=undefined;queuePreview()};form.append(el('label','Name'),name);
+ d.descriptor.ports.forEach((p,i)=>form.append(inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render();queuePreview();queuePreview()},{editable:true,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})));
+ const actions=el('div','','portable-actions');actions.append(button('Apply',()=>void applyDraft(),'primary'),button('Cancel',cancel));form.append(actions);inspector.append(form);return
  }
  const v=current(selection.name);if(!v)return;const member=v.members?.find(m=>m.id===selection.member),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name);
  inspector.append(el('h2',member?selection.name+' / '+member.id:selection.name),el('p',member?.kind??v.kind,'quiet'));
@@ -102,7 +136,7 @@ function renderInspector(){
  inspector.append(inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,v=>{try{void commit(editArgument(source(),selection.name,i,v),selection)}catch(e){status(String(e),true)}},{editable,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>choose({name:a.ref!}):undefined}));if(!editable){inspector.append(el('small','Computed or unsupported expression · read-only','quiet'));if(a.ref&&current(a.ref)&&p.kind!=='reference')inspector.append(button('Follow '+p.label,()=>choose({name:a.ref!})))}});
  const override=cmd.memberOverride;if(member&&override){const a=def.args[override.argument],allowed=ready&&!busy&&!!a?.literal&&typeof a.literal==='object'&&!Array.isArray(a.literal);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',override.label);field.value=String(member.properties[override.property]??'');field.disabled=!allowed;
  const onChange=()=>{if(!field.value.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(field.value)),selection)}catch(e){status(String(e),true)}};field.onchange=onChange;const section=el('div','','portable-edit');section.append(el('label',override.label),field,button('Clear override',()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}));inspector.append(section)}
- if(cmd.handle==='point'&&v.geometry?.[0]?.type==='point'&&def.args.every(a=>typeof a.literal==='number')){const b=button(movePoint?'Stop moving':'Move point',()=>{movePoint=!movePoint;render()});b.disabled=!ready;inspector.append(b)}
+ handles().forEach((h,i)=>{const b=button(movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label,()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()});b.disabled=!ready;inspector.append(b)})
  }
  const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name)).map(d=>d.name);if(consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
  if(member?.source)inspector.append(el('p','Source member: '+member.source,'quiet'));
@@ -124,24 +158,25 @@ function render(){
  const rest=names.filter(n=>!grouped.has(n));if(rest.some(n=>!$<HTMLInputElement>('#visible-only').checked||visible.has(n))){list.append(el('div','Definitions','explorer-group'));rest.forEach(row)}
  renderInspector();
  const choice=$('#choices');choice.replaceChildren();const q=$<HTMLInputElement>('#filter').value.toLowerCase();const categories=new Map<string,Command[]>();for(const c of model.commands.filter(c=>(c.label+' '+c.category).toLowerCase().includes(q))){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}for(const [category,commands] of categories){choice.append(el('div',category,'caps'));for(const c of commands){const b=button(c.label,()=>start(c),'portable-command');b.disabled=!ready||busy;choice.append(b)}}
+ const related=new Set(draft?draft.args.filter((a,i)=>draft!.descriptor.ports[i]?.kind==='reference'&&current(a)):definitions(source()).get(selection.name)?.args.flatMap(a=>a.ref?[a.ref]:[])??[]);
  const candidates=pickTarget?new Set(Object.keys(model.values).filter(n=>compatible(n,pickTarget!.port))):undefined;
- const effective=isolated?[isolated]:[...shownNames(),...revealed];const visibleNames=[...new Set([...effective,...candidates??[]])];let draw=activeView()?viewMarks(model,{...activeView()!,objects:visibleNames}):marks(model,visibleNames);
+ const effective=isolated?[isolated]:[...shownNames(),...revealed];const visibleNames=[...new Set([...effective,...related,...candidates??[]])];let draw=activeView()?viewMarks(model,{...activeView()!,objects:visibleNames}):marks(model,visibleNames);
  if(preview&&draft){const projected=viewSettings(preview.values[draft.name]);draw=projected?viewMarks(preview,projected):draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(draft.pending))draw.push({pick:{name},primitive:{type:'point',points:[p],color:0xf0a02b},label:name});
- const selected=current(selection.name);const pos=selected?.geometry?.[0]?.type==='point'?selected.geometry[0].points[0]:undefined;
- const gizmo:Gizmo|undefined=movePoint&&pos?{label:'Move point',mode:'point',position:pos,edits:()=>[]}:undefined;
- if(!pageActive){viewport.drawPrimitives(draw,selection,candidates,[],undefined);viewport.useGizmo(gizmo)}
- const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;bar.replaceChildren();if(!bar.hidden){bar.append(el('span',pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required references entered · Preview or Apply'),el('span','','spacer'),button('Cancel',cancel))}
+ const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
+ if(dragPreview)draw=activeView()?viewMarks(dragPreview,{...activeView()!,objects:visibleNames}):marks(dragPreview,visibleNames);
+ if(!pageActive){viewport.drawPrimitives(draw,selection,candidates,movePoint?rules:[],movePoint?activeHandle:undefined,related);viewport.useGizmo(gizmo)}
+ const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;bar.replaceChildren();if(!bar.hidden){bar.append(el('span',pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required inputs entered · Apply to commit'),el('span','','spacer'),button('Cancel',cancel))}
  $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
 }
 function runFiles(next:Files):Promise<Evaluation>{
- const id=++revision;worker?.terminate();
+ const id=++revision;
  return new Promise((resolve,reject)=>{const w=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});worker=w;
  const end=()=>{clearTimeout(timeout);w.terminate();if(worker===w)worker=undefined};
  const fail=(message:string)=>{end();reject(Error(message))};
  const timeout=window.setTimeout(()=>fail('Project evaluation timed out; last result retained'),12000);
  w.onerror=e=>fail(e.message||'Worker evaluation failed');
- w.onmessage=e=>{if(id!==revision){fail('Evaluation superseded');return}if(e.data.error){fail(e.data.error);return}end();resolve(e.data.result)};
+ w.onmessage=e=>{if(e.data.error){fail(e.data.error);return}end();resolve(e.data.result)};
  w.postMessage(next);
  });
 }
@@ -149,8 +184,8 @@ function showResult(result:Evaluation,frame=false){const oldCamera=activeView()?
 async function evaluate(frame=false,record=false){if(busy)return false;busy=true;ready=false;status('Evaluating project…');try{const result=await runFiles(files);if(record&&JSON.stringify(lastRun)!==JSON.stringify(files)){undoStack.push(lastRun);redoStack=[]}lastRun={...files};busy=false;showResult(result,frame);return true}catch(e){busy=false;status(String(e),true);render();return false}}
 async function commit(next:string,select=selection){if(busy||!ready){status('Run the source before editing',true);return false}if(next===source())return true;busy=true;status('Evaluating edit…');try{const changed={...files,'project.ts':next};const result=await runFiles(changed);undoStack.push({...files});redoStack=[];setFiles(changed,"project.ts");lastRun={...files};selection=select;draft=undefined;preview=undefined;pickTarget=undefined;busy=false;showResult(result);return true}catch(e){busy=false;status(String(e),true);return false}}
 function draftSource(){const d=draft!;return appendCommand(source(),d.name,d.descriptor.name,d.args,d.pending)}
-async function previewDraft(){if(!draft||busy)return;try{busy=true;preview=await runFiles({...files,'project.ts':draftSource()});pickTarget=undefined;busy=false;render();status('Preview only · source unchanged')}catch(e){busy=false;status(String(e),true)}}
-async function applyDraft(){if(!draft||busy)return;try{const d=draft,raw=draftSource();busy=true;status('Preparing command…');const trial=await runFiles({...files,'project.ts':raw});busy=false;const newObject=trial.values[d.name];const geometry=!!newObject?.geometry?.length||newObject?.members?.some(m=>m.geometry.length);const names=[...shownNames(),...Object.keys(d.pending),...(geometry?[d.name]:[])];const next=geometry||Object.keys(d.pending).length?changeVisible(raw,names):raw;await commit(next,{name:d.name})}catch(e){busy=false;status(String(e),true)}}
+async function previewDraft(generation=previewGeneration){if(!draft||busy||!draft.args.every(Boolean))return;const d=draft;try{const candidate=await runFiles({...files,'project.ts':draftSource()});if(generation!==previewGeneration||draft!==d||busy)return;preview=candidate;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;render();status(String(e),true)}}}
+async function applyDraft(){if(!draft||busy)return;try{const d=draft,raw=draftSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...files,'project.ts':raw});busy=false;const newObject=trial.values[d.name];const geometry=!!newObject?.geometry?.length||newObject?.members?.some(m=>m.geometry.length);const names=[...shownNames(),...Object.keys(d.pending),...(geometry?[d.name]:[])];const next=geometry||Object.keys(d.pending).length?changeVisible(raw,names):raw;await commit(next,{name:d.name})}catch(e){busy=false;status(String(e),true)}}
 async function history(back:boolean){if(busy)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;to.push({...files});setFiles(from.pop()!);cancel();await evaluate()}
 function download(name:string,data:string,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function validate(next:unknown):Files{if(!next||typeof next!=='object'||Array.isArray(next))throw Error('Invalid project files');const f=next as Files;if(!f['project.ts']||Object.entries(f).some(([name,value])=>!(/^[A-Za-z0-9_-]+\.(ts|json|md)$/.test(name))||typeof value!=='string'))throw Error('Project requires project.ts and safe local filenames');return f}
@@ -159,10 +194,9 @@ $<HTMLInputElement>('#open-file').onchange=async e=>{const picked=Array.from((e.
 $('#save').onclick=()=>download('compute-project.json',JSON.stringify({format:1,files},null,2),'application/json');
 $('#download-file').onclick=()=>download(filename,files[filename]);
 $('#folder').onclick=async()=>{try{const picker=(window as unknown as {showDirectoryPicker?:()=>Promise<any>}).showDirectoryPicker;if(!picker){status('Folder access unavailable; download the project archive or files.',true);return}const dir=await picker();for(const [name,contents] of Object.entries(validate(files))){const file=await dir.getFileHandle(name,{create:true});const stream=await file.createWritable();await stream.write(contents);await stream.close()}status('Saved ordinary project files. Run node run.ts in that folder.')}catch(e){status(String(e),true)}};
-fileSelect.onchange=()=>{filename=fileSelect.value;code.value=files[filename]};
-code.oninput=()=>{files[filename]=code.value;ready=false;draft=undefined;pickTarget=undefined;preview=undefined;status('Source changed · Run to evaluate');render()};
+fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename])};
 $<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=render;$('#visible-only').onchange=render;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
-window.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input')){e.preventDefault();void history(!e.shiftKey)}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
 const stage=$('#stage'),palette=$('#palette'),sidebar=$('#model-sidebar'),sourceHost=$('#source');
 $('#source-toggle').onclick=()=>{sourceHost.hidden=!sourceHost.hidden;$('#source-resize').hidden=sourceHost.hidden};
 $('#command').onclick=()=>{palette.hidden=!palette.hidden;stage.classList.toggle('no-commands',palette.hidden)};

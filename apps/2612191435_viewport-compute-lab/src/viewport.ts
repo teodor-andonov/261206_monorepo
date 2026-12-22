@@ -1,17 +1,16 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
-import {type V,type Quad,plus,scale,planeCorners,surfacePoint} from './geometry.ts';
-import {type Model,type Gizmo} from './model.ts';
-import {studyMarks,type StudyFocus} from './study-scene.ts';
+import type {V,Quad,Primitive} from '../portable-project/runtime.ts';
+export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
 export type Pick={name:string,cell?:number,member?:string};
 type Hit=Pick & {handle?:number};
 const blue=0x408af5, teal=0x16a894, amber=0xf0a02b;
 const v=(p:V)=>new T.Vector3(...p);
 function points(ps:V[]){return new T.BufferGeometry().setFromPoints(ps.map(v));}
 
-export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:(i:number)=>void,
-  drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void,onGround?:(p:V)=>void){
+export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolean)=>void,onHandle:(i:number)=>void,
+  drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void,onGround?:(p:V)=>void,onEmpty?:()=>void,onDouble?:(pick:Pick)=>void){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.domElement.setAttribute('aria-label','Interactive 3D viewport');
@@ -32,12 +31,11 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
   const ray=new T.Raycaster();
   const pointer=new T.Vector2();
   const targets:T.Object3D[]=[];
-  const tempColor=new T.Color();
   let color={background:0x141820,text:0xe0e9fa,muted:0x8b98ac};
   let labelData:{point:T.Vector3,element:HTMLElement,nearOnly:boolean}[]=[];
   let isDragging=false,swallowUntil=0,active:Gizmo|undefined;
   let down:{x:number,y:number}|undefined;
-  let candidates:Set<string>|undefined;
+  let candidates:Set<string>|undefined,lastHit:Pick|undefined;
   const report=(phase:'start'|'preview'|'end'|'cancel')=>{
     drag(phase,proxy.position.toArray(),new T.Vector3(1,0,0).applyQuaternion(proxy.quaternion).toArray());
   };
@@ -64,11 +62,12 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
       ??hits.find(h=>h.object.userData.priority===2)
       ??hits.find(h=>h.object.userData.priority===1)
       ??hits[0];
-    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());if(point)onGround(point.toArray());}return;}
+    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
     const hit=chosen.object.userData.hit as Hit;
     if(hit.handle!==undefined)onHandle(hit.handle);
-    else onPick({name:hit.name,member:hit.member,cell:chosen.object.userData.panelBatch&&chosen.faceIndex!=null?Math.floor(chosen.faceIndex/10):hit.cell});
+    else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
   });
+  renderer.domElement.addEventListener('dblclick',()=>{if(lastHit&&!candidates)onDouble?.(lastHit)});
   function clear(g:T.Group){
     while(g.children.length){const obj=g.children[0] as T.Mesh;g.remove(obj);
       obj.geometry?.dispose();const mat=obj.material;if(Array.isArray(mat))mat.forEach(m=>m.dispose());else mat?.dispose();}
@@ -93,104 +92,15 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
     put(new T.Mesh(geom,new T.MeshBasicMaterial({color:c,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1})),hit);
     if(edges)stroke([...q,q[0]],c,undefined,Math.min(1,opacity+0.28));
   }
-  function solid(faces:{quad:Quad;color:number}[],hit:Hit){
-    const positions:number[]=[],colors:number[]=[],indices:number[]=[];
-    for(const {quad,color} of faces){
-      const i=positions.length/3;tempColor.setHex(color);
-      for(const p of quad){positions.push(...p);colors.push(tempColor.r,tempColor.g,tempColor.b);}
-      indices.push(i,i+1,i+2,i,i+2,i+3);
-    }
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);
-    put(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})),hit);
-  }
-  // Five quads per cell, two triangles per quad. The raycaster's face index
-  // maps to this evaluation's cell order, never to a durable model ID.
-  function drawPanels(entry:import('./geometry.ts').Panels,hit:Hit,selectedCell:number|undefined){
-    const positions:number[]=[],colors:number[]=[],indices:number[]=[];
-    function face(q:Quad,c:number){
-      const at=positions.length/3;tempColor.setHex(c);
-      for(const p of q){positions.push(...p);colors.push(tempColor.r,tempColor.g,tempColor.b);}
-      indices.push(at,at+1,at+2,at,at+2,at+3);
-    }
-    for(const [i,cell] of entry.items.entries()){
-      const center=scale(cell.corners.reduce((sum,p)=>plus(sum,p),[0,0,0] as V),0.25);
-      const bottom=cell.corners.map(p=>plus(center,scale([p[0]-center[0],p[1]-center[1],p[2]-center[2]],0.94))) as Quad;
-      const top=bottom.map(p=>plus(p,scale(cell.normal,cell.depth))) as Quad;
-      const on=i===selectedCell;
-      const shade=tempColor.setHSL(0.58,0.22,Math.max(0.20,Math.min(0.73,0.72-cell.depth*0.72))).getHex();
-      face(top,on?blue:shade);
-      for(let j=0;j<4;j++){const k=(j+1)%4;face([bottom[j],bottom[k],top[k],top[j]],on?0x2b61ad:(j%2?0x4b5969:0x35404f));}
-    }
-    const mesh=new T.BufferGeometry();
-    mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));mesh.setIndex(indices);
-    put(new T.Mesh(mesh,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})),hit).userData.panelBatch=true;
-  }
-  function draw(model:Model,pick:Pick|undefined,rules:Gizmo[],activeIndex:number|undefined,inputs:Set<string>,picking:Set<string>|undefined,study?:StudyFocus){
-    candidates=picking;
-    clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
-    const all=[...model.entries.values()];
-    const gallery=model.source.startsWith('// Command examples - one editable model');
-    const loftNames=new Set(all.filter(e=>e.op==='guideGrid').map(e=>e.args[0].target));
-    const rails=new Set(all.filter(e=>loftNames.has(e.name)).flatMap(e=>e.args.map(a=>a.target)));
-    const railPoints=new Set(all.filter(e=>rails.has(e.name)).flatMap(e=>e.args.map(a=>a.target)));
-    const guideStudy=all.some(e=>e.op==='guideGrid');
-    const hasPanels=all.some(e=>typeof e.value==='object'&&e.value.kind==='panels');
-    const hasGrid=all.some(e=>typeof e.value==='object'&&e.value.kind==='grid');
-    for(const e of all){
-      if(!e.def)continue;
-      const g=e.value, hit={name:e.name};
-      if(typeof g!=='object')continue;
-      const selected=pick?.name===e.name,related=inputs.has(e.name),candidate=picking?.has(e.name);
-      const c=selected?blue:candidate?amber:related?teal:color.text;
-      if(g.kind==='point'&&(!guideStudy||!railPoints.has(e.name)||selected||candidate||study?.guides)){
-        dot(g.p,c,hit,selected||candidate?0.112:0.083);label(e.name,plus(g.p,[0,0.18,0]),selected||!!candidate,gallery&&!selected);
-      }
-      if(g.kind==='vector'&&selected){
-        const consumer=all.find(x=>x.op==='vectorLine'&&x.args[1].target===e.name);
-        const base=consumer?.args[0].target?model.entries.get(consumer.args[0].target)?.value:undefined;
-        const origin:V=typeof base==='object'&&base.kind==='point'?base.p:[0,1,0],end=plus(origin,scale(g.p,2));
-        stroke([origin,end],c,hit);dot(end,c,hit,.08);label(e.name,plus(end,[0,.16,0]),true);
-      }
-      if(g.kind==='line'){
-        stroke([g.a,g.b],e.op==='intersection'&&!selected?amber:c,hit);
-        const mid=scale(plus(g.a,g.b),0.5);label(e.name,plus(mid,[0,0.13,0]),selected,gallery&&!selected);
-      }
-      if(g.kind==='plane')quad(planeCorners(g),selected||related||candidate?c:color.muted,hit,selected?0.3:0.13,true);
-      if(g.kind==='surface'){
-        const showing=selected||candidate||!hasGrid;
-        if(showing)for(let i=0;i<24;i++){const a=i/24,b=(i+1)/24;quad([surfacePoint(g,a,0),surfacePoint(g,b,0),surfacePoint(g,b,1),surfacePoint(g,a,1)],c,hit,0.22);}
-      }
-      if(g.kind==='grid'&&(!hasPanels||selected||candidate)){
-        for(const cell of g.cells){quad(cell.corners,c,hit,0.17,true);}
-      }
-      if(g.kind==='panels')drawPanels(g,hit,selected?pick.cell:undefined);
-    }
-    if(study)for(const m of studyMarks(model,pick,study,picking)){
-      if(m.faces)solid(m.faces,m.pick);
-      if(m.shape==='line')stroke(m.points,m.color,m.pick,m.opacity);
-      if(m.shape==='face')quad(m.points as Quad,m.color,m.pick,m.opacity);
-      if(m.shape==='point')dot(m.points[0],m.color,m.pick,.045);
-      if(m.label)label(m.label,m.points[Math.floor(m.points.length/2)],pick?.name===m.pick.name,gallery&&pick?.name!==m.pick.name);
-    }
-    if(gallery){
-      label('01 Lines and planes',[-12,5,1]);label('02 Rails and loft',[-5,4,-5]);label('03 Fields and arrays',[0,4.5,0]);label('04 Guide-driven facade',[12,5,0]);
-    }
-    rules.forEach((g,i)=>{
-      if(i!==activeIndex && !picking)dot(g.position,g.mode==='length'?amber:teal,{name:pick!.name,handle:i},0.105,decorations);
-    });
-  }
   // Generic primitive adapter used by independently executable projects.
-  function drawPrimitives(marks:{pick:Pick;primitive:import('../portable-project/runtime.ts').Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number){
+  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,related=new Set<string>(),multi:Pick[]=[] ){
     candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
     for(const {pick:hit,primitive:p,label:title} of marks){
-      const selected=pick?.name===hit.name&&(!pick.member||hit.member===pick.member);
-      const c=selected?blue:eligible?.has(hit.name)?amber:p.color??color.text;
+      const selected=[...(pick?[pick]:[]),...multi].some(p=>p.name===hit.name&&(!p.member||hit.member===p.member));
+      const c=selected?blue:eligible?.has(hit.name)?amber:related.has(hit.name)?teal:p.color??color.text;
       if(p.type==='point')dot(p.points[0],c,hit,.085);
       if(p.type==='line')stroke(p.points,c,hit,p.opacity??1);
-      if(p.type==='quad')quad(p.points as Quad,c,hit,p.opacity??1,true);
+      if(p.type==='quad'){quad(p.points as Quad,c,hit,p.opacity??1);const edge=new T.Color(c).multiplyScalar(.56).getHex();stroke([...p.points,p.points[0]],edge,undefined,Math.min(1,(p.opacity??1)+.3));}
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected);
     }
     rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,teal,{name:pick.name,handle:i},.105,decorations)});
@@ -237,8 +147,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick)=>void,onHandle:
     }
   });
   theme();
-  return {draw,drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(){
-    const box=new T.Box3().setFromObject(content);if(box.isEmpty())return;
+  return {drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(picks:Pick[]=[]){
+    const box=picks.length?targets.filter(o=>picks.some(p=>p.name===o.userData.hit?.name&&(!p.member||p.member===o.userData.hit?.member))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     const fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom);

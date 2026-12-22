@@ -1,3 +1,2 @@
-# Executable two-panel project
-Run with Node.js 26: `npm run run` (or `node run.ts`) in this directory. No install is required; the small generic runtime is included as ordinary source. No Lab or browser globals are required. The project declares geometry, relationships, visibility, command descriptors and project-owned panel and analysis recipes. Exported named values are inspectable; function descriptors are optional. The Lab runs trusted local project source in a worker, and does not resolve network or external package imports in this prototype. Do not open untrusted source; a worker is not a security sandbox.
-
+# Executable command examples
+Run with Node.js 26: `node run.ts` or `npm run run` in this directory. No install or browser globals are required. Geometry types and reusable functions live in runtime.ts and commands.ts, project functions in recipes.ts, and design invocations in project.ts. These are ordinary local modules. Only run trusted source.

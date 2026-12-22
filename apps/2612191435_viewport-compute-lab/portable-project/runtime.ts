@@ -12,7 +12,7 @@ export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
 export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements';accept?:string[];options?:string[];default?:number|string|object};
-export type Command={name:string;label:string;category:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'};
+export type Command={name:string;label:string;category:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:'point'|'vector'|'length';argument:number}[]};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
 export const mul=(a:V,s:number):V=>a.map(n=>n*s) as V;
@@ -74,9 +74,9 @@ const ref=(label:string,...accept:string[]):Port=>({label,kind:'reference',accep
 const num=(label:string,value=0):Port=>({label,kind:'number',default:value});
 export const geometryCommands:Command[]=[
  {name:'point',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
- {name:'line',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')]},
+ {name:'line',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
  {name:'rail',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')]},
- {name:'plane',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY'},num('Width',4),num('Height',3)]},
+ {name:'plane',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
  {name:'intersection',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
  {name:'loft',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
  {name:'grid',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'json',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}

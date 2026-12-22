@@ -11,10 +11,10 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
 const select=(name)=>page.getByRole('option',{name,exact:true}).click();
 const click=(name)=>page.getByRole('button',{name,exact:true}).click();
-const source=()=>page.locator('#code').inputValue();
+const source=async()=>{const pending=page.waitForEvent('download');await click('Download file');return readFileSync(await (await pending).path(),'utf8')};
 const field=async(label,value)=>{const input=page.locator('#inspect').getByLabel(label,{exact:true});await input.fill(value);await input.press('Tab');await valid()};
 try{
- await page.goto(new URL('portable.html',process.argv[2]||'http://127.0.0.1:4382/').href);await valid();
+ await page.goto(new URL('./',process.argv[2]||'http://127.0.0.1:4382/').href);await valid();
  await select('panels collection');await click('middle/right');
  assert((await page.locator('#inspect').innerText()).includes('depthMm 200'));
  const before=await source();
@@ -29,8 +29,8 @@ try{
  assert((await page.locator('#pickbar').innerText()).includes('End'));
  const b=await page.locator('#viewport canvas').boundingBox();
  await page.mouse.click(b.x+b.width*.74,b.y+b.height*.8);
- await page.waitForFunction(()=>document.querySelector('#pickbar')?.textContent.includes('All required'));
- const original=await source();await click('Preview');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert.equal(await source(),original);
+ await page.waitForFunction(()=>/All required|Preview ready/.test(document.querySelector('#pickbar')?.textContent??''));
+ const original=await source();await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert.equal(await source(),original);
  await click('Apply');await valid();assert.match(await source(),/export const point\d+ = point\(/);assert.match(await source(),/export const line\d+ = line\(A, point\d+\)/);
  const created=await source();
  await page.locator('#inspect').getByLabel('End',{exact:true}).selectOption('C');await valid();assert.match(await source(),/export const line\d+ = line\(A, C\)/);
@@ -65,14 +65,14 @@ try{
  await click('Open view');assert.equal(await page.getByLabel('Active representation').inputValue(),'view1');
  await click('Page');await page.locator('#inspect').getByLabel('Title',{exact:true}).fill('Second sheet');await page.locator('#inspect').getByLabel('Title',{exact:true}).press('Tab');
  await click('Add view placement');await page.locator('#inspect').getByLabel('Placement 1 reference',{exact:true}).selectOption('view1');
- await click('Add table placement');await click('Preview');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert((await page.locator('#review h2').innerText()).includes('Second sheet'));
+ await click('Add table placement');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert((await page.locator('#review h2').innerText()).includes('Second sheet'));
  await click('Apply');await valid();await click('Open page');assert.equal(await page.getByLabel('Active representation').inputValue(),'page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
  const save2=page.waitForEvent('download');await click('Download project');const saved=await (await save2).path();assert(saved);const b2=JSON.parse(readFileSync(saved,'utf8')),dir2=mkdtempSync(join(tmpdir(),'lab-page-check-'));
  try{for(const [name,text] of Object.entries(b2.files))writeFileSync(join(dir2,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir2,encoding:'utf8'});assert.equal(run.status,0,run.stderr);const values=JSON.parse(run.stdout);assert.deepEqual(values.view1.properties.objects,['panels']);assert.equal(values.page1.properties.title,'Second sheet');assert.equal(values.page1.properties.items.length,2);assert.equal(values.analysis.properties.totalDepthMm,550)}finally{rmSync(dir2,{recursive:true,force:true})}
  await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(saved)});await valid();await page.getByLabel('Active representation').selectOption('page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
  await page.getByLabel('Active representation').selectOption('');
 
- const noDescriptors=(await source()).replace('...panelCommands,','');await page.locator('#code').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await click('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
+ const noDescriptors=(await source()).replace('...panelCommands,','');await page.locator('.cm-content').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await click('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
  await page.setViewportSize({width:390,height:844});await click('Source');assert(await page.locator('#viewport canvas').isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  assert.equal(errors.length,0,errors.join('\n'));console.log('Portable browser: source-only override, history, compatible picking, preview/apply, dependency navigation, guide identity, external run, save/reopen, descriptor-free read-only, mobile layout.');
 }finally{await browser.close()}

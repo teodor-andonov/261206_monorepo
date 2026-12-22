@@ -1,6 +1,21 @@
 import {point,line,plane,intersection,rail,loft,grid,geometryCommands,view,page,representationCommands} from './runtime.ts';
-import {makePanels,summarizePanels,panelCommands} from './recipes.ts';
-// Named exports are inspectable. Locals and arbitrary functions can be used as needed.
+import {vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands} from './commands.ts';
+import {makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands} from './recipes.ts';
+// 01 – points, lines, vectors and finite plane intersection.
+export const P1=point(-15,0.35,2);
+export const P2=point(-12.5,2,2);
+export const P3=point(-13,1.3,3.6);
+export const P4=point(-11,0.55,2.3);
+export const east=vector(1,0.5,-0.35);
+export const sharedLine=line(P1,P2);
+export const brace=line(P3,P2);
+export const ray=vectorLine(P4,east,3.4);
+export const wallOrigin=point(-12,2,-1.4);
+export const floorOrigin=point(-11.6,1.25,-1.4);
+export const wall=plane(wallOrigin,"XY",5.6,3.5);
+export const datum=plane(floorOrigin,"XZ",4.2,2.6);
+export const seam=intersection(wall,datum);
+// 02 – compatible curves, grid and per-member inputs.
 export const A = point(-2,0,0);
 export const B = point(0,0,0.7);
 export const C = point(2,0,0);
@@ -14,13 +29,45 @@ export const skin = loft(lower,upper);
 export const cells = grid(skin,[{"id":"left","at":0},{"id":"middle","at":0.5},{"id":"right","at":1}]);
 export const panels = makePanels(cells,200,{});
 export const analysis = summarizePanels(panels,250);
-// Display choices and editor commands are authored in the project.
-export const display = ["lower","upper","panels"];
-export const groups = {Construction:["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells"],Results:["panels","analysis"]};
-export const commands = [...geometryCommands,...panelCommands,...representationCommands];
-
-
-// Views and Pages are independently reusable named definitions.
+// 03 – surface subdivision, fields and generated panel arrays.
+export const fieldSkin=facade(6,3.6,1.2,0,-7);
+export const fieldCells=subdivide(fieldSkin,6,3);
+export const attractor=point(-2,1.3,-4);
+export const distance=distanceField(attractor,5,.08,.55);
+export const gradient=gradientField(.08,.55);
+export const fieldPanels=panelize(fieldCells,distance);
+// 04 – guide-driven assembly and its analysis.
+export const lowA=point(7,0,0);
+export const lowB=point(12,0,-1.8);
+export const lowC=point(17,0,0);
+export const highA=point(7.35,3.4,-.42);
+export const highB=point(12.75,4.4,2.45);
+export const highC=point(16.85,3.65,.45);
+export const lowRail=rail(lowA,lowB,lowC);
+export const highRail=rail(highA,highB,highC);
+export const guideSurface=loft(lowRail,highRail);
+export const b0=bayGuide("b0",0,1);
+export const b1=bayGuide("b1",.33,1);
+export const b2=bayGuide("b2",.67,0);
+export const b3=bayGuide("b3",1,1);
+export const d0=divisionGuide("d0",0);
+export const d1=divisionGuide("d1",.5);
+export const d2=divisionGuide("d2",1);
+export const bays=bayGuides(b0,b1,b2,b3);
+export const divisions=divisionGuides(d0,d1,d2);
+export const facadeGrid=guideGrid(guideSurface,bays,divisions);
+export const opaque=opaqueFaces(facadeGrid,["F/b1/b2/d0/d1"]);
+export const picked=pickEdges(facadeGrid,["U/b2/d0/b2/d1","U/b2/d1/b2/d2"]);
+export const rule=edgeRule(facadeGrid,"primary");
+export const glazingParts=glazing(opaque);
+export const framingParts=framing(facadeGrid,.075);
+export const pickedFins=fins(picked,.35);
+export const ruleFins=fins(rule,.35);
+export const cap=capping(facadeGrid,.22);
+export const assembly=assemble(glazingParts,framingParts,pickedFins,ruleFins,cap);
+export const measurements=measureFlatness(glazingParts);
+export const assessment=assessFlatness(measurements,24);
+// Views and Pages are ordinary reusable named values.
 export const assemblyView = view(["lower","upper","panels"],"axon",{});
 export const depthView = view(["panels"],"front",Object.fromEntries((analysis.properties?.rows as {id:string;aboveThreshold:boolean}[]).map(row=>["panels/"+row.id,row.aboveThreshold?0xe47745:0x4e9e95])));
 export const sheet = page("Panel study",[
@@ -28,3 +75,17 @@ export const sheet = page("Panel study",[
  {"type":"view","ref":"depthView","x":0.53,"y":0.06,"w":0.43,"h":0.48},
  {"type":"table","ref":"analysis","x":0.04,"y":0.61,"w":0.92,"h":0.34}
 ]);
+export const facadeView=studyView("assembly",assessment,"axon","material");
+export const facadeAnalysis=studyView("assembly",assessment,"front","flatness");
+export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
+export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
+export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
+export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","assembly"];
+export const groups={
+ "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
+ "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis"],
+ "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels"],
+ "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","b0","b1","b2","b3","d0","d1","d2","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","framingParts","pickedFins","ruleFins","cap","assembly","measurements","assessment"],
+ "Views and pages":["assemblyView","depthView","sheet","facadeView","facadeAnalysis","slot1","slot2","facadeSheet"]
+};
+export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands];
