@@ -8,13 +8,23 @@ const edge=process.platform==='win32'?process.env['ProgramFiles(x86)']+'\\Micros
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync(edge)?edge:undefined),args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1280,height:850}});page.setDefaultTimeout(20000);
 page.on('dialog',d=>d.accept());
-await page.addInitScript(()=>{window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle('project-folder-test',{create:true})}});
+await page.addInitScript(()=>{window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle(window.__projectPickerName??'project-folder-test',{create:true})}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
-const valid=()=>page.getByRole('status').filter({hasText:/Valid executable project|Opened project archive/}).waitFor();
+const valid=()=>page.getByRole('status').filter({hasText:/Valid executable project|Opened project folder/}).waitFor();
 const select=(name)=>page.getByRole('option',{name,exact:true}).click();
 const click=(name)=>page.getByRole('button',{name,exact:true}).click();
 const child=async(name)=>{await page.locator('#inspect').getByRole('button',{name:'Choose child',exact:true}).click();await page.locator('#inspect .child-options').getByRole('button',{name,exact:true}).click()};
 const source=async()=>{const pending=page.waitForEvent('download');await click('Download file');return readFileSync(await (await pending).path(),'utf8')};
+const chooseFolder=name=>page.evaluate(n=>window.__projectPickerName=n,name);
+const savedFiles=name=>page.evaluate(async name=>{
+ const root=await navigator.storage.getDirectory(),dir=await root.getDirectoryHandle(name),files={};
+ for await(const item of dir.values())if(item.kind==='file'&&['.ts','.json','.md'].some(ext=>item.name.endsWith(ext)))files[item.name]=await(await item.getFile()).text();
+ return files;
+},name);
+const runProject=async name=>{
+ const files=await savedFiles(name),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
+ try{for(const [name,text] of Object.entries(files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout)}finally{rmSync(dir,{recursive:true,force:true})}
+};
 const field=async(label,value)=>{const input=page.locator('#inspect').getByLabel(label,{exact:true});await input.fill(value);await input.press('Tab');await valid()};
 try{
  await page.goto(new URL('./',process.argv[2]||'http://127.0.0.1:4382/').href);await valid();
@@ -108,11 +118,12 @@ try{
  assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await click('Undo');await valid();
  await page.getByLabel('Active representation').selectOption('facadeSchedulePage');await page.locator('#review table').waitFor();assert.equal(await page.locator('#review table tbody tr').count(),21);
  await page.getByLabel('Active representation').selectOption('');
- // Download, external execution, and reopen the same source archive.
- const dPromise=page.waitForEvent('download');await click('Download project');const download=await dPromise;const path=await download.path();assert(path);
- const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));
- try{for(const [name,text] of Object.entries(bundle.files))writeFileSync(join(dir,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout).panels.members.map(m=>m.properties.depthMm),[200,350])}finally{rmSync(dir,{recursive:true,force:true})}
- await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(path)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await select('panels collection');await child('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
+ // Save a native source folder, run it independently, and open it again.
+ assert.equal(await page.getByRole('button',{name:'Open archive',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Download project',exact:true}).count(),0);
+ await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();
+ assert.deepEqual((await runProject('project-folder-test')).panels.members.map(m=>m.properties.depthMm),[200,350]);
+ await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();await select('panels collection');await child('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
  // Generic representation and composition: no facade-specific application path.
  await page.getByLabel('Active representation').selectOption('sheet');
  await page.locator('#review table').waitFor();assert((await page.locator('#review table').innerText()).includes('350'));
@@ -131,25 +142,37 @@ try{
  await click('Add view placement');await page.locator('#inspect').getByLabel('Placement 1 reference',{exact:true}).selectOption('view1');
  await click('Add table placement');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert((await page.locator('#review h2').innerText()).includes('Second sheet'));
  await click('Apply');await valid();await click('Open page');assert.equal(await page.getByLabel('Active representation').inputValue(),'page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
- const save2=page.waitForEvent('download');await click('Download project');const saved=await (await save2).path();assert(saved);const b2=JSON.parse(readFileSync(saved,'utf8')),dir2=mkdtempSync(join(tmpdir(),'lab-page-check-'));
- try{for(const [name,text] of Object.entries(b2.files))writeFileSync(join(dir2,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:dir2,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(run.status,0,run.stderr);const values=JSON.parse(run.stdout);assert.deepEqual(values.view1.properties.objects,['panels']);assert.equal(values.page1.properties.title,'Second sheet');assert.equal(values.page1.properties.items.length,2);assert.equal(values.analysis.properties.totalDepthMm,550)}finally{rmSync(dir2,{recursive:true,force:true})}
- await page.locator('#open-file').setInputFiles({name:'compute-project.json',mimeType:'application/json',buffer:readFileSync(saved)});await page.getByRole('status').filter({hasText:'Opened project archive'}).waitFor();await page.getByLabel('Active representation').selectOption('page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
+ await click('Save project');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();
+ const values=await runProject('project-folder-test');assert.deepEqual(values.view1.properties.objects,['panels']);assert.equal(values.page1.properties.title,'Second sheet');assert.equal(values.page1.properties.items.length,2);assert.equal(values.analysis.properties.totalDepthMm,550);
+ await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();await page.getByLabel('Active representation').selectOption('page1');assert.equal(await page.locator('#review .portable-sheet-item').count(),2);
  await page.getByLabel('Active representation').selectOption('');
 
  const noDescriptors=(await source()).replace('...panelCommands,','');await page.locator('.cm-content').fill(noDescriptors);await click('Run');await valid();await select('panels collection');await child('middle/right');assert.equal(await page.getByLabel('Depth override (mm)',{exact:true}).count(),0);
  // Explicit folder sync uses browser File System handles (OPFS stands in for the native picker).
- await click('Save folder');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();
+ await click('Save project');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();
  const diskRead=()=>page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('project-folder-test');return (await (await dir.getFileHandle('project.ts')).getFile()).text()});
  const diskWrite=async(name,text)=>page.evaluate(async({name,text})=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('project-folder-test');const handle=await dir.getFileHandle(name,{create:true});const w=await handle.createWritable();await w.write(text);await w.close()},{name,text});
  await diskWrite('unrelated.txt','untouched');
- await select('A point');await field('X','-2.3');await click('Sync with folder');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();assert((await diskRead()).includes('A = point(-2.3,0,0)'));
- await diskWrite('project.ts',(await diskRead()).replace('B = point(0,-0.7,0)','B = point(0,-1.1,0)'));await click('Sync with folder');await page.getByRole('status').filter({hasText:'Pulled project files'}).waitFor();assert((await source()).includes('B = point(0,-1.1,0)'));
- await select('A point');await field('X','-2.4');await diskWrite('project.ts',(await diskRead()).replace('B = point(0,-1.1,0)','B = point(0,-1.2,0)'));await click('Sync with folder');await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();assert((await diskRead()).includes('B = point(0,-1.2,0)'));
- await click('Sync with folder');await click('Push app changes');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();assert((await diskRead()).includes('A = point(-2.4,0,0)'));assert((await diskRead()).includes('B = point(0,-1.1,0)'));
- await select('A point');await field('X','-2.5');await diskWrite('project.ts',(await diskRead()).replace('B = point(0,-1.1,0)','B = point(0,-1.3,0)'));await click('Sync with folder');await click('Pull folder changes');await page.getByRole('status').filter({hasText:'Pulled project files'}).waitFor();assert((await source()).includes('B = point(0,-1.3,0)'));assert((await source()).includes('A = point(-2.4,0,0)'));
- const savedSource=await source();await diskWrite('project.ts','export const broken = nope(');await click('Sync with folder');await page.getByRole('status').filter({hasText:'Sync failed'}).waitFor();assert.equal(await source(),savedSource);await diskWrite('project.ts',savedSource);
+ await select('A point');await field('X','-2.3');await click('Save project');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();assert((await diskRead()).includes('A = point(-2.3,0,0)'));
+ await diskWrite('project.ts',(await diskRead()).replace('B = point(0,-0.7,0)','B = point(0,-1.1,0)'));await click('Save project');await page.getByRole('status').filter({hasText:'Pulled project files'}).waitFor();assert((await source()).includes('B = point(0,-1.1,0)'));
+ await select('A point');await field('X','-2.4');await diskWrite('project.ts',(await diskRead()).replace('B = point(0,-1.1,0)','B = point(0,-1.2,0)'));await click('Save project');await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();assert((await diskRead()).includes('B = point(0,-1.2,0)'));
+ await click('Save project');await click('Push app changes');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();assert((await diskRead()).includes('A = point(-2.4,0,0)'));assert((await diskRead()).includes('B = point(0,-1.1,0)'));
+ await select('A point');await field('X','-2.5');await diskWrite('project.ts',(await diskRead()).replace('B = point(0,-1.1,0)','B = point(0,-1.3,0)'));await click('Save project');await click('Pull folder changes');await page.getByRole('status').filter({hasText:'Pulled project files'}).waitFor();assert((await source()).includes('B = point(0,-1.3,0)'));assert((await source()).includes('A = point(-2.4,0,0)'));
+ const savedSource=await source();await diskWrite('project.ts','export const broken = nope(');await click('Save project');await page.getByRole('status').filter({hasText:'Sync failed'}).waitFor();assert.equal(await source(),savedSource);await diskWrite('project.ts',savedSource);
  await page.reload();await valid();await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();assert.equal(await source(),savedSource);assert.equal(await page.evaluate(async()=>{const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle('project-folder-test');return (await(await dir.getFileHandle('unrelated.txt')).getFile()).text()}),'untouched');
+ // Export leaves the attached project and original disk unchanged.
+ await chooseFolder('export-project-test');await click('Export project');await page.getByRole('status').filter({hasText:'Exported runnable project source'}).waitFor();
+ assert.equal(await page.locator('#attached-folder').textContent(),'project-folder-test');
+ assert.equal((await savedFiles('export-project-test'))['project.ts'],savedSource);assert.equal(await diskRead(),savedSource);
+ assert.equal((await runProject('export-project-test')).analysis.properties.totalDepthMm,550);
+ // New starts empty but retains the command library. Save attaches a fresh folder and is independently executable.
+ await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
+ assert.equal(await page.locator('#entry-list .entry').count(),0);assert.equal(await page.locator('#attached-folder').textContent(),'No folder');
+ await click('Point');await page.locator('#inspect').getByLabel('X',{exact:true}).fill('4');await page.locator('#inspect').getByLabel('X',{exact:true}).press('Enter');await valid();
+ await chooseFolder('blank-project-test');await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();
+ const blank=await runProject('blank-project-test');assert.deepEqual(blank.point1.p,[4,0,0]);assert.equal(blank.assembly,undefined);
+ await chooseFolder('project-folder-test');await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();assert.equal(await source(),savedSource);
  await page.setViewportSize({width:390,height:844});await click('Source');assert(await page.locator('#viewport canvas').isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
- assert.equal(errors.length,0,errors.join('\n'));console.log('Portable browser: source-only override, history, compatible picking, preview/apply, dependency navigation, guide identity, external run, save/reopen, descriptor-free read-only, mobile layout.');
+ assert.equal(errors.length,0,errors.join('\n'));console.log('Portable browser: live drag, Z-up transforms, guide editing, compact member navigation, adaptive assembly/schedule, independent source, save/pull/conflict/export/new/open, mobile layout.');
 }finally{await browser.close()}
 
