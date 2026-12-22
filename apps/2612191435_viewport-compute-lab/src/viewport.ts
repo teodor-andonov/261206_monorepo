@@ -34,12 +34,14 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   const targets:T.Object3D[]=[];
   let color={background:0x141820,text:0xe0e9fa,muted:0x8b98ac};
   let labelData:{point:T.Vector3,element:HTMLElement,nearOnly:boolean}[]=[];
+  let dirty=true;
   let isDragging=false,swallowUntil=0,active:Gizmo|undefined;
   let down:{x:number,y:number}|undefined;
   let candidates:Set<string>|undefined,lastHit:Pick|undefined;
   const report=(phase:'start'|'preview'|'end'|'cancel')=>{
     drag(phase,proxy.position.toArray(),new T.Vector3(1,0,0).applyQuaternion(proxy.quaternion).toArray());
   };
+  control.addEventListener('change',()=>{dirty=true});
   control.addEventListener('dragging-changed',event=>{orbit.enabled=!event.value;});
   control.addEventListener('mouseDown',()=>{isDragging=true;report('start');});
   control.addEventListener('objectChange',()=>{if(isDragging)report('preview');});
@@ -90,12 +92,12 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   }
   function quad(q:Quad,c:number,hit?:Hit,opacity=1,edges=false){
     const geom=points(q);geom.setIndex([0,1,2,0,2,3]);
-    put(new T.Mesh(geom,new T.MeshBasicMaterial({color:c,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1})),hit);
+    put(new T.Mesh(geom,new T.MeshBasicMaterial({color:c,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),hit);
     if(edges)stroke([...q,q[0]],c,undefined,Math.min(1,opacity+0.28));
   }
   // Generic primitive adapter used by independently executable projects.
   function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,related=new Set<string>(),multi:Pick[]=[] ){
-    candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
+    dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
     for(const {pick:hit,primitive:p,label:title} of marks){
       const selected=[...(pick?[pick]:[]),...multi].some(p=>p.name===hit.name&&(!p.member||hit.member===p.member));
       const c=selected?blue:eligible?.has(hit.name)?amber:related.has(hit.name)?teal:p.color??color.text;
@@ -107,7 +109,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,teal,{name:pick.name,handle:i},.105,decorations)});
   }
   function setCamera(preset:string){
-    const target=orbit.target.clone(),distance=camera.position.distanceTo(target);
+    dirty=true;const target=orbit.target.clone(),distance=camera.position.distanceTo(target);
     camera.position.copy(target).addScaledVector(preset==='front'?new T.Vector3(0,-1,0):new T.Vector3(.09,-1,.58).normalize(),distance);orbit.update();
   }
   function useGizmo(g?:Gizmo){
@@ -124,6 +126,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     control.setSize(0.67);control.attach(proxy);
   }
   function theme(){
+    dirty=true;
     const style=getComputedStyle(host);
     const hex=(name:string,fallback:number)=>{const s=style.getPropertyValue(name).trim();return /^#[\da-f]{6}$/i.test(s)?parseInt(s.slice(1),16):fallback;};
     color={background:hex('--scene',0x141820),text:hex('--scene-ink',0xe0e9fa),muted:hex('--scene-muted',0x8b98ac)};
@@ -137,10 +140,10 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   }
   const size=new ResizeObserver(()=>{
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
-    renderer.setSize(w,h,false);fitProjection(w,h);
+    renderer.setSize(w,h,false);fitProjection(w,h);dirty=true;
   });size.observe(host);
   renderer.setAnimationLoop(()=>{
-    orbit.update();renderer.render(scene,camera);
+    const changed=orbit.update();if(!dirty&&!changed)return;dirty=false;renderer.render(scene,camera);
     for(const a of labelData){const p=a.point.clone().project(camera);
       a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||a.nearOnly&&camera.position.distanceTo(orbit.target)>22;
       if(!a.element.hidden)a.element.style.transform='translate('+
@@ -156,9 +159,9 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     const horizontal=2*Math.atan(Math.tan(fov/2)*camera.aspect);
     const dist=Math.max(size.x/(2*Math.tan(horizontal/2)),size.z/(2*Math.tan(fov/2)),size.y)*1.22+4;
     orbit.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(.09,-1,.58).normalize(),dist);
-    grid.scale.setScalar(2);orbit.update();
+    grid.scale.setScalar(2);dirty=true;orbit.update();
   },frame(facade:boolean,wide=false){
-    grid.scale.setScalar(1);
+    dirty=true;grid.scale.setScalar(1);
     fitWide=wide;
     if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     orbit.target.set(0,0,facade?1.75:1.4);

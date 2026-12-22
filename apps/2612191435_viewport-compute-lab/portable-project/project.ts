@@ -34,6 +34,9 @@ export const attractor=point(-2,4,1.3);
 export const distance=distanceField(attractor,5,.08,.55);
 export const gradient=gradientField(.08,.55);
 export const fieldPanels=panelize(fieldCells,distance);
+export const gradientSkin=facade(6,3.6,1.2,7,7);
+export const gradientCells=subdivide(gradientSkin,6,3);
+export const gradientPanels=panelize(gradientCells,gradient);
 // 04 – guide-driven assembly and its analysis.
 export const lowA=point(7,0,0);
 export const lowB=point(12,1.8,0);
@@ -51,8 +54,8 @@ export const b3=bayGuide("b3",1,1);
 export const d0=divisionGuide("d0",0);
 export const d1=divisionGuide("d1",.5);
 export const d2=divisionGuide("d2",1);
-export const bays=bayGuides(b0,b1,b2,b3);
-export const divisions=divisionGuides(d0,d1,d2);
+export const bays=bayGuides([b0,b1,b2,b3]);
+export const divisions=divisionGuides([d0,d1,d2]);
 export const facadeGrid=guideGrid(guideSurface,bays,divisions);
 export const opaque=opaqueFaces(facadeGrid,["F/b1/b2/d0/d1"]);
 export const picked=pickEdges(facadeGrid,["U/b2/d0/b2/d1","U/b2/d1/b2/d2"]);
@@ -94,11 +97,11 @@ export const facadeAnalysis=studyView("assembly",assessment,frontCamera,"flatnes
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
 export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
-export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","assembly","trLine","moved","rotated","scaled","oriented","transformed"];
+export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","trLine","moved","rotated","scaled","oriented","transformed"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
  "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis"],
- "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels"],
+ "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels","gradientSkin","gradientCells","gradientPanels"],
  "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","b0","b1","b2","b3","d0","d1","d2","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","framingParts","pickedFins","ruleFins","cap","assembly","measurements","assessment"],
  "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],
  "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","slot1","slot2","facadeSheet"]

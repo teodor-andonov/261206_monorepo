@@ -87,3 +87,12 @@ test('right handed frames and additive transforms preserve computational coordin
  assert.equal(move([origin,P],vector(1,0,0)).members!.length,2);
 });
 
+
+test('field colors and depth change with the attractor input and guide keys stay stable',()=>{
+ const a=evaluate(files),b=evaluate({...files,'project.ts':editArgument(files['project.ts'],'attractor',0,'2')});
+ assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.color),b.values.fieldPanels.members!.map(m=>m.properties.color));
+ assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.depthMm),b.values.fieldPanels.members!.map(m=>m.properties.depthMm));
+ assert(new Set(a.values.gradientPanels.members!.map(m=>m.properties.color)).size>1);
+ assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':editArgument(files['project.ts'],'b1',1,'.4')}).values.facadeGrid.members!.map(m=>m.id));
+});
+

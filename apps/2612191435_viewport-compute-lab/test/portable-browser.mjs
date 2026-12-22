@@ -60,6 +60,32 @@ try{
  await select('cells collection');await page.getByTitle('Remove guide middle').click();await valid();
  await select('panels collection');assert((await page.locator('#inspect').textContent()).includes('middle/right'));
  await click('Undo');await valid();
+ // Live motion must evaluate before pointer-up, with one undoable source commit.
+ await select('attractor point');await click('Zoom');await click('Move point');await page.waitForTimeout(300);
+ const dragBase=await source();let dragged=false;
+ for(const dx of [24,36,48,58]){
+  await select('attractor point');await click('Zoom');await click('Move point');await page.waitForTimeout(150);
+  const cb=await page.locator('#viewport canvas').boundingBox(),cx=cb.x+cb.width/2,cy=cb.y+cb.height/2;
+  await page.mouse.move(cx+dx,cy);await page.mouse.down();await page.mouse.move(cx+dx+45,cy,{steps:8});
+  try{await page.getByRole('status').filter({hasText:'Live preview'}).waitFor({timeout:2500});dragged=true;}
+  catch{}
+  await page.mouse.up();
+  if(dragged){await valid();assert.notEqual(await source(),dragBase);await click('Undo');await valid();assert.equal(await source(),dragBase);break}
+ }
+ assert(dragged,'expected the point gizmo to produce live preview before release');
+ await page.keyboard.press('Escape');await click('Zoom');await page.waitForTimeout(300);
+ const idleA=await page.locator('#viewport canvas').screenshot();await page.waitForTimeout(300);const idleB=await page.locator('#viewport canvas').screenshot();assert(idleA.equals(idleB),'idle canvas should remain pixel-stable');
+ // Named guide sets allow add/remove and edit positions directly.
+ await select('bays baySet');const guideBase=await source();
+ await page.locator('#inspect').getByRole('button',{name:'Add guide',exact:true}).click();await valid();
+ assert.match(await source(),/bayGuides\(\[b0, b1, bayGuide\d+, b2, b3\]\)|bayGuides\(\[b0, b1, b2, bayGuide\d+, b3\]\)/);
+ await click('Undo');await valid();assert.equal(await source(),guideBase);
+ await select('bays baySet');await page.getByTitle('Remove guide b1').click();await valid();assert.match(await source(),/bayGuides\(\[b0, b2, b3\]\)/);
+ await click('Undo');await valid();assert.equal(await source(),guideBase);
+ // Keyboard confirm, syntax and Lucide icons.
+ assert(await page.locator('#choices button svg').count()>20);
+ await click('Point');await page.locator('#inspect').getByLabel('X',{exact:true}).fill('123');await page.locator('#inspect').getByLabel('X',{exact:true}).press('Enter');await valid();
+ assert.match(await source(),/point\(123, 0, 0\)/);await click('Undo');await valid();
  // Download, external execution, and reopen the same source archive.
  const dPromise=page.waitForEvent('download');await click('Download project');const download=await dPromise;const path=await download.path();assert(path);
  const bundle=JSON.parse(readFileSync(path,'utf8')),dir=mkdtempSync(join(tmpdir(),'lab-browser-check-'));

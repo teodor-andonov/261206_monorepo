@@ -24,12 +24,12 @@ function guide(kind:string,id:string,at:number,primary=0):GuideValue{
 export const bayGuide=(id:string,at:number,primary=0)=>guide('bayGuide',id,at,primary);
 export const divisionGuide=(id:string,at:number)=>guide('divisionGuide',id,at);
 function guideSet(kind:string,items:GuideValue[]):GuideSet{
- const guides=items.map(g=>g.guide).sort((a,b)=>a.at-b.at);
+ const guides=items.map(g=>g.guide);
  if(guides.length<2||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>i&&g.at<=guides[i-1].at))throw Error('Use at least two distinct guide IDs and positions.');
  return {kind,guides,properties:{count:guides.length,guides}};
 }
-export const bayGuides=(...items:GuideValue[])=>guideSet('baySet',items);
-export const divisionGuides=(...items:GuideValue[])=>guideSet('divisionSet',items);
+export const bayGuides=(items:GuideValue[])=>guideSet('baySet',items);
+export const divisionGuides=(items:GuideValue[])=>guideSet('divisionSet',items);
 function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGrid{
  const members:Cell[]=[],edges=new Map<string,Edge>();
  function edge(id:string,a:V,b:V,axis:Edge['axis'],primary:boolean,normal:V){if(!edges.has(id))edges.set(id,{id,a,b,axis,primary,normal})}
@@ -61,12 +61,14 @@ export function distanceField(attractor:Point,radius:number,near:number,far:numb
  return {...gradientField(near,far),attractor:attractor.p,radius,properties:{mode:'distance',radius,near,far}};
 }
 const center=(q:Quad)=>mul(q.reduce((a,b)=>add(a,b),[0,0,0] as V),.25);
+export function blendColor(a:number,b:number,t:number){return [16,8,0].reduce((c,shift)=>c|(Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t)<<shift),0)}
 export function panelize(cells:Grid,field:Field|number):Value{
  const members=cells.members.map(c=>{
   const t=typeof field==='number'?0:field.attractor?Math.min(1,length(sub(center(c.corners),field.attractor))/field.radius!):Number(c.properties.u??0);
   const depth=typeof field==='number'?field:field.near+(field.far-field.near)*t;
+  const color=typeof field==='number'?0x78abc9:blendColor(0xf8b65b,0x3b72b6,t);
   const q=c.corners.map(p=>add(center(c.corners),mul(sub(p,center(c.corners)),.95))) as Quad;
-  return {id:c.id,kind:'panel',source:c.id,properties:{depthMm:depth*1000},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),0x78abc9)};
+  return {id:c.id,kind:'panel',source:c.id,properties:{depthMm:depth*1000,fieldValue:t,color},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),color)};
  });
  return {kind:'collection',members,properties:{count:members.length}};
 }
@@ -79,8 +81,8 @@ export const extraGeometryCommands:Command[]=[
  {name:'subdivide',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
  {name:'bayGuide',label:'Bay guide',category:'Collections',ports:[str('Guide ID','bay'),num('Position',.5),num('Primary (0 or 1)',0)]},
  {name:'divisionGuide',label:'Division guide',category:'Collections',ports:[str('Guide ID','division'),num('Position',.5)]},
- {name:'bayGuides',label:'Bay guide set',category:'Collections',ports:[ref('First guide','bayGuide'),ref('Second guide','bayGuide'),ref('Third guide','bayGuide')]},
- {name:'divisionGuides',label:'Division guide set',category:'Collections',ports:[ref('First guide','divisionGuide'),ref('Second guide','divisionGuide'),ref('Third guide','divisionGuide')]},
+ {name:'bayGuides',label:'Bay guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['bayGuide'],default:[]}]},
+ {name:'divisionGuides',label:'Division guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['divisionGuide'],default:[]}]},
  {name:'guideGrid',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay guides','baySet'),ref('Division guides','divisionSet')]},
  {name:'distanceField',label:'Distance field',category:'Data / Analysis',ports:[ref('Attractor','point'),num('Radius',5),num('Near depth',.08),num('Far depth',.55)]},
  {name:'gradientField',label:'Local U gradient',category:'Data / Analysis',ports:[num('Start depth',.08),num('End depth',.55)]},
@@ -91,7 +93,7 @@ export type {GuideGrid,Edge};
 export const geometryCommands:Command[]=[
  {name:'point',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
  {name:'line',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
- {name:'rail',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')]},
+ {name:'rail',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control',mode:'point',argument:1},{label:'Move end',mode:'point',argument:2}]},
  {name:'planeFromPoints',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
  {name:'plane',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
  {name:'intersection',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
