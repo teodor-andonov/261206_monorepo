@@ -61,3 +61,15 @@ Vocabulary for the Viewport Compute Lab experiments. These terms describe the in
 **Instance**: An occurrence referencing shared underlying geometry with its own placement (and potentially other data), rather than a geometrically different output from the same recipe. Local frames, placement composition and realization are future experiments (#158). The current prototype need not implement true instancing.
 
 **Transform**: A spatial mapping of existing geometry. Current additive commands produce a new evaluated result; they do not overwrite their input definition. Lazy placement versus application to geometric data is an implementation choice, not a change in source semantics.
+
+## Dependency navigation (#164)
+
+**Computational depth**: Longest known number of dependency edges from an independent definition to a result. Incomplete analysis is explicitly marked; depth is not spatial elevation.
+
+**Trace anchor**: The selected definition or stable member reference whose dependencies are being explored. It is retained while the user inspects or edits another input.
+
+**Dependency distance**: Shortest known number of input/consumer edges from the trace anchor, with an explicit direction. Member-to-producer hops are shown where provenance is available.
+
+**Member provenance**: Optional evaluated recipe data declaring the local source identity; it is not the same as containment or a complete trace of all executed code.
+
+**Scan / Trace / Edit**: Temporary presentation interactions for computational levels, focused dependency exploration and existing source-backed controls, respectively. They do not persist model edits except when the user explicitly applies an edit.

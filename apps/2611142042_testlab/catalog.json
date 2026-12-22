@@ -992,7 +992,8 @@
         "Three.js",
         "TypeScript"
       ],
-      "appId": "0050"
+      "appId": "0050",
+      "path": "apps/261222_dependency-navigation-lab"
     }
   ],
   "externalApps": []

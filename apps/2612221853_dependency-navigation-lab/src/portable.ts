@@ -1,6 +1,6 @@
 import type {Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,type Folder,type Snapshot} from './project-folder.ts';
-import {starterFiles,newProjectFiles} from './portable-files.ts';
+import {starterFiles,newProjectFiles,stressProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
 import {renderPage,viewMarks,viewSettings} from './portable-page.ts';
@@ -20,7 +20,7 @@ import {addGraphEdges} from './dependency-graph-ui.ts';
 import type {Mark} from './portable-page.ts';
 import {traceModel} from './trace-model.ts';
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<header><h1>Dependency Navigation Lab</h1><button id="dependency-mode" aria-pressed="false">Scan</button><button id="trace-mode" aria-pressed="false">Trace</button><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
+root.innerHTML=`<header><h1>Dependency Navigation Lab</h1><button id="dependency-mode" aria-pressed="false">Scan</button><button id="trace-mode" aria-pressed="false">Trace</button><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><select id="sample" aria-label="Load example"><option value="">Examples</option><option value="commands">Command examples</option><option value="stress">6,000 panels</option></select><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
 <div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="dependency-bar" hidden></div><div id="pickbar" hidden></div><div id="isolation-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div></div></div>
 <div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><div class="dep-index-head"><button id="graph-toggle" aria-pressed="false">Graph</button><select id="graph-scope" aria-label="Graph scope"><option value="">All definitions</option></select></div><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span><span class="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div class="portable-actions"><button value="push">Push app changes</button><button value="pull">Pull folder changes</button><button value="cancel">Cancel</button></div></form></dialog>`;
@@ -71,7 +71,7 @@ function setDependencyMode(mode:DepMode){
  depMode=mode;scanLevel=Math.min(scanLevel,maxScan());render();
 }
 function startTrace(){if(!selection.name){status('Select geometry or a definition to trace',true);return}traceAnchor={...selection};traceDirection='upstream';traceRadius=1;setDependencyMode('trace')}
-function stepTrace(delta:number){traceRadius=Math.max(0,Math.min(Math.max(0,...traceInfo().distance.values()),traceRadius+delta));render()}
+function stepTrace(delta:number){traceRadius=Math.max(0,Math.min(Math.max(0,...traceInfo().distance.values()),traceRadius+delta));movePoint=false;render()}
 function stepScan(delta:number){scanLevel=Math.max(0,Math.min(maxScan(),scanLevel+delta));render()}
 function shadeMark(mark:Mark,color:number,opacity:number):Mark{return {...mark,label:opacity<.55?undefined:mark.label,primitive:{...mark.primitive,color,opacity:Math.min(mark.primitive.opacity??1,opacity)}}}
 function dependencyMarks(evaluation:Evaluation):Mark[]{
@@ -92,6 +92,8 @@ function focusedMarks(evaluation:Evaluation):Mark[]{
  if(depContext){
   const contextNames=shownNames().filter(n=>!names.includes(n)&&!evaluation.values[n]?.members?.length&&evaluation.values[n]?.kind!=='selection');
   main.push(...marks(evaluation,contextNames).map(m=>shadeMark(m,0x979797,.12)));
+  // Show other outputs of the selected collection in Edit, sampled locally for the large fixture.
+  if(depMode==='edit'&&traceAnchor.member){const root=evaluation.values[traceAnchor.name],members=root?.members??[],path=keyPath(traceAnchor.member),at=members.findIndex(m=>m.id===path[0]);if(at>=0){const nearby=members.length>200?members.slice(Math.max(0,at-12),at+13):members;const paths=nearby.filter(m=>m.id!==path[0]).map(m=>[m.id]);main.push(...viewMarks(evaluation,{objects:[traceAnchor.name],camera:'axon',colors:{}},new Map([[traceAnchor.name,paths]])).map(m=>shadeMark(m,0x9ba0a5,.30)))}}
  }
  return main;
 }
@@ -104,12 +106,13 @@ function renderTraceBar(bar:HTMLElement){
  const prev=button('−',()=>stepTrace(-1));prev.setAttribute('aria-label','Fewer levels');prev.disabled=traceRadius===0;
  const next=button('+',()=>stepTrace(1));next.setAttribute('aria-label','More levels');next.disabled=traceRadius===max;
  const distance=el('output','Distance '+traceRadius+' / '+max);distance.id='trace-level';
- const slider=el('input');slider.type='range';slider.min='0';slider.max=String(max);slider.value=String(traceRadius);slider.setAttribute('aria-label','Dependency distance');slider.onchange=()=>{traceRadius=Number(slider.value);render()};
+ const slider=el('input');slider.type='range';slider.min='0';slider.max=String(max);slider.value=String(traceRadius);slider.setAttribute('aria-label','Dependency distance');slider.onchange=()=>{traceRadius=Number(slider.value);movePoint=false;render()};
  const context=button(depContext?'Context on':'Context off',()=>{depContext=!depContext;render()});context.setAttribute('aria-pressed',String(depContext));
- bar.append(el('strong','Trace'),target,button('Trace selected',startTrace),upstream,downstream,prev,slider,next,distance,context,button('Exit',()=>setDependencyMode('normal')));
- const note=t.missing?'Target no longer resolves. Select a new target.':t.local&&traceDirection==='upstream'?'Local cell '+t.local.cellId+' • '+t.local.guideNames.join(', ')+' • shared inputs shown by definition':traceAnchor.member?'Definition-level consumers/inputs; exact member influence not established.':'Definition-level trace; branches shown by distance from target.';
+ const edit=button(depMode==='edit'?'Done editing':'Edit controls',()=>{if(depMode==='edit'){movePoint=false;setDependencyMode('trace')}else if(!t.missing){traceDirection='upstream';depContext=true;movePoint=false;setDependencyMode('edit')}});edit.setAttribute('aria-pressed',String(depMode==='edit'));edit.disabled=t.missing;downstream.disabled=depMode==='edit';
+ bar.append(el('strong',depMode==='edit'?'Edit':'Trace'),target,button('Trace selected',startTrace),upstream,downstream,prev,slider,next,distance,context,edit,button('Exit',()=>setDependencyMode('normal')));
+ const note=t.missing?'Target no longer resolves. Select a new target.':t.local&&traceDirection==='upstream'?'Local cell '+t.local.cellId+' • '+(t.local.guideNames.join(', ')||'generated guide sets')+' • shared inputs shown by definition':traceAnchor.member?'Definition-level consumers/inputs; exact member influence not established.':'Definition-level trace; branches shown by distance from target.';
  const legend=el('div','','dep-legend');for(let d=0;d<=traceRadius;d++){const item=el('span',d===0?'Target':String(d)+' hop'+(d===1?'':'s'));const chip=el('i','','dep-chip');chip.style.background=colorHex(traceColor(d));item.prepend(chip);legend.append(item)}
- if(t.aggregate.size)legend.append(el('span','Collections = aggregate rows'));bar.append(legend,el('small',note,'dep-note'));
+ if(t.aggregate.size)legend.append(el('span','Collections = aggregate rows'));bar.append(legend,el('small',note,'dep-note'));if(depMode==='edit'){const controls=handles();const area=el('div','','dep-focus-controls');area.append(el('small',controls.length+' editable handles • choose a control or click a handle in 3D','quiet'));for(const [i,h] of controls.entries()){const b=button(h.owner+': '+h.label,()=>{activeHandle=i;movePoint=true;if(h.owner){selection={name:h.owner};multi=[]}render()});b.setAttribute('aria-pressed',String(movePoint&&activeHandle===i));area.append(b)}bar.append(area)}
 }
 
 function renderDependencyBar(){
@@ -117,6 +120,7 @@ function renderDependencyBar(){
  $('#graph-toggle').setAttribute('aria-pressed',String(graphEnabled));
  const scope=$<HTMLSelectElement>('#graph-scope');const groups=['',...Object.keys(model.groups)];if(!groups.includes(graphScope))graphScope='';
  if([...scope.options].map(o=>o.value).join('|')!==groups.join('|')){scope.replaceChildren(...groups.map(g=>{const o=el('option',g||'All definitions');o.value=g;return o}))}scope.value=graphScope;scope.disabled=focused();
+ $('.viewport-hint').textContent=depMode==='normal'?'Scan construction · pick geometry → Trace → Edit controls':depMode==='scan'?'Arrow keys step levels · F frames visible geometry':depMode==='edit'?'Choose a control · drag to preview · release to commit · Esc cancels':'Pick a row or geometry to inspect · Trace selected changes the target';
  if(bar.hidden)return;if(focused()){renderTraceBar(bar);return}
  const count=maxScan();scanLevel=Math.min(scanLevel,count);
  const first=button('⏮',()=>{scanLevel=0;render()});first.setAttribute('aria-label','First level');const prev=button('‹',()=>stepScan(-1));prev.setAttribute('aria-label','Previous level');const next=button('›',()=>stepScan(1));next.setAttribute('aria-label','Next level');const last=button('⏭',()=>{scanLevel=count;render()});last.setAttribute('aria-label','Last level');
@@ -147,7 +151,7 @@ function choose(p:Pick,additive=false){if(pickTarget){const port=pickTarget.port
  }
  if(current(p.name)&&compatible(p.name,port)){onPickReference(p.name);return}status('Choose a compatible '+port.label,true);return}if(additive){const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);if(!selection.name)isolated=false}
 else{selection=p;multi=[];revealed.clear()}
-if(focused()){const d=traceInfo().distance.get(p.name);if(d!==undefined)traceRadius=Math.max(traceRadius,d)}activeHandle=0;movePoint=false;render()}
+if(depMode==='scan'){const d=graph().nodes.get(p.name)?.depth;if(d!=null&&!scanNames().includes(p.name))scanLevel=d}if(focused()){const d=traceInfo().distance.get(p.name);if(d!==undefined)traceRadius=Math.max(traceRadius,d)}activeHandle=0;movePoint=false;if(depMode==='edit'){const i=handles().findIndex(h=>h.owner===p.name);if(i>=0){activeHandle=i;movePoint=true}}render()}
 function compatible(name:string,port:Port){const g=current(name);return !!g&&(!port.accept?.length||port.accept.includes(g.kind));}
 function marks(evaluation:Evaluation,visible:string[]){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{}})}
 function memberFor(p:Pick){const v=current(p.name);return v&&p.member?memberAt(v,keyPath(p.member)):undefined}
@@ -157,12 +161,12 @@ function expandedPicks(){
   const owner=Object.entries(model.values).find(([,value])=>value===v.target)?.[0];return owner?selectionEntries(v).map(({path})=>({name:owner,member:pathKey(path)})):[p];
  })
 }
-type HandlePlan=Gizmo&{rewrite:(p:V,d:V)=>string};
+type HandlePlan=Gizmo&{owner?:string;rewrite:(p:V,d:V)=>string};
 let activeHandle=0,dragPreview:Evaluation|undefined,dragGeneration=0,dragPlan:HandlePlan|undefined;
 const numeric=(n:number)=>String(Number(n.toFixed(4)));
-function handles():HandlePlan[]{
- const name=selection.name,v=current(name),cmd=descriptor(name),def=definitions(source()).get(name);
- if(!v||!cmd||!def||selection.member||multi.length)return [];
+function handlesFor(name:string):HandlePlan[]{
+ const v=current(name),cmd=descriptor(name),def=definitions(source()).get(name);
+ if(!v||!cmd||!def)return [];
  const coord=(target:string,p:V)=>{let next=source();for(let i=0;i<3;i++)next=editArgument(next,target,i,numeric(p[i]));return next};
  const position=(target:string):V|undefined=>{const value=current(target);return value?.geometry?.[0]?.points.at(-1)};
  const validCoords=(target:string)=>definitions(source()).get(target)?.args.length===3&&definitions(source()).get(target)!.args.every(a=>typeof a.literal==='number');
@@ -174,7 +178,14 @@ function handles():HandlePlan[]{
   if(rule.mode==='vector'&&target&&validCoords(target)&&position(target)&&origin&&direction)plans.push({label:rule.label,mode:'vector',position:origin,direction,rewrite:(_,d)=>coord(target,mul(d,length(position(target)!)))});
   if(rule.mode==='length'&&typeof arg?.literal==='number'&&origin&&end&&direction)plans.push({label:rule.label,mode:'length',position:end,direction,rewrite:p=>editArgument(source(),name,rule.argument,numeric(Math.max(.05,sub(p,origin).reduce((s,n,i)=>s+n*direction[i],0))))});
  }
- return plans
+ return plans.map(p=>({...p,owner:name}))
+}
+function handles():HandlePlan[]{
+ if(depMode!=='edit')return selection.member||multi.length?[]:handlesFor(selection.name);
+ const result:HandlePlan[]=[],seen=new Set<string>();const names=[...traceInfo().distance].filter(([,d])=>d<=traceRadius).map(([n])=>n);
+ // Prefer point owners over their duplicate handles on derived curves, retain other declared controls.
+ names.sort((a,b)=>Number(current(b)?.kind==='point')-Number(current(a)?.kind==='point'));
+ for(const name of names)for(const plan of handlesFor(name)){const key=JSON.stringify([plan.mode,plan.position,plan.direction]);if(!seen.has(key)){seen.add(key);result.push(plan)}}return result;
 }
 let dragWorker:Worker|undefined,dragInFlight=false,dragPending:{text:string;session:number}|undefined;
 function dragEvaluate(next:Files):Promise<Evaluation>{
@@ -188,6 +199,7 @@ function dragEvaluate(next:Files):Promise<Evaluation>{
 }
 function paintDrag(result:Evaluation){
  const selected=expandedPicks(),visibleNames=[...new Set(isolated?selected.map(p=>p.name):[...shownNames(),...revealed])];
+ if(focused()){viewport.drawPrimitives(focusedMarks(result),selected[0],undefined,[],undefined,new Set(),selected.slice(1),true);return;}
  const liveView=viewSettings(result.values[representation]);let draw=liveView?viewMarks(result,{...liveView,objects:visibleNames}):marks(result,visibleNames);
  if(isolated)draw=draw.filter(m=>selected.some(p=>pickContains(p,m.pick)));
  viewport.drawPrimitives(draw,selected[0],undefined,[],undefined,new Set(),selected.slice(1));
@@ -199,9 +211,9 @@ async function pumpDrag(){
   if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status('Live preview — release to commit')}
  }catch{}finally{dragInFlight=false;if(dragPending)window.setTimeout(()=>void pumpDrag(),16)}
 }
-const viewport=makeViewport($('#viewport'),choose,i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
+const viewport=makeViewport($('#viewport'),choose,i=>{activeHandle=i;movePoint=true;if(depMode==='edit'){const owner=handles()[i]?.owner;if(owner){selection={name:owner};multi=[]}}render()},(phase,p,d)=>{
  if(phase==='start'){dragGeneration++;dragPlan=handles()[activeHandle];dragPending=undefined;return}
- if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();return}
+ if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();status('Live edit cancelled; source unchanged');return}
  if(!dragPlan||!ready)return;
  try{const next=dragPlan.rewrite(p,d);
   if(phase==='preview'){dragPending={text:next,session:dragGeneration};void pumpDrag()}
@@ -362,7 +374,7 @@ function renderInspector(){
   const toggle=button('›',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))},'breadcrumb child-toggle');toggle.setAttribute('aria-label','Choose child');toggle.setAttribute('aria-expanded','false');
   const search=el('input');search.placeholder='Filter children';search.setAttribute('aria-label','Filter children');menu.append(search);
   const list=el('div','','child-options');
-  const updateChildren=()=>{const q=search.value.trim().toLowerCase();list.replaceChildren(...children.filter(c=>(c.id+' '+c.kind).toLowerCase().includes(q)).map(c=>button(c.id,()=>choose({name:selection.name,member:pathKey([...path,c.id])}))))};
+  const updateChildren=()=>{const q=search.value.trim().toLowerCase(),matched=children.filter(c=>(c.id+' '+c.kind).toLowerCase().includes(q));list.replaceChildren(...matched.slice(0,80).map(c=>button(c.id,()=>choose({name:selection.name,member:pathKey([...path,c.id])}))));if(matched.length>80)list.append(el('small','Showing 80 of '+matched.length+'; filter to find a member.','quiet'))};
   search.oninput=updateChildren;updateChildren();menu.append(list);nav.append(toggle,menu);
  }
  inspector.append(nav,el('h2',member?member.id:selection.name),el('p',member?.kind??v.kind,'quiet'));
@@ -379,7 +391,7 @@ function renderInspector(){
  }
  const override=cmd.memberOverride;if(member&&path.length===1&&override){const a=def.args[override.argument],allowed=ready&&!busy&&!!a?.literal&&typeof a.literal==='object'&&!Array.isArray(a.literal);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',override.label);field.value=String(member.properties[override.property]??'');field.disabled=!allowed;
  const onChange=()=>{if(!field.value.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(field.value)),selection)}catch(e){status(String(e),true)}};field.onchange=onChange;const section=el('div','','portable-edit');section.append(el('label',override.label),field,button('Clear override',()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}));inspector.append(section)}
- handles().forEach((h,i)=>{const b=button(movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label,()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()});b.disabled=!ready;inspector.append(b)})
+ handles().forEach((h,i)=>{if(depMode==='edit'&&h.owner!==selection.name)return;const b=button(movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label,()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()});b.disabled=!ready;inspector.append(b)})
  }
  const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);if(!member&&consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
  if(member?.source)inspector.append(el('p','Source member: '+member.source,'quiet'));
@@ -392,6 +404,7 @@ function renderInspector(){
 
 }
 function render(){
+ const renderStarted=performance.now();
  const rep=$<HTMLSelectElement>('#representation');rep.replaceChildren();const free=el('option','Model');free.value='';rep.append(free);
  for(const [name,v] of Object.entries(model.values))if(v.kind==='view'||v.kind==='page'){const o=el('option',v.kind+' · '+name);o.value=name;rep.append(o)}
  if(representation&&!current(representation))representation='';rep.value=representation;
@@ -433,11 +446,11 @@ function render(){
  if(depMode!=='normal'&&!draft&&!pickTarget)draw=dependencyMarks(dragPreview??model);
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
  if(dragPreview&&depMode==='normal')draw=activeView()?viewMarks(dragPreview,{...activeView()!,objects:visibleNames}):marks(dragPreview,visibleNames);
- if(!pageActive){viewport.drawPrimitives(draw,selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,depMode==='normal'?related:new Set(),selected.slice(1),depMode!=='normal');viewport.useGizmo(gizmo)}
+ if(!pageActive){viewport.drawPrimitives(draw,selected[0],candidates,movePoint||depMode==='edit'?rules:[],movePoint?activeHandle:undefined,depMode==='normal'?related:new Set(),selected.slice(1),depMode!=='normal');viewport.useGizmo(gizmo)}
  $('#isolation-bar').hidden=!isolated;$('#isolate-mode').setAttribute('aria-pressed',String(isolated));
  const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;bar.replaceChildren();if(!bar.hidden){bar.append(el('span',pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required inputs entered · Apply to commit'),el('span','','spacer'),button('Cancel',cancel))}
- for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;
- $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
+ for(const id of ['new','open','save','export','sample'])$<HTMLButtonElement>('#'+id).disabled=busy;
+ $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;root.dataset.renderMs=(performance.now()-renderStarted).toFixed(2);
 }
 function runFiles(next:Files):Promise<Evaluation>{
  const id=++revision;
@@ -471,10 +484,11 @@ function folderPicker(){
 }
 async function applyFiles(next:Files,reset:boolean){
  const validated=validateProject(next);const result=await runFiles(validated);
- if(reset){undoStack=[];redoStack=[];representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
+ if(reset){depMode='normal';graphEnabled=false;graphScope='';traceAnchor={name:''};undoStack=[];redoStack=[];representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
  else{undoStack.push({...files});redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }
+$<HTMLSelectElement>('#sample').onchange=async e=>{const select=e.target as HTMLSelectElement,key=select.value;select.value='';if(!key||busy||!allowReplace())return;try{busy=true;status('Loading example.');await applyFiles(key==='stress'?stressProjectFiles():starterFiles,true);attachFolder(undefined)}catch(e){status(String(e),true)}finally{busy=false;render()}};
 $('#new').onclick=async()=>{
  if(busy||!allowReplace())return;
  try{busy=true;await applyFiles(newProjectFiles(),true);attachFolder(undefined);status('New executable project · ready to create')}

@@ -27,3 +27,11 @@ test('local façade trace follows explicit cell identity, guide IDs and shared p
  const missing=traceModel(model,g,{name:'assembly',member:'["not-a-member"]'},'upstream');assert(missing.missing);assert.equal(missing.distance.size,0);
 });
 
+
+test('6,000 panel sample retains source identity and compact local trace',()=>{
+ const source=readFileSync(new URL('../portable-project/stress.ts',import.meta.url),'utf8'),started=performance.now();const e=evaluate({...files,'project.ts':source});const evalMs=performance.now()-started;
+ assert.equal(e.values.stressPanels.members?.length,6000);assert.equal(Object.keys(e.values).length,17);
+ const g=dependencyGraph(source,e),anchor={name:'stressPanels',member:JSON.stringify(['F/b50/b51/d30/d31'])},t=traceModel(e,g,anchor,'upstream');
+ assert.equal(t.local?.cellId,'F/b50/b51/d30/d31');assert(t.distance.has('attractor'));assert(t.distance.has('columnCount'));assert.deepEqual(t.limits.get('stressGrid'),[['F/b50/b51/d30/d31']]);
+ console.log('Stress evaluation (Node, ms):',Math.round(evalMs),'definitions:',Object.keys(e.values).length,'members:',e.values.stressPanels.members?.length);
+});

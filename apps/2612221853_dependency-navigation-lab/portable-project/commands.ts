@@ -30,6 +30,8 @@ function guideSet(kind:string,items:GuideValue[]):GuideSet{
 }
 export const bayGuides=(items:GuideValue[])=>guideSet('baySet',items);
 export const divisionGuides=(items:GuideValue[])=>guideSet('divisionSet',items);
+// Stress fixture uses compact generated guide sets; no thousands of authored definitions.
+export function uniformGuides(axis:'bay'|'division',count:number){if(!Number.isInteger(count)||count<1||count>120)throw Error('Use 1–120 divisions');const items=Array.from({length:count+1},(_,i)=>axis==='bay'?bayGuide('b'+i,i/count):divisionGuide('d'+i,i/count));return axis==='bay'?bayGuides(items):divisionGuides(items)}
 function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGrid{
  const members:Cell[]=[],edges=new Map<string,Edge>();
  function edge(id:string,a:V,b:V,axis:Edge['axis'],primary:boolean,normal:V){if(!edges.has(id))edges.set(id,{id,a,b,axis,primary,normal})}
@@ -68,7 +70,7 @@ export function panelize(cells:Grid,field:Field|number):Value{
   const depth=typeof field==='number'?field:field.near+(field.far-field.near)*t;
   const color=typeof field==='number'?0x78abc9:blendColor(0xf8b65b,0x3b72b6,t);
   const q=c.corners.map(p=>add(center(c.corners),mul(sub(p,center(c.corners)),.95))) as Quad;
-  return {id:c.id,kind:'panel',source:c.id,properties:{depthMm:depth*1000,fieldValue:t,color},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),color)};
+  return {id:c.id,kind:'panel',source:c.id,provenance:c.provenance,properties:{depthMm:depth*1000,fieldValue:t,color},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),color)};
  });
  return {kind:'collection',members,properties:{count:members.length}};
 }

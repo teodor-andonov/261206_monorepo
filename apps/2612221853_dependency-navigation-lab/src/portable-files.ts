@@ -14,3 +14,7 @@ export function newProjectFiles():Files{
  if(!commandRegistry)throw Error('Missing default command catalogue');
  return {...starterFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry+'\n'};
 }
+
+
+import stress from '../portable-project/stress.ts?raw';
+export function stressProjectFiles():Files{return {...starterFiles,'project.ts':stress}}

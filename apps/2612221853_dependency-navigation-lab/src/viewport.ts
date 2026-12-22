@@ -14,7 +14,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void,onGround?:(p:V)=>void,onEmpty?:()=>void,onDouble?:(pick:Pick)=>void){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-  renderer.domElement.setAttribute('aria-label','Interactive 3D viewport');
+  renderer.domElement.setAttribute('aria-label','Interactive 3D viewport');renderer.domElement.tabIndex=0;
   host.prepend(renderer.domElement);
   const labels=document.createElement('div');labels.className='labels';host.append(labels);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
@@ -39,6 +39,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   let isDragging=false,swallowUntil=0,active:Gizmo|undefined;
   let down:{x:number,y:number}|undefined;
   let candidates:Set<string>|undefined,lastHit:Pick|undefined;
+  let currentMarks:{pick:Pick;primitive:Primitive;label?:string}[]=[];
+  const hitFor=(h:T.Intersection):Hit=>{const owners=h.object.userData.owners as Pick[]|undefined;return owners&&h.faceIndex!=null?owners[Math.floor(h.faceIndex/2)]:h.object.userData.hit};
   const report=(phase:'start'|'preview'|'end'|'cancel')=>{
     drag(phase,proxy.position.toArray(),new T.Vector3(1,0,0).applyQuaternion(proxy.quaternion).toArray());
   };
@@ -61,13 +63,13 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     pointer.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
     ray.setFromCamera(pointer,camera);
     ray.params.Line!.threshold=0.058*camera.position.distanceTo(orbit.target)/11;
-    const hits=ray.intersectObjects(targets,false).filter(h=>h.object.visible&&(!candidates||candidates.has(h.object.userData.hit.name)));
-    const chosen=hits.find(h=>h.object.userData.hit.handle!==undefined)
+    const hits=ray.intersectObjects(targets,false).filter(h=>h.object.visible&&(!candidates||candidates.has(hitFor(h).name)));
+    const chosen=hits.find(h=>hitFor(h).handle!==undefined)
       ??hits.find(h=>h.object.userData.priority===2)
       ??hits.find(h=>h.object.userData.priority===1)
       ??hits[0];
     if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
-    const hit=chosen.object.userData.hit as Hit;
+    const hit=hitFor(chosen);
     if(hit.handle!==undefined)onHandle(hit.handle);
     else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
   });
@@ -93,30 +95,32 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   }
   // Generic primitive adapter used by independently executable projects.
   function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,related=new Set<string>(),multi:Pick[]=[],preserveColors=false ){
-    dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
+    const started=performance.now();currentMarks=marks;dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
+    const large=marks.length>4000;
     // One mesh and one edge buffer per member/appearance, instead of a mesh and line per face.
     // Pick identity remains attached to the whole member while geometry batches reduce idle/drag draw calls.
-    const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:Quad[]}>();
+    const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:{q:Quad;hit:Pick}[]}>();
     for(const {pick:hit,primitive:p,label:title} of marks){
       const selected=[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit));
       const c=selected&&!preserveColors?blue:eligible?.has(hit.name)?amber:related.has(hit.name)?teal:p.color??color.text;
       if(p.type==='point')dot(p.points[0],c,hit,selected ? .105 : .085,content,p.opacity??1);
       if(p.type==='line')stroke(p.points,c,hit,p.opacity??1);
-      if(p.type==='quad'){const opacity=p.opacity??1,key=JSON.stringify([hit.name,hit.member,c,opacity]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,quads:[]};batches.set(key,batch)}batch.quads.push(p.points as Quad);}
+      if(p.type==='quad'){const opacity=p.opacity??1,key=JSON.stringify(large?[c,opacity]:[hit.name,hit.member,c,opacity]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,quads:[]};batches.set(key,batch)}batch.quads.push({q:p.points as Quad,hit});}
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected);
     }
     for(const {hit,color,opacity,quads} of batches.values()){
       const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
-      for(const q of quads){
+      for(const {q} of quads){
         const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2,i,i+2,i+3);
         for(let j=0;j<4;j++){const a=q[j],b=q[(j+1)%4],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
       }
       const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));mesh.setIndex(indices);
-      put(new T.Mesh(mesh,new T.MeshBasicMaterial({color,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),hit);
+      const batchMesh=put(new T.Mesh(mesh,new T.MeshBasicMaterial({color,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),hit);if(large)batchMesh.userData.owners=quads.map(q=>q.hit);
       const edgeBuffer=new T.BufferGeometry();edgeBuffer.setAttribute('position',new T.Float32BufferAttribute(edges,3));
       put(new T.LineSegments(edgeBuffer,new T.LineBasicMaterial({color:new T.Color(color).multiplyScalar(.56),opacity:Math.min(1,opacity+.3),transparent:opacity<.7})));
     }
     rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,teal,{name:pick.name,handle:i},.105,decorations)});
+    host.dataset.primitives=String(marks.length);host.dataset.drawBuildMs=(performance.now()-started).toFixed(2);host.dataset.batches=String(batches.size);
   }
   function setCamera(preset:string){
     dirty=true;const target=orbit.target.clone(),distance=camera.position.distanceTo(target);
@@ -153,7 +157,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     renderer.setSize(w,h,false);fitProjection(w,h);dirty=true;
   });size.observe(host);
   renderer.setAnimationLoop(()=>{
-    const changed=orbit.update();if(!dirty&&!changed)return;dirty=false;renderer.render(scene,camera);
+    const changed=orbit.update();if(!dirty&&!changed)return;dirty=false;const started=performance.now();renderer.render(scene,camera);host.dataset.frameSubmitMs=(performance.now()-started).toFixed(2);host.dataset.drawCalls=String(renderer.info.render.calls);
     for(const a of labelData){const p=a.point.clone().project(camera);
       a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||a.nearOnly&&camera.position.distanceTo(orbit.target)>22;
       if(!a.element.hidden)a.element.style.transform='translate('+
@@ -162,7 +166,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   });
   theme();
   return {drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(picks:Pick[]=[]){
-    const box=picks.length?targets.filter(o=>picks.some(p=>o.userData.hit&&pickContains(p,o.userData.hit))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
+    const box=picks.length?currentMarks.filter(m=>picks.some(p=>pickContains(p,m.pick))).reduce((b,m)=>{for(const point of m.primitive.points)b.expandByPoint(v(point));return b},new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     const fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom);

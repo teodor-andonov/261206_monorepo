@@ -1,4 +1,4 @@
-import {memberAt,keyPath,pathKey,type MemberPath,type Member} from '../portable-project/core.ts';
+import {memberAt,keyPath,type MemberPath} from '../portable-project/core.ts';
 import type {Evaluation} from './portable-eval.ts';
 import {distances,type Graph} from './dependency-graph.ts';
 import type {Pick} from './viewport.ts';
@@ -40,7 +40,7 @@ export function traceModel(e:Evaluation,g:Graph,anchor:Pick,direction:'upstream'
    distance=new Map([[anchor.name,0]]);
    for(const [name,d] of branch)if(name!==anchor.name)distance.set(name,d+offset);
    if(offset===0)for(const [name,d] of branch)distance.set(name,d);
-   const possibleGuides=new Set((e.traceRules??[]).filter(r=>r.producer===local.producer).flatMap(r=>r.guideSets.flatMap(n=>g.nodes.get(n)?.inputs??[])));
+   const possibleGuides=new Set((e.traceRules??[]).filter(r=>r.producer===local.producer).flatMap(r=>r.guideSets.flatMap(n=>(g.nodes.get(n)?.inputs??[]).filter(k=>['bayGuide','divisionGuide'].includes(e.values[k]?.kind)))));
    for(const n of possibleGuides)if(!local.guideNames.includes(n))distance.delete(n);
   }else if(local.producer!==anchor.name){
    for(const [name,d] of distances(g,local.producer,'downstream')){
