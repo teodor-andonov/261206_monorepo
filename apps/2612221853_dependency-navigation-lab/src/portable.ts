@@ -18,8 +18,9 @@ import './dependency.css';
 import {dependencyGraph,depthColor,colorHex,type Graph} from './dependency-graph.ts';
 import {addGraphEdges} from './dependency-graph-ui.ts';
 import type {Mark} from './portable-page.ts';
+import {traceModel} from './trace-model.ts';
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<header><h1>Dependency Navigation Lab</h1><button id="dependency-mode" aria-pressed="false">Scan</button><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
+root.innerHTML=`<header><h1>Dependency Navigation Lab</h1><button id="dependency-mode" aria-pressed="false">Scan</button><button id="trace-mode" aria-pressed="false">Trace</button><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
 <div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="dependency-bar" hidden></div><div id="pickbar" hidden></div><div id="isolation-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div></div></div>
 <div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><div class="dep-index-head"><button id="graph-toggle" aria-pressed="false">Graph</button><select id="graph-scope" aria-label="Graph scope"><option value="">All definitions</option></select></div><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span><span class="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div class="portable-actions"><button value="push">Push app changes</button><button value="pull">Pull folder changes</button><button value="cancel">Cancel</button></div></form></dialog>`;
@@ -53,30 +54,70 @@ function setFiles(next:Files,focus=filename){files={...next};filename=Object.has
 function current(name:string){return model.values[name]}
 type DepMode='normal'|'scan'|'trace'|'edit';
 let depMode:DepMode='normal',graphEnabled=false,graphBefore=false,scanLevel=0,scanCumulative=false,depContext=false,graphScope='';
+let traceAnchor:Pick={name:''},traceDirection:'upstream'|'downstream'='upstream',traceRadius=1,graphScopeBefore='',isolationBefore=false,revealBefore=new Set<string>(),pageBefore='';
 let cachedGraph:Graph|undefined,graphModel:Evaluation|undefined,graphSource='';
 function graph(){const text=lastRun['project.ts']??source();if(!cachedGraph||graphModel!==model||graphSource!==text){cachedGraph=dependencyGraph(text,model);graphModel=model;graphSource=text}return cachedGraph}
-function scopedRows(){const g=graph(),group=model.groups[graphScope];return g.order.filter(n=>!graphScope||group?.includes(n))}
+let traceCache:ReturnType<typeof traceModel>|undefined,traceCacheModel:Evaluation|undefined,traceCacheKey='';
+function traceInfo(){const key=JSON.stringify([traceAnchor,traceDirection,graphSource]);if(!traceCache||traceCacheModel!==model||traceCacheKey!==key){traceCache=traceModel(model,graph(),traceAnchor,traceDirection);traceCacheModel=model;traceCacheKey=key}return traceCache}
+function focused(){return depMode==='trace'||depMode==='edit'}
+function scopedRows(){const g=graph(),group=model.groups[graphScope];if(focused()){const t=traceInfo();return g.order.filter(n=>t.distance.has(n))}return g.order.filter(n=>!graphScope||group?.includes(n))}
 function maxScan(){return Math.max(0,...scopedRows().map(n=>graph().nodes.get(n)?.depth??0))}
 function scanNames(){const g=graph();return scopedRows().filter(n=>{const d=g.nodes.get(n)!.depth;return d!==null&&(scanCumulative?d<=scanLevel:d===scanLevel)})}
-function dependencyNames(){return depMode==='scan'?new Set(scanNames()):new Set(scopedRows())}
+function dependencyNames(){return depMode==='scan'?new Set(scanNames()):focused()?new Set([...traceInfo().distance].filter(([,d])=>d<=traceRadius).map(([n])=>n)):new Set(scopedRows())}
 function setDependencyMode(mode:DepMode){
- if(mode!=='normal'&&depMode==='normal'){graphBefore=graphEnabled;graphEnabled=true;isolated=false;movePoint=false;revealed.clear()}
- if(mode==='normal'){graphEnabled=graphBefore;movePoint=false}
+ if(mode!=='normal'&&depMode==='normal'){graphBefore=graphEnabled;graphScopeBefore=graphScope;isolationBefore=isolated;revealBefore=new Set(revealed);pageBefore=current(representation)?.kind==='page'?representation:'';graphEnabled=true;isolated=false;movePoint=false;revealed.clear()}
+ if(mode==='normal'){graphEnabled=graphBefore;graphScope=graphScopeBefore;isolated=isolationBefore&&!!selection.name;revealed=revealBefore;movePoint=false;if(pageBefore&&current(pageBefore))representation=pageBefore;pageBefore=''}
  if(mode!=='normal'&&current(representation)?.kind==='page')representation='';
  depMode=mode;scanLevel=Math.min(scanLevel,maxScan());render();
 }
+function startTrace(){if(!selection.name){status('Select geometry or a definition to trace',true);return}traceAnchor={...selection};traceDirection='upstream';traceRadius=1;setDependencyMode('trace')}
+function stepTrace(delta:number){traceRadius=Math.max(0,Math.min(Math.max(0,...traceInfo().distance.values()),traceRadius+delta));render()}
 function stepScan(delta:number){scanLevel=Math.max(0,Math.min(maxScan(),scanLevel+delta));render()}
 function shadeMark(mark:Mark,color:number,opacity:number):Mark{return {...mark,label:opacity<.55?undefined:mark.label,primitive:{...mark.primitive,color,opacity:Math.min(mark.primitive.opacity??1,opacity)}}}
 function dependencyMarks(evaluation:Evaluation):Mark[]{
+ if(focused())return focusedMarks(evaluation);
  const g=graph(),active=scanNames(),inactive=depContext?scopedRows().filter(n=>!active.includes(n)):[];
  return marks(evaluation,[...active,...inactive]).map(m=>{const on=active.includes(m.pick.name);return shadeMark(m,on?depthColor(g.nodes.get(m.pick.name)?.depth??null):0x8a8d92,on?1:.12)})
 }
+function traceColor(distance:number){return [0x4298e3,0x22b3a2,0x81ad54,0xd7af51,0xd5825d,0xb08bc4,0x9a9bb3][Math.min(6,distance)]}
+function focusedMarks(evaluation:Evaluation):Mark[]{
+ const t=traceModel(evaluation,graph(),traceAnchor,traceDirection);if(t.missing)return [];
+ const names=[...t.distance].filter(([,d])=>d<=traceRadius).sort((a,b)=>a[1]-b[1]).map(([n])=>n);
+ const main=viewMarks(evaluation,{objects:names,camera:'axon',colors:{}},t.limits).map(m=>{const d=t.distance.get(m.pick.name)??traceRadius;return shadeMark(m,traceColor(d),Math.max(.42,1-d*.10))});
+ // Real local guide segments: only the four edges of the actual generated cell. Each picks its named source guide.
+ if(t.local&&traceDirection==='upstream'){
+  const cell=memberAt(evaluation.values[t.local.cellSource],[t.local.cellId]),q=cell?.geometry.find(p=>p.type==='quad')?.points;
+  if(q?.length===4){const ends=[[0,3],[1,2],[0,1],[3,2]];for(const [n,i] of t.local.guidePaths){const d=t.distance.get(n);if(d!==undefined&&d<=traceRadius){const [a,b]=ends[i];main.push({pick:{name:n},primitive:{type:'line',points:[q[a],q[b]],color:traceColor(d)},label:n})}}}
+ }
+ if(depContext){
+  const contextNames=shownNames().filter(n=>!names.includes(n)&&!evaluation.values[n]?.members?.length&&evaluation.values[n]?.kind!=='selection');
+  main.push(...marks(evaluation,contextNames).map(m=>shadeMark(m,0x979797,.12)));
+ }
+ return main;
+}
+function renderTraceBar(bar:HTMLElement){
+ const t=traceInfo(),max=Math.max(0,...t.distance.values());traceRadius=Math.min(traceRadius,max);
+ const targetName=traceAnchor.name+(traceAnchor.member?' / '+keyPath(traceAnchor.member).join(' / '):'');
+ const target=el('span',targetName,'dep-target');target.title=targetName;
+ const upstream=button('Inputs',()=>{traceDirection='upstream';traceRadius=1;render()});const downstream=button('Consumers',()=>{traceDirection='downstream';traceRadius=1;render()});
+ upstream.setAttribute('aria-pressed',String(traceDirection==='upstream'));downstream.setAttribute('aria-pressed',String(traceDirection==='downstream'));
+ const prev=button('−',()=>stepTrace(-1));prev.setAttribute('aria-label','Fewer levels');prev.disabled=traceRadius===0;
+ const next=button('+',()=>stepTrace(1));next.setAttribute('aria-label','More levels');next.disabled=traceRadius===max;
+ const distance=el('output','Distance '+traceRadius+' / '+max);distance.id='trace-level';
+ const slider=el('input');slider.type='range';slider.min='0';slider.max=String(max);slider.value=String(traceRadius);slider.setAttribute('aria-label','Dependency distance');slider.onchange=()=>{traceRadius=Number(slider.value);render()};
+ const context=button(depContext?'Context on':'Context off',()=>{depContext=!depContext;render()});context.setAttribute('aria-pressed',String(depContext));
+ bar.append(el('strong','Trace'),target,button('Trace selected',startTrace),upstream,downstream,prev,slider,next,distance,context,button('Exit',()=>setDependencyMode('normal')));
+ const note=t.missing?'Target no longer resolves. Select a new target.':t.local&&traceDirection==='upstream'?'Local cell '+t.local.cellId+' • '+t.local.guideNames.join(', ')+' • shared inputs shown by definition':traceAnchor.member?'Definition-level consumers/inputs; exact member influence not established.':'Definition-level trace; branches shown by distance from target.';
+ const legend=el('div','','dep-legend');for(let d=0;d<=traceRadius;d++){const item=el('span',d===0?'Target':String(d)+' hop'+(d===1?'':'s'));const chip=el('i','','dep-chip');chip.style.background=colorHex(traceColor(d));item.prepend(chip);legend.append(item)}
+ if(t.aggregate.size)legend.append(el('span','Collections = aggregate rows'));bar.append(legend,el('small',note,'dep-note'));
+}
+
 function renderDependencyBar(){
- const bar=$('#dependency-bar');bar.hidden=depMode==='normal';bar.replaceChildren();$('#dependency-mode').setAttribute('aria-pressed',String(depMode!=='normal'));$('#dependency-mode').textContent=depMode==='normal'?'Scan':'Exit scan';
+ const bar=$('#dependency-bar');bar.hidden=depMode==='normal';bar.replaceChildren();$('#dependency-mode').setAttribute('aria-pressed',String(depMode==='scan'));$('#dependency-mode').textContent=depMode==='scan'?'Exit scan':'Scan';$('#trace-mode').setAttribute('aria-pressed',String(focused()));$('#trace-mode').textContent=focused()?'Exit trace':'Trace';
  $('#graph-toggle').setAttribute('aria-pressed',String(graphEnabled));
  const scope=$<HTMLSelectElement>('#graph-scope');const groups=['',...Object.keys(model.groups)];if(!groups.includes(graphScope))graphScope='';
- if([...scope.options].map(o=>o.value).join('|')!==groups.join('|')){scope.replaceChildren(...groups.map(g=>{const o=el('option',g||'All definitions');o.value=g;return o}))}scope.value=graphScope;
- if(bar.hidden)return;
+ if([...scope.options].map(o=>o.value).join('|')!==groups.join('|')){scope.replaceChildren(...groups.map(g=>{const o=el('option',g||'All definitions');o.value=g;return o}))}scope.value=graphScope;scope.disabled=focused();
+ if(bar.hidden)return;if(focused()){renderTraceBar(bar);return}
  const count=maxScan();scanLevel=Math.min(scanLevel,count);
  const first=button('⏮',()=>{scanLevel=0;render()});first.setAttribute('aria-label','First level');const prev=button('‹',()=>stepScan(-1));prev.setAttribute('aria-label','Previous level');const next=button('›',()=>stepScan(1));next.setAttribute('aria-label','Next level');const last=button('⏭',()=>{scanLevel=count;render()});last.setAttribute('aria-label','Last level');
  first.disabled=prev.disabled=scanLevel===0;next.disabled=last.disabled=scanLevel===count;
@@ -106,7 +147,7 @@ function choose(p:Pick,additive=false){if(pickTarget){const port=pickTarget.port
  }
  if(current(p.name)&&compatible(p.name,port)){onPickReference(p.name);return}status('Choose a compatible '+port.label,true);return}if(additive){const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);if(!selection.name)isolated=false}
 else{selection=p;multi=[];revealed.clear()}
-activeHandle=0;movePoint=false;render()}
+if(focused()){const d=traceInfo().distance.get(p.name);if(d!==undefined)traceRadius=Math.max(traceRadius,d)}activeHandle=0;movePoint=false;render()}
 function compatible(name:string,port:Port){const g=current(name);return !!g&&(!port.accept?.length||port.accept.includes(g.kind));}
 function marks(evaluation:Evaluation,visible:string[]){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{}})}
 function memberFor(p:Pick){const v=current(p.name);return v&&p.member?memberAt(v,keyPath(p.member)):undefined}
@@ -369,7 +410,7 @@ function render(){
  const graphActive=dependencyNames(),g=graph();const content=graphEnabled?el('div','','graph-content'):list;list.classList.toggle('graph-list',graphEnabled);if(graphEnabled)list.append(content);
  const visible=new Set(shownNames());const names=Object.keys(model.values);const grouped=new Set<string>();
  function row(name:string){if(!current(name)||grouped.has(name)||!graphEnabled&&$<HTMLInputElement>('#visible-only').checked&&!visible.has(name))return;grouped.add(name);const v=current(name);
- const wrapper=el('div','','explorer-row');wrapper.dataset.definition=name;if(graphEnabled){const node=g.nodes.get(name);wrapper.dataset.inputs=node?.inputs.join(',')??'';wrapper.classList.toggle('dep-active',graphActive.has(name));wrapper.classList.toggle('dep-dim',!graphActive.has(name));wrapper.style.setProperty('--dep-color',colorHex(depthColor(node?.depth??null)));wrapper.title=node?.incomplete?'Some source dependencies are unresolved or unsupported.':'';}const b=button('',()=>{},'entry');b.onclick=e=>choose({name},e.ctrlKey||e.metaKey||e.shiftKey);b.ondblclick=()=>{choose({name});activeHandle=0;movePoint=true;render()};b.role='option';b.setAttribute('aria-label',name+' '+v.kind);b.setAttribute('aria-selected',String(selectedPicks().some(p=>p.name===name)));const label=el('span',name,'id');if(graphEnabled){const depth=el('span',String(g.nodes.get(name)?.depth??'?')+(g.nodes.get(name)?.incomplete?'?':''),'dep-index');label.prepend(depth)}b.append(label,el('span',v.kind,'kind'));
+ const wrapper=el('div','','explorer-row');wrapper.dataset.definition=name;if(graphEnabled){const node=g.nodes.get(name);wrapper.dataset.inputs=node?.inputs.join(',')??'';wrapper.classList.toggle('dep-active',graphActive.has(name));wrapper.classList.toggle('dep-dim',!graphActive.has(name));wrapper.style.setProperty('--dep-color',colorHex(depthColor(node?.depth??null)));wrapper.title=node?.incomplete?'Some source dependencies are unresolved or unsupported.':'';if(focused()){const t=traceInfo(),d=t.distance.get(name);wrapper.dataset.distance=String(d??'');wrapper.dataset.traceKind=t.aggregate.has(name)?'aggregate':t.local?.guideNames.includes(name)||t.local?.cellSource===name||t.local?.producer===name?'local':'shared';wrapper.style.setProperty('--dep-color',colorHex(traceColor(d??0)));wrapper.title+=(t.aggregate.has(name)?' Definition-level aggregate; member influence not resolved.':wrapper.dataset.traceKind==='local'?' Explicit local recipe provenance.':' Definition-level dependency.');}}const b=button('',()=>{},'entry');b.onclick=e=>choose({name},e.ctrlKey||e.metaKey||e.shiftKey);b.ondblclick=()=>{choose({name});activeHandle=0;movePoint=true;render()};b.role='option';b.setAttribute('aria-label',name+' '+v.kind);b.setAttribute('aria-selected',String(selectedPicks().some(p=>p.name===name)));const label=el('span',name,'id');if(graphEnabled){const depth=el('span',String(focused()?traceInfo().distance.get(name)??'?':g.nodes.get(name)?.depth??'?')+(g.nodes.get(name)?.incomplete?'?':''),'dep-index');label.prepend(depth)}b.append(label,el('span',v.kind,'kind'));
  if(hasGeometry(v)){
   const eye=el('input');eye.type='checkbox';eye.checked=visible.has(name);eye.setAttribute('aria-label','Show '+name+' in view');eye.disabled=!ready||busy||current(representation)?.kind==='page';eye.onchange=()=>{try{void commit(changeVisible(source(),eye.checked?[...shownNames(),name]:shownNames().filter(n=>n!==name)),selection)}catch(e){eye.checked=!eye.checked;status(String(e),true)}};wrapper.append(eye)
  }else wrapper.append(el('span','','no-eye'));
@@ -377,7 +418,7 @@ function render(){
  
  }
 
- if(graphEnabled){const rows=scopedRows();rows.forEach(row);addGraphEdges(content,g,rows,graphActive)}else{
+ if(graphEnabled){const rows=scopedRows();rows.forEach(row);addGraphEdges(content,g,rows,graphActive,focused()?n=>traceColor(traceInfo().distance.get(n)??0):undefined)}else{
  for(const [group,entries] of Object.entries(model.groups)){if(!Array.isArray(entries))continue;const subset=entries.filter(n=>names.includes(n)&&(!$<HTMLInputElement>('#visible-only').checked||visible.has(n)));if(subset.length){list.append(el('div',group,'explorer-group'));subset.forEach(row)}}
  const rest=names.filter(n=>!grouped.has(n));if(rest.some(n=>!$<HTMLInputElement>('#visible-only').checked||visible.has(n))){list.append(el('div','Definitions','explorer-group'));rest.forEach(row)}}
  list.scrollTop=savedScroll;renderInspector();
@@ -385,7 +426,7 @@ function render(){
  const related=new Set(draft?draft.args.filter((a,i)=>draft!.descriptor.ports[i]?.kind==='reference'&&current(a)):definitions(source()).get(selection.name)?.args.flatMap(a=>a.ref?[a.ref]:[])??[]);
  const owner=pickTarget?.port.kind==='memberKeys'?(pickTarget.edit?definitions(source()).get(pickTarget.edit)?.args[0]?.ref:draft?.args[0]):undefined;
  const candidates=pickTarget?new Set(owner?[owner]:Object.keys(model.values).filter(n=>compatible(n,pickTarget!.port))):undefined;
- const selected=expandedPicks();const effective=isolated?selected.map(p=>p.name):[...shownNames(),...revealed];const visibleNames=[...new Set([...(owner?[owner]:[]),...effective,...(draft||pickTarget?related:[]),...candidates??[]])];let draw=activeView()?viewMarks(model,{...activeView()!,objects:visibleNames}):marks(model,visibleNames);
+ const selected=expandedPicks();const effective=isolated?selected.map(p=>p.name):[...shownNames(),...revealed];const visibleNames=[...new Set([...(owner?[owner]:[]),...effective,...(draft||pickTarget?related:[]),...candidates??[]])];let draw=depMode!=='normal'&&!draft&&!pickTarget?[]:activeView()?viewMarks(model,{...activeView()!,objects:visibleNames}):marks(model,visibleNames);
  if(isolated&&!draft&&!pickTarget)draw=draw.filter(m=>selected.some(p=>pickContains(p,m.pick)));
  if(preview&&draft){const projected=viewSettings(preview.values[draft.name]);draw=projected?viewMarks(preview,projected):draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(draft.pending))draw.push({pick:{name},primitive:{type:'point',points:[p],color:0xf0a02b},label:name});
@@ -475,8 +516,8 @@ $('#export').onclick=()=>void copyProject(false);
 window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
 fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename])};
 $<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=render;$('#visible-only').onchange=render;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
-$('#dependency-mode').onclick=()=>setDependencyMode(depMode==='normal'?'scan':'normal');$('#graph-toggle').onclick=()=>{graphEnabled=!graphEnabled;render()};$<HTMLSelectElement>('#graph-scope').onchange=e=>{graphScope=(e.target as HTMLSelectElement).value;scanLevel=0;render()};
-window.addEventListener('keydown',e=>{if(depMode==='scan'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&!(e.target as HTMLElement)?.closest('input,textarea,select,.cm-editor,[role=separator],#inspect,#entry-list')){e.preventDefault();stepScan(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);return}if(e.key==='Escape'&&depMode!=='normal'&&!draft&&!pickTarget){viewport.cancel();setDependencyMode('normal');return}if(e.key==='Enter'&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!(e.target as HTMLElement)?.closest('.cm-editor,textarea,select,dialog,button')){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}if(e.key==='Escape'){if(draft||pickTarget)cancel();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(expandedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
+$('#dependency-mode').onclick=()=>setDependencyMode(depMode==='scan'?'normal':'scan');$('#trace-mode').onclick=()=>focused()?setDependencyMode('normal'):startTrace();$('#graph-toggle').onclick=()=>{graphEnabled=!graphEnabled;render()};$<HTMLSelectElement>('#graph-scope').onchange=e=>{graphScope=(e.target as HTMLSelectElement).value;scanLevel=0;render()};
+window.addEventListener('keydown',e=>{if(depMode!=='normal'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&!(e.target as HTMLElement)?.closest('input,textarea,select,.cm-editor,[role=separator],#inspect,#entry-list')){e.preventDefault();const d=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;if(focused())stepTrace(d);else stepScan(d);return}if(e.key==='Escape'&&depMode!=='normal'&&!draft&&!pickTarget){if(dragPlan){viewport.cancel();return}setDependencyMode('normal');return}if(e.key==='Enter'&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!(e.target as HTMLElement)?.closest('.cm-editor,textarea,select,dialog,button')){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}if(e.key==='Escape'){if(draft||pickTarget)cancel();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(expandedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
 $('#zoom').onclick=()=>viewport.frameAll(expandedPicks());$('#isolate-mode').onclick=()=>{if(!isolated&&!selection.name)return;isolated=!isolated;render()};$('#exit-isolate').onclick=()=>{isolated=false;render()};
 const stage=$('#stage'),palette=$('#palette'),sidebar=$('#model-sidebar'),sourceHost=$('#source');
 $('#source-toggle').onclick=()=>{sourceHost.hidden=!sourceHost.hidden;$('#source-resize').hidden=sourceHost.hidden};

@@ -15,3 +15,15 @@ test('unsupported expressions and cycles are marked rather than fabricated',()=>
  const g=dependencyGraph('export const a=f(b);export const b=f(a);export const c=some.expression;export const d=f(missing);',evaluation(['a','b','c','d']));
  assert.equal(g.nodes.get('a')?.depth,null);assert.equal(g.nodes.get('b')?.incomplete,true);assert.equal(g.nodes.get('c')?.incomplete,true);assert.equal(g.nodes.get('d')?.incomplete,true);assert.deepEqual(g.nodes.get('d')?.inputs,[]);
 });
+
+import {readFileSync} from 'node:fs';
+import {evaluate} from '../src/portable-eval.ts';
+import {traceModel} from '../src/trace-model.ts';
+const files=Object.fromEntries(['core.ts','commands.ts','project.ts','run.ts'].map(n=>[n,readFileSync(new URL('../portable-project/'+n,import.meta.url),'utf8')]));
+test('local façade trace follows explicit cell identity, guide IDs and shared producer',()=>{
+ const model=evaluate(files),g=dependencyGraph(files['project.ts'],model),anchor={name:'assembly',member:JSON.stringify(['F/b0/b1/d0/d1','panel'])};
+ const t=traceModel(model,g,anchor,'upstream');assert.equal(t.local?.producer,'modules');assert.equal(t.local?.cellId,'F/b0/b1/d0/d1');assert.deepEqual(t.local?.guideNames,['b0','b1','d0','d1']);assert(!t.distance.has('b8'));assert(!t.distance.has('framingParts'));assert(t.distance.has('facadeAttractor'));assert.deepEqual(t.limits.get('facadeGrid'),[['F/b0/b1/d0/d1']]);
+ const down=traceModel(model,g,anchor,'downstream');assert(down.distance.has('facadeSchedule'));assert(down.distance.has('measurements'));assert(down.aggregate.has('glazedPanels'));
+ const missing=traceModel(model,g,{name:'assembly',member:'["not-a-member"]'},'upstream');assert(missing.missing);assert.equal(missing.distance.size,0);
+});
+

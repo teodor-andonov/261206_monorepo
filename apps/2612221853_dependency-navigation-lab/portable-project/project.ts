@@ -83,6 +83,8 @@ export const framingParts=framing(facadeGrid,.075);
 export const pickedFins=fins(picked,.35);
 export const ruleFins=fins(rule,.35);
 export const cap=capping(facadeGrid,.22);
+// Explicit, optional recipe provenance for focused inspection; no new dependency DSL.
+export const traceRules=[{producer:"modules",cellSource:"facadeGrid",guideSets:["bays","divisions"]}];
 export const assembly=assemble(modules,framingParts,pickedFins,ruleFins,cap);
 export const pickedModule=pickMembers(assembly,[["F/b0/b1/d0/d1"]]);
 export const glazedPanels=filterMembers(assembly,"kind","panel");

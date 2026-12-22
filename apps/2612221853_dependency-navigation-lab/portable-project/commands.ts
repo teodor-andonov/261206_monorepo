@@ -38,7 +38,7 @@ function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGr
   const corners:Quad=[onLoft(surface,a.at,c.at),onLoft(surface,b.at,c.at),onLoft(surface,b.at,d.at),onLoft(surface,a.at,d.at)];
   const normal=unit(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));
   const id='F/'+[a.id,b.id,c.id,d.id].join('/');
-  members.push({kind:'cell',id,corners,normal,geometry:[{type:'quad',points:corners,opacity:.22}],properties:{u:(a.at+b.at)/2,v:(c.at+d.at)/2,width:length(sub(corners[1],corners[0]))}});
+  members.push({kind:'cell',id,corners,normal,provenance:{cellId:id,guideIds:[a.id,b.id,c.id,d.id]},geometry:[{type:'quad',points:corners,opacity:.22}],properties:{u:(a.at+b.at)/2,v:(c.at+d.at)/2,width:length(sub(corners[1],corners[0]))}});
   edge('U/'+[a.id,c.id,a.id,d.id].join('/'),corners[0],corners[3],'vertical',!!a.primary,normal);
   edge('U/'+[b.id,c.id,b.id,d.id].join('/'),corners[1],corners[2],'vertical',!!b.primary,normal);
   edge('W/'+[a.id,c.id,b.id,c.id].join('/'),corners[0],corners[1],'cross',false,normal);
@@ -346,7 +346,7 @@ function adaptiveModule(cell:Cell,material:string,depth:number,width:number,fiel
    })
   }return rail;
  });
- return {id:cell.id,kind:'module',source:cell.id,properties:{material,depthMm:depth*1000,fieldValue,width:panel.properties.width,height:panel.properties.height},geometry:[],members:[panel,{id:'frame',kind:'frame',properties:{material:'metal',width},geometry:[],members:rails}]};
+ return {id:cell.id,kind:'module',source:cell.id,provenance:cell.provenance,properties:{material,depthMm:depth*1000,fieldValue,width:panel.properties.width,height:panel.properties.height},geometry:[],members:[panel,{id:'frame',kind:'frame',properties:{material:'metal',width},geometry:[],members:rails}]};
 }
 export function adaptiveModules(assignments:Selection,field:Field,width:number,overrides:Record<string,number>):Value{
  size(width);const ids=new Set(assignments.grid.members.map(c=>c.id)),missing=Object.keys(overrides).filter(k=>!ids.has(k));

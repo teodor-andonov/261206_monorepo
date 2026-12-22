@@ -1,18 +1,19 @@
 import type {Evaluation} from './portable-eval.ts';
-import {memberEntries,selectionEntries,isMemberSelection,pathKey,memberAt,type Camera,type PageItem,type Primitive,type Value,type V} from '../portable-project/core.ts';
+import {memberEntries,selectionEntries,isMemberSelection,pathKey,memberAt,type Camera,type PageItem,type MemberPath,type Primitive,type Value,type V} from '../portable-project/core.ts';
 import type {Pick} from './viewport.ts';
 export type Mark={pick:Pick;primitive:Primitive;label?:string};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>};
 export function viewSettings(v:Value|undefined):ViewSettings|undefined{
  if(v?.kind!=='view')return;const p=v.properties;return {objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};
 }
-export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
+export function viewMarks(e:Evaluation,settings:ViewSettings,limits?:ReadonlyMap<string,MemberPath[]>):Mark[]{
  const result:Mark[]=[],seen=new Set<Primitive>();
  const put=(pick:Pick,p:Primitive,label?:string,legacyColor?:string)=>{
   if(seen.has(p))return;seen.add(p);
   result.push({pick,primitive:{...p,color:settings.colors[pick.name+'/'+(pick.member??'')]??(legacyColor?settings.colors[legacyColor]:undefined)??settings.colors[pick.name]??p.color},label});
  };
  const walk=(name:string,v:Value)=>{
+  const local=limits?.get(name);if(local){for(const path of local){const m=memberAt(v,path);if(!m)continue;for(const p of m.geometry)put({name,member:pathKey(path)},p);for(const entry of memberEntries(m,path))for(const p of entry.member.geometry)put({name,member:pathKey(entry.path)},p)}return;}
   if(isMemberSelection(v)){
    const owner=Object.entries(e.values).find(([,value])=>value===v.target)?.[0]??name;
    for(const {path,member} of selectionEntries(v)){

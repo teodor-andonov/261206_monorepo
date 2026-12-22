@@ -2,7 +2,7 @@
 export type V = [number, number, number];
 export type Quad = [V,V,V,V];
 export type Primitive = {type:'point'|'line'|'quad';points:V[];color?:number;opacity?:number};
-export type Member = {id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
+export type Member = {id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;provenance?:{cellId:string;guideIds:string[]};members?:Member[]};
 export type Value = {kind:string;geometry?:Primitive[];properties?:Record<string,unknown>;members?:Member[]};
 // Keys are arrays of explicit local identifiers; a slash inside an ID is not a hierarchy separator.
 export type MemberPath=string[];
