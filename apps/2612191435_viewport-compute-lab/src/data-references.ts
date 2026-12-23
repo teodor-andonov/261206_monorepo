@@ -1,4 +1,4 @@
-import {memberEntries,keyPath,pathKey,memberAt,hasGeometry,type Value,type Member} from '../portable-project/core.ts';
+import {memberEntries,keyPath,pathKey,memberAt,hasGeometry,type Value,type Member,type Primitive} from '../portable-project/core.ts';
 import type {Pick} from './viewport.ts';
 import {canonicalReference} from './portable-source.ts';
 const access=(key:string|number)=>typeof key==='number'?'['+key+']':/^[A-Za-z_$][\w$]*$/.test(key)?'.'+key:'['+JSON.stringify(key)+']';
@@ -20,9 +20,28 @@ export function dataReferences(values:Record<string,Value>){
    addresses.set(pathKey(path),address);add({name,member:pathKey(path)},address.expression,member);
   }
  }
- return {refs,byPick,resolve:(text:string)=>refs.get(text)??refs.get(canonicalReference(text)??''),
+ const occurrences=new Map<Primitive,Pick[]>(),order=new Map<string,number>();
+ for(const {pick,value} of byPick.values()){
+  order.set(pickKey(pick),order.size);
+  for(const primitive of value.geometry??[]){
+   const addresses=occurrences.get(primitive)??[];
+   if(!addresses.some(p=>pickKey(p)===pickKey(pick)))addresses.push(pick);
+   occurrences.set(primitive,addresses);
+  }
+ }
+ return {refs,byPick,occurrences,order,resolve:(text:string)=>refs.get(text)??refs.get(canonicalReference(text)??''),
  pick:(p:Pick)=>byPick.get(pickKey(p))};
 }
 export type DataReferences=ReturnType<typeof dataReferences>;
 export const compatibleValue=(value:Value|Member|undefined,accept:string[]|undefined)=>!!value&&(!accept?.length||accept.includes(value.kind));
 export function referenceCandidates(index:DataReferences,accept:string[]|undefined){return [...index.refs.values()].filter(x=>compatibleValue(x.value,accept))}
+
+// Rendering order is not identity: stable evaluated binding/member order, with preference
+// only for an exact selected address that is available and compatible.
+export function occurrencePicks(picks:Pick[],order:Map<string,number>){
+ return [...new Map(picks.map(p=>[pickKey(p),p])).values()].sort((a,b)=>(order.get(pickKey(a))??Infinity)-(order.get(pickKey(b))??Infinity));
+}
+export function resolveOccurrence(picks:Pick[],selected:Pick[],eligible?:(p:Pick)=>boolean){
+ const available=eligible?picks.filter(eligible):picks;
+ return selected.flatMap(s=>available.filter(p=>pickKey(p)===pickKey(s)))[0]??available[0];
+}

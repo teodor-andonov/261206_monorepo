@@ -2,7 +2,7 @@ import {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-col
 import type {Evaluation} from './portable-eval.ts';
 import {computeGraph} from './compute-graph.ts';
 import {dataReferences} from './data-references.ts';
-import {viewMarks,type Mark,type ViewSettings} from './portable-page.ts';
+import {viewMarks,mergeMarks,markOccurrences,type Mark,type ViewSettings} from './portable-page.ts';
 import type {Pick} from './viewport.ts';
 import type {Primitive} from '../portable-project/core.ts';
 export type FocusRole='handles'|'inputs'|'derived';
@@ -24,9 +24,8 @@ export {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-col
 export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSettings,plan:FocusPlan):Mark[]{
  const index=dataReferences(evaluation.values),target=index.pick(plan.target);
  if(!target)return normal;
- const marks:Mark[]=[],seen=new Set<Primitive>();
+ const marks:Mark[]=[];
  const add=(m:Mark,role:'target'|'context'|FocusRole)=>{
-  const origin=m.sourcePrimitive??m.primitive;if(seen.has(origin))return;seen.add(origin);
   marks.push(interactionMark(m,role))
  };
  // Target first: an assembly can refer to the same primitives as the calls that compute its parts.
@@ -35,7 +34,7 @@ export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSett
  const upstream=[...plan.roles.keys()].sort((a,b)=>(plan.roles.get(a)==='handles'?0:1)-(plan.roles.get(b)==='handles'?0:1));
  for(const m of viewMarks(evaluation,{...settings,objects:upstream,temporary:true}))add(m,plan.roles.get(m.pick.name)??'derived');
  for(const m of normal)add(m,'context');
- return marks;
+ return mergeMarks(marks,index.order);
 }
 
 // Normal mode annotates only already-visible upstream geometry; Edit additionally reveals it.

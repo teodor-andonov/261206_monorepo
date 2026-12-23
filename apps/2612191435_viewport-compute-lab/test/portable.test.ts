@@ -220,3 +220,21 @@ test('ordinary guide records replace constructors; generic scalar tables preserv
 });
 
 test('command icon metadata is portable and every built-in descriptor declares an icon',()=>{const e=evaluate(files);assert(e.commands.length>30);assert(e.commands.every(c=>typeof c.icon==='string'&&c.icon.length>0));const changed=evaluate({...files,'commands.ts':files['commands.ts'].replace("name:'point',icon:'CircleDot'","name:'point',icon:'Ruler'")});assert.equal(changed.commands.find(c=>c.name==='point')?.icon,'Ruler')});
+
+import {dataReferences as occurrenceReferences,resolveOccurrence,pickKey as occurrenceKey} from '../src/data-references.ts';
+test('shared geometry retains exact addresses independently of saved view order',()=>{
+ const text=files['project.ts']+'\nexport const occurrenceA=point(40,0,0);\nexport const occurrenceB=occurrenceA;\nexport const occurrenceArray=[occurrenceA];';
+ const e=evaluate({...files,'project.ts':text}),index=occurrenceReferences(e.values);
+ const settings={objects:['occurrenceB','occurrenceA','occurrenceArray'],camera:'axon',colors:{}};
+ const marks=viewMarks(e,settings),reverse=viewMarks(e,{...settings,objects:[...settings.objects].reverse()});
+ assert.deepEqual(marks,reverse);assert.equal(marks.length,1);
+ const m=marks[0],addresses=m.occurrences!;
+ assert.deepEqual(addresses.map(p=>index.pick(p)?.expression),['occurrenceA','occurrenceB','occurrenceArray[0]']);
+ assert.equal(index.occurrences.get(m.sourcePrimitive!)?.length,3);
+ assert.equal(resolveOccurrence(addresses,[])?.name,'occurrenceA');
+ assert.equal(resolveOccurrence(addresses,[{name:'occurrenceB'}])?.name,'occurrenceB');
+ assert.equal(resolveOccurrence(addresses,[{name:'occurrenceB'}],p=>p.name!=='occurrenceB')?.name,'occurrenceA');
+ const nested=addresses[2];assert.equal(occurrenceKey(resolveOccurrence(addresses,[nested])!),occurrenceKey(nested));
+ const hidden=viewMarks(e,{...settings,objects:['occurrenceB']});
+ assert.equal(hidden.length,1);assert.deepEqual(hidden[0].occurrences,[{name:'occurrenceB'}]);assert.equal(hidden[0].provenance?.length,3);
+});

@@ -3,7 +3,7 @@ import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,type Fold
 import {starterFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
-import {viewMarks,viewSettings,type Mark} from './portable-page.ts';
+import {viewMarks,viewSettings,markOccurrences,mergeMarks,type Mark} from './portable-page.ts';
 import {renderPage} from './ui/page-view';
 import {length,sub,unit,mul,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
@@ -12,7 +12,7 @@ import {EditorView,lineNumbers,highlightActiveLine} from '@codemirror/view';
 import {javascript} from '@codemirror/lang-javascript';
 import {syntaxHighlighting,HighlightStyle} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
-import {dataReferences,referenceCandidates,pickKey,compatibleValue} from './data-references.ts';
+import {dataReferences,referenceCandidates,pickKey,compatibleValue,resolveOccurrence} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} from './visibility.ts';
 import {computeGraph,graphLayout,type PendingWire} from './compute-graph.ts';
 import type {DataReference} from './data-references.ts';
@@ -105,7 +105,7 @@ function inModeScope(p:Pick){
  if(focusTarget){const target=expandedPick(focusTarget);return picksOverlap(p,focusTarget)||target.some(t=>picksOverlap(p,t))||!!currentFocusPlan()?.roles.has(p.name)}
  if(isolated)return isolatedBindings.some(t=>picksOverlap(p,t))||isolatedPicks.some(t=>picksOverlap(p,t));return true;
 }
-function recordDrawn(draw:Mark[]){drawnByName=new Map();drawnSources=new Set();drawnSelected=[];const seen=new Set<string>(),selected=new Set<string>();for(const m of draw){drawnSources.add(m.sourcePrimitive??m.primitive);const key=pickKey(m.pick);if(m.selected&&!selected.has(key)){selected.add(key);drawnSelected.push(m.pick)}if(seen.has(key))continue;seen.add(key);const items=drawnByName.get(m.pick.name)??[];items.push(m.pick);drawnByName.set(m.pick.name,items)}}
+function recordDrawn(draw:Mark[]){drawnByName=new Map();drawnSources=new Set();drawnSelected=[];const seen=new Set<string>(),selected=new Set<string>();for(const m of draw){drawnSources.add(m.sourcePrimitive??m.primitive);const key=pickKey(m.pick);if(m.selected&&!selected.has(key)){selected.add(key);drawnSelected.push(m.pick)}for(const p of markOccurrences(m)){const k=pickKey(p);if(seen.has(k))continue;seen.add(k);const items=drawnByName.get(p.name)??[];items.push(p);drawnByName.set(p.name,items)}}}
 function isAddressDrawn(p:Pick){return expandedPick(p).some(q=>drawnByName.get(q.name)?.some(t=>picksOverlap(q,t)))}
 function* geometrySources(p:Pick,e:Evaluation=model):Generator<Primitive>{for(const q of expandedPick(p)){const root=e.values[q.name],value=q.member&&root?memberAt(root,keyPath(q.member)):root;if(!value)continue;yield* value.geometry??[];for(const {member} of memberEntries(value))yield* member.geometry}}
 function isDrawn(p:Pick){return isAddressDrawn(p)||[...geometrySources(p)].some(g=>drawnSources.has(g))}
@@ -140,9 +140,19 @@ function expandedPick(p:Pick){
 }
 function expandedPicks(){return selectedPicks().flatMap(expandedPick)}
 function sceneSettings(e:Evaluation){return viewSettings(e.values[representation],representation)??{objects:e.display,camera:'axon',colors:{},name:representation}}
-function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const settings=sceneSettings(e),base=viewMarks(e,settings),seen=new Set(base.map(m=>m.sourcePrimitive??m.primitive));for(const m of viewMarks(e,{...settings,objects:[...extra],temporary:true})){const p=m.sourcePrimitive??m.primitive;if(!seen.has(p)){seen.add(p);base.push(m)}}return base}
-function isolateScene(e:Evaluation,picks:Pick[]=isolatedPicks){const settings=sceneSettings(e),index=dataReferences(e.values);return viewMarks(e,{...settings,objects:picks.flatMap(p=>{const ref=index.pick(p);return ref?[ref.expression]:[]}),temporary:true}).filter(m=>picks.some(p=>pickContains(p,m.pick)))}
-function scopedMarks(draw:Mark[]){return focusTarget||isolated?draw.map(m=>({...m,selectable:inModeScope(m.pick)&&m.focusRole!=='context'})):draw}
+function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const settings=sceneSettings(e);return mergeMarks([...viewMarks(e,settings),...viewMarks(e,{...settings,objects:[...extra],temporary:true})],dataReferences(e.values).order)}
+function isolateScene(e:Evaluation,picks:Pick[]=isolatedPicks){const settings=sceneSettings(e),index=dataReferences(e.values);return viewMarks(e,{...settings,objects:picks.flatMap(p=>{const ref=index.pick(p);return ref?[ref.expression]:[]}),temporary:true}).flatMap(m=>{const occurrences=markOccurrences(m).filter(q=>picks.some(p=>pickContains(p,q)));return occurrences.length?[{...m,pick:occurrences[0],occurrences}]:[]})}
+function scopedMarks(draw:Mark[],candidates?:Set<string>){
+ const selected=selectedPicks(),scope=!!(focusTarget||isolated);
+ return draw.map(m=>{
+  const projected=markOccurrences(m).filter(inModeScope);
+  // Explicitly selected hidden aliases remain pickable without changing saved visibility.
+  const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickKey(p)===pickKey(q))&&inModeScope(p));
+  const occurrences=scope?[...projected].sort((a,b)=>Number(pickKey(b)===pickKey(m.pick))-Number(pickKey(a)===pickKey(m.pick))):[...projected,...chosen];
+  const pick=resolveOccurrence(occurrences,selected,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
+  return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick&&m.focusRole!=='context'};
+ })
+}
 type HandlePlan=Gizmo&{rewrite:(p:V,d:V)=>string};
 let activeHandle=0,dragPreview:Evaluation|undefined,dragGeneration=0,dragPlan:HandlePlan|undefined;
 const numeric=(n:number)=>String(Number(n.toFixed(4)));
@@ -318,8 +328,10 @@ function inspectorContent(){
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[],children=(member??v).members??[],showOutput=!!member||!!selection.output;
  const address=refForPick(selection)??selection.name;
- const producer=member?Object.entries(model.values).find(([n,val])=>n!==selection.name&&memberEntries(val).some(e=>e.member===member)):undefined;
- const producerEntry=producer?memberEntries(producer[1]).find(e=>e.member===member):undefined;
+ const alternatives=new Map<string,Pick>();
+ for(const primitive of (member??v).geometry??[])for(const p of references.occurrences.get(primitive)??[]){
+  if(pickKey(p)!==pickKey(selection)&&inModeScope(p))alternatives.set(pickKey(p),p)
+ }
  const literal=def&&!def.callee&&isRowRecord(def.value.literal)?def.value.literal:undefined;
  const table=!member?(literal??rowRecordFromValue(v)):undefined;
  const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);
@@ -329,7 +341,7 @@ function inspectorContent(){
  return <Fragment key={pickKey(selection)+':'+String(selection.output)}>
  <h2 className="text-base font-medium break-words text-[var(--focus)]">{member?member.id:selection.name}</h2><p className="text-sm text-muted-foreground">{shapeLabel(member??v)}</p>{geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{temporary?(shown?'Shown in temporary mode':'Not drawn separately in this mode'):isPreviewed(selection)&&shown&&!savedVisible(selection)?'Temporary preview (not saved)':savedVisible(selection)?'Shown in saved view':shown?'Shown through another call · not saved here':'Hidden in saved view · F to preview'}</p>}
  {showOutput?<><code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><Action onClick={()=>choose({name:selection.name})}>{def?.callee?'Inputs: '+selection.name+' = '+def.callee+'()':'Inspect '+selection.name}</Action>{path.length>1&&<Action onClick={()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})}>Parent output</Action>}{graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}{member&&hasGeometry(member)&&<div className="flex items-center gap-2"><Choice name={'Show '+address+' in view'} checked={temporary?shown:visibleAt(actualVisibleRules(),selection)} disabled={temporary||disabled||current(representation)?.kind==='page'} onChange={show=>toggleVisibility(selection,show)}> Visible in view</Choice></div>}</>:def?.callee&&<code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{selection.name+' = '+def.callee+'(…) '}</code>}
- {producer&&producerEntry&&<Action disabled={!inModeScope({name:producer[0],member:pathKey(producerEntry.path)})} onClick={()=>choose({name:producer[0],member:pathKey(producerEntry.path)})}>Follow {producer[0]}</Action>}
+ {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
  {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
  {table&&<><div className="text-sm font-medium">Data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
  {def&&cmd&&<>{!member&&<><div className="text-sm font-medium">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const editable=!disabled&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!editable&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
@@ -433,7 +445,7 @@ function render(){
   const def=definitions(source()).get(pageName),cmd=descriptor(pageName),index=cmd?.ports.findIndex(p=>p.kind==='placements')??-1;
   const editable=!previewPage&&ready&&!busy&&index>=0&&Array.isArray(def?.args[index]?.literal);
   const selectPlacement=(i:number)=>{selection={name:pageName};multi=[];placementSelection=i;render()};
-  renderPage($('#review'),previewPage?preview!:model,pageName,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},choose,editable?{
+  renderPage($('#review'),previewPage?preview!:model,pageName,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},(p,occurrences)=>choose(resolveOccurrence(occurrences??[p],selectedPicks(),inModeScope)??p),editable?{
    selected:placementSelection,select:selectPlacement,edit:(i,item)=>{
     try{const items=[...def!.args[index].literal as PageItem[]];items[i]=item;selection={name:pageName};multi=[];placementSelection=i;void commit(editArgument(source(),pageName,index,JSON.stringify(items)),selection).then(success=>{if(!success)render()})}catch(e){status(String(e),true);render()}
    }
@@ -451,7 +463,7 @@ function render(){
  if(draft)for(const [name,p] of Object.entries(draft.pending))draw.push({pick:{name},primitive:{type:'point',points:[p],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
  const focus=currentFocusPlan();if(focus&&!draft)draw=focusDraw(drawModel,focus);else {const plan=normalPlan();if(plan)draw=normalMarks(draw,plan.roles)}
- draw=selectionMarks(scopedMarks(draw),drawModel);recordDrawn(pageActive?[]:draw);
+ draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
  renderExplorer();renderInspector();renderGraphPanel();renderCommands();
  if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1));viewport.useGizmo(gizmo)}
  renderFocusBar(focus);$('#viewport').dataset.focusTarget=focus?refForPick(focus.target)??focus.target.name:'';reportFocusMarks(draw);
