@@ -27,15 +27,15 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <Button id="run" size="sm">Run</Button>
    <Button variant="ghost" size="sm" id="undo">Undo</Button><Button variant="ghost" size="sm" id="redo">Redo</Button>
    <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden"/>
-   <Button variant="outline" size="sm" id="new">New project</Button><Button variant="outline" size="sm" id="open">Open project</Button><Button variant="outline" size="sm" id="save">Save project</Button><Button variant="outline" size="sm" id="export">Export project</Button>
+   <Button variant="outline" size="sm" id="new" aria-label="New project">New<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="open" aria-label="Open project">Open<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="save" aria-label="Save project">Save<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="export" aria-label="Export project">Export<span className="hidden sm:inline"> project</span></Button>
    <span className="grow max-sm:hidden"/>
    <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
-   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Edit upstream construction (E)" className="aria-pressed:bg-accent">Edit</Button>
-   <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" title="Isolate selection (I)" className="aria-pressed:bg-accent">Isolate</Button>
+   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Edit upstream construction (E)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Edit</Button>
+   <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" title="Isolate selection (I)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Isolate</Button>
    <Button variant="outline" size="sm" id="source-toggle" onClick={()=>toggle(panels.source)}>Source</Button><Button variant="outline" size="sm" id="command" onClick={()=>toggle(panels.commands)}>Commands</Button><Button variant="outline" size="sm" id="inspector-toggle" onClick={()=>toggle(panels.inspector)}>Inspector</Button>
   </header>
   <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
-   <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'18%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
+   <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'0%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
    <section id="palette" className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto rounded-lg bg-card p-3">
     <h2 className="text-sm font-semibold">Commands</h2>
     <Input id="filter" placeholder="Find command" aria-label="Find command"/>
@@ -43,7 +43,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    </section>
    </ResizablePanel>
    <WorkspaceDivider id="left-resize"/>
-   <ResizablePanel id="scene-panel" defaultSize={mobile?'55%':'60%'} minSize={mobile?'150px':'200px'} className="min-h-0 min-w-0">
+   <ResizablePanel id="scene-panel" defaultSize={mobile?'54%':'60%'} minSize={mobile?'150px':'200px'} className="min-h-0 min-w-0">
     <ResizablePanelGroup orientation="vertical" className="scene-column">
      <ResizablePanel id="view-panel" minSize="75px" defaultSize="65%" className="flex h-full min-h-0 flex-col">
     <div id="viewport" className="rounded-lg">
@@ -51,14 +51,14 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
      <div id="pickbar" className="flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden/>
      <div id="focus-bar" className="mode-bar rounded-lg border bg-popover p-2 shadow-sm" hidden>
       <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="outline" size="sm" id="focus-selected">Edit selected</Button><Button variant="ghost" size="sm" id="focus-exit">Exit Edit (Esc)</Button></div>
-      <div id="focus-info" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1" title="Selected output"><span className="size-2 rounded-full bg-[var(--focus)]"/>Blue: selected</span><span className="flex items-center gap-1" title="Editable geometry handles and Inspector inputs"><span className="size-2 rounded-full bg-[var(--focus-editable)]"/>Orange: editable</span><span className="flex items-center gap-1" title="Non-editable derived upstream results"><span className="size-2 rounded-full bg-[var(--focus-derived)] opacity-60"/>Green: derived</span><span className="flex items-center gap-1" title="Unrelated model context"><span className="size-2 rounded-full bg-muted-foreground opacity-40"/>Gray: context</span><span id="focus-note"/></div>
+      <div id="focus-info" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1" title="Selected output"><span className="size-2 rounded-full bg-[var(--focus)]"/>Blue: selected</span><span className="flex items-center gap-1" title="Editable geometry handles and Inspector inputs"><span className="size-2 rounded-full bg-[var(--focus-editable)]"/>Orange: editable</span><span className="flex items-center gap-1" title="Non-editable derived upstream results"><span className="size-2 rounded-full bg-[var(--focus-derived)] opacity-60"/>Green: derived</span><span className="flex items-center gap-1" title="Unrelated context is not selectable"><span className="size-2 rounded-full bg-muted-foreground opacity-40"/>Gray: context</span><span id="focus-note"/></div>
      </div>
      <div id="isolation-bar" className="mode-bar flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden><Badge variant="secondary">Isolation active</Badge><Button variant="ghost" size="sm" id="exit-isolate" title="Exit isolation (Esc)">Exit isolation</Button></div>
-     <Badge variant="secondary" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
+     <Badge variant="secondary" id="viewport-hint" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
     </div>
     <section id="review" className="rounded-lg bg-card p-4" hidden/>
     </ResizablePanel><WorkspaceDivider id="source-resize"/>
-    <ResizablePanel id="source-panel" panelRef={panels.source} defaultSize="35%" minSize="85px" collapsible className="min-w-0 min-h-0">
+    <ResizablePanel id="source-panel" panelRef={panels.source} defaultSize={mobile?'0%':'35%'} minSize="85px" collapsible className="min-w-0 min-h-0">
     <div id="source" className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-card">
      <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b p-2">
       <Tabs defaultValue="script" onValueChange={v=>onSourceTab(v==='graph')}><TabsList><TabsTrigger id="script-tab" value="script">Script</TabsTrigger><TabsTrigger id="graph-tab" value="graph">Graph</TabsTrigger></TabsList></Tabs>
@@ -78,12 +78,12 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
     </div></ResizablePanel>
    </ResizablePanelGroup></ResizablePanel>
    <WorkspaceDivider id="right-resize"/>
-   <ResizablePanel id="inspector-panel" panelRef={panels.inspector} defaultSize={mobile?'27%':'310px'} minSize={mobile?'95px':'200px'} collapsible className="min-h-0 min-w-0">
+   <ResizablePanel id="inspector-panel" panelRef={panels.inspector} defaultSize={mobile?'46%':'310px'} minSize={mobile?'95px':'200px'} collapsible className="min-h-0 min-w-0">
    <aside id="model-sidebar" className="h-full min-h-0 min-w-0"><ResizablePanelGroup orientation="vertical">
-    <ResizablePanel id="explorer-panel" defaultSize="36%" minSize="75px" className="min-h-0"><div className="index h-full space-y-3 overflow-auto rounded-lg bg-card p-3">
+    <ResizablePanel id="explorer-panel" defaultSize={mobile?'56%':'36%'} minSize="75px" className="min-h-0"><div className="index flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-lg bg-card p-3">
      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Explorer</h2><span className="flex items-center gap-2"><Checkbox id="visible-only" aria-label="Visible only" onCheckedChange={onVisibleOnly}/><Label htmlFor="visible-only">Visible only</Label></span></div>
-     <Input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"/>
-     <div id="entry-list" role="listbox" className="grid gap-3"/>
+     <p id="explorer-mode-note" className="text-[11px] leading-tight text-muted-foreground">Calls and data · saved visibility</p><Input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"/>
+     <div id="entry-list" role="listbox" aria-multiselectable="true" className="grid min-h-0 flex-1 content-start gap-3 overflow-auto pr-0.5"/>
     </div></ResizablePanel><WorkspaceDivider id="explorer-resize"/>
     <ResizablePanel id="properties-panel" defaultSize="64%" minSize="100px" className="min-h-0"><div id="inspect" className="h-full space-y-3 overflow-auto rounded-lg bg-card p-3"/></ResizablePanel>
    </ResizablePanelGroup></aside></ResizablePanel>

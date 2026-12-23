@@ -39,8 +39,11 @@ export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSett
 }
 
 // Normal mode annotates only already-visible upstream geometry; Edit additionally reveals it.
+// In Edit, an unselected anchor uses opaque neutral tones so original orange/green/blue
+// materials cannot masquerade as editable, derived or selected geometry.
+function neutralTarget(color=0x9ca3af){const y=.2126*(color>>>16&255)+.7152*(color>>>8&255)+.0722*(color&255),gray=Math.round(90+y*.55);return gray*0x010101}
 export function interactionMark(m:Mark,role:'target'|'context'|FocusRole):Mark{
- const color=role==='target'?selectionBlue:role==='context'?contextGray:role==='handles'||role==='inputs'?editableOrange:derivedGreen;
+ const color=role==='target'?neutralTarget(m.primitive.color):role==='context'?contextGray:role==='handles'||role==='inputs'?editableOrange:derivedGreen;
  const opacity=role==='target'||role==='handles'?1:role==='inputs'?.72:role==='context'?.14:.28;
  return {...m,focusRole:role,primitive:{...m.primitive,color,opacity},label:role==='context'?undefined:m.label};
 }

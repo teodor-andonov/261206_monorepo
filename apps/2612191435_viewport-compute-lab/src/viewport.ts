@@ -2,10 +2,11 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
-import {selectionBlue,editableOrange} from './focus-colors.ts';
+import {selectionBlue,selectionFillBlue,editableOrange} from './focus-colors.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
 export type Pick={name:string,cell?:number,member?:string,output?:boolean};
 export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
+export const picksOverlap=(a:Pick,b:Pick)=>pickContains(a,b)||pickContains(b,a);
 type Hit=Pick & {handle?:number};
 const pickKey=(p:Pick)=>JSON.stringify([p.name,p.member??'']);
 const allowed=(candidates:Set<string>|undefined,p:Pick)=>!candidates||candidates.has(p.name)||candidates.has(pickKey(p));
@@ -33,7 +34,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   const proxy=new T.Object3D();scene.add(proxy);
   const control=new TransformControls(camera,renderer.domElement);
   scene.add(control.getHelper());
-  control.setColors(editableOrange,editableOrange,editableOrange,0xffbb75);
+  // The gizmo uses conventional XYZ axis colors, not interaction-role colors.
   const ray=new T.Raycaster();
   const pointer=new T.Vector2();
   const targets:T.Object3D[]=[];
@@ -73,7 +74,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
     const hit=chosen.object.userData.hit as Hit;
     if(hit.handle!==undefined)onHandle(hit.handle);
-    else {lastHit={name:hit.name,member:hit.member,output:!hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
+    else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
   });
   renderer.domElement.addEventListener('dblclick',()=>{if(lastHit&&!candidates)onDouble?.(lastHit)});
   function clear(g:T.Group){
@@ -96,22 +97,22 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     const line=new T.Line(points(ps),new T.LineBasicMaterial({color:c,transparent:opacity<1,opacity,depthWrite:opacity===1&&!overlay,depthTest:!overlay}));if(overlay)line.renderOrder=8;return put(line,hit,1);
   }
   // Generic primitive adapter used by independently executable projects.
-  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string;focusRole?:'target'|'context'|'handles'|'inputs'|'derived'}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,multi:Pick[]=[] ){
+  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string;selectable?:boolean;selected?:boolean;focusRole?:'target'|'context'|'handles'|'inputs'|'derived'}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,multi:Pick[]=[] ){
     dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
     // One mesh and one edge buffer per member/appearance, instead of a mesh and line per face.
     // Pick identity remains attached to the whole member while geometry batches reduce idle/drag draw calls.
-    const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:Quad[];ghost?:boolean;upstream?:boolean;selectable:boolean}>();
-    for(const {pick:hit,primitive:p,label:title,focusRole} of marks){
-      const selected=[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit));
-      const c=selected||focusRole==='target'?selectionBlue:eligible&&allowed(eligible,hit)&&!focusRole?color.text:p.color??color.text;
+    const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:Quad[];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean}>();
+    for(const {pick:hit,primitive:p,label:title,focusRole,selectable,selected:markSelected} of marks){
+      const selected=focusRole!=='context'&&selectable!==false&&(markSelected||[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit)));
+      const c=selected?(p.type==='quad'?selectionFillBlue:selectionBlue):eligible&&allowed(eligible,hit)&&!focusRole?color.text:p.color??color.text;
       const opacity=selected||focusRole==='target'?1:p.opacity??1;
-      const hitTarget=focusRole==='context'?undefined:hit;
+      const hitTarget=focusRole==='context'||selectable===false?undefined:hit;
       if(p.type==='point')dot(p.points[0],c,hitTarget,.085,content,opacity,focusRole==='handles');
       if(p.type==='line')stroke(p.points,c,hitTarget,opacity,focusRole==='handles'||focusRole==='inputs'||focusRole==='derived');
-      if(p.type==='quad'){const key=JSON.stringify([hit.name,hit.member,c,opacity,!!hitTarget]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}batch.quads.push(p.points as Quad);}
+      if(p.type==='quad'){const key=JSON.stringify([hit.name,hit.member,c,opacity,!!hitTarget]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}batch.quads.push(p.points as Quad);}
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole);
     }
-    for(const {hit,color,opacity,quads,ghost,upstream,selectable} of batches.values()){
+    for(const {hit,color,opacity,quads,ghost,upstream,selected,selectable} of batches.values()){
       const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
       for(const q of quads){
         const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2,i,i+2,i+3);
@@ -120,7 +121,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));mesh.setIndex(indices);
       put(new T.Mesh(mesh,new T.MeshBasicMaterial({color,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),selectable?hit:undefined);
       const edgeBuffer=new T.BufferGeometry();edgeBuffer.setAttribute('position',new T.Float32BufferAttribute(edges,3));
-      const edgesMesh=new T.LineSegments(edgeBuffer,new T.LineBasicMaterial({color:new T.Color(color).multiplyScalar(.56),opacity:Math.min(1,opacity+(ghost?.08:.3)),transparent:opacity<.92,depthWrite:opacity===1&&!upstream,depthTest:!upstream}));if(upstream)edgesMesh.renderOrder=3;put(edgesMesh);
+      const edgesMesh=new T.LineSegments(edgeBuffer,new T.LineBasicMaterial({color:selected?selectionBlue:new T.Color(color).multiplyScalar(.56),opacity:Math.min(1,opacity+(ghost?.08:.3)),transparent:opacity<.92,depthWrite:opacity===1&&!upstream,depthTest:!upstream}));if(upstream)edgesMesh.renderOrder=3;put(edgesMesh);
     }
     host.dataset.pickableNames=JSON.stringify([...new Set(targets.map(o=>o.userData.hit?.name).filter(Boolean))]);
     const handleColor=editableOrange;
@@ -165,7 +166,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     for(const a of labelData){const p=a.point.clone().project(camera);
       a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||a.nearOnly&&camera.position.distanceTo(orbit.target)>22;
       if(!a.element.hidden)a.element.style.transform='translate('+
-        ((p.x+1)*host.clientWidth/2)+'px,'+((1-p.y)*host.clientHeight/2)+'px) translate(-50%, -100%)';
+        ((p.x+1)*host.clientWidth/2)+'px,'+((1-p.y)*host.clientHeight/2)+'px) translate(-50%, -100%)'+(active&&a.element.classList.contains('strong')?' translateY(-16px)':'');
     }
   });
   theme();

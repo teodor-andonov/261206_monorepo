@@ -4,7 +4,7 @@ import type {Pick} from './viewport.ts';
 import {dataReferences} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility} from './visibility.ts';
 import type {FocusRole} from './focus-model.ts';
-export type Mark={pick:Pick;primitive:Primitive;label?:string;sourcePrimitive?:Primitive;focusRole?:'target'|'context'|FocusRole};
+export type Mark={pick:Pick;primitive:Primitive;label?:string;sourcePrimitive?:Primitive;selectable?:boolean;selected?:boolean;selectedAddress?:Pick;focusRole?:'target'|'context'|FocusRole};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>;name?:string;temporary?:boolean};
 export function viewSettings(v:Value|undefined,name=''):ViewSettings|undefined{
  if(v?.kind!=='view')return;const p=v.properties;return {name,objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};

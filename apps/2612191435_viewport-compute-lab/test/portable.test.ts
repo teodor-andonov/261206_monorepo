@@ -195,7 +195,7 @@ test('Focus follows known upstream calls, retains target and deduplicates shared
  for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
  assert(!plan.roles.has('copiedModule'));
  const marks=focusMarks(e,normal,settings,plan);
- assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1&&m.primitive.color===selectionBlue));
+ assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1&&((m.primitive.color!>>>16)&255)===((m.primitive.color!>>>8)&255)&&((m.primitive.color!>>>8)&255)===(m.primitive.color!&255)));
  const annotated=normalMarks(normal,plan.roles);assert.equal(annotated.length,normal.length);assert(annotated.every((m,i)=>!m.focusRole||m.sourcePrimitive===normal[i].sourcePrimitive));
  assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===editableOrange&&m.primitive.opacity===1));
  assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.color===derivedGreen&&m.primitive.opacity===.28));

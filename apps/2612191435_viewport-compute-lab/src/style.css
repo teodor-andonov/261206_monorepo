@@ -17,4 +17,7 @@
  #scene-panel { order:-3; }
  #left-resize { order:-2; }
  #commands-panel { order:-1; }
+ .index { padding:8px; gap:4px; }
+ #explorer-filter { height:28px; }
+ #explorer-mode-note[data-mode=normal] { display:none; }
 }
