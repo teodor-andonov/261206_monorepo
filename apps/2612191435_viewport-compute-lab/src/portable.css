@@ -4,6 +4,7 @@
 .labels span.strong { color:var(--focus); background:var(--background); }
 .labels span[data-focus-role=handles],.labels span[data-focus-role=inputs] { color:var(--focus-editable); }
 .labels span[data-focus-role=derived] { color:var(--focus-derived); }
+.labels span[data-focus-role=target],.labels span.strong { color:var(--focus); }
 #pickbar { position:absolute; z-index:3; left:12px; right:12px; top:40px; }
 #focus-bar,#isolation-bar { position:absolute; left:8px; top:32px; right:auto; bottom:auto; max-width:calc(100% - 16px); z-index:4; }
 #pickbar:not([hidden])~#focus-bar { top:80px; }
@@ -17,7 +18,8 @@
 .graph-node { position:absolute; }
 .graph-node.selected { outline:2px solid var(--focus); }
 .graph-input::before,.graph-output::after { content:''; width:7px; height:7px; border:1px solid var(--muted-foreground); border-radius:50%; flex:none; }
-.graph-output::after { background:var(--focus); border-color:var(--focus); }
+.graph-output::after { background:var(--muted-foreground); border-color:var(--muted-foreground); }
+.graph-output.pending::after,.graph-node.selected .graph-output::after { background:var(--focus); border-color:var(--focus); }
 .graph-input.wireable,.graph-port.pending { color:var(--focus); }
 .graph-input.partial code { color:var(--muted-foreground); }
 .portable-sheet { position:relative; aspect-ratio:1.4; min-width:300px; overflow:hidden; }
@@ -28,9 +30,17 @@
 .placement-move { top:4px; left:4px; cursor:move; }
 .placement-resize { bottom:4px; right:4px; cursor:nwse-resize; }
 .portable-sheet-item.placement-selected,.placement-editor.placement-selected { outline:2px solid var(--focus); outline-offset:-2px; }
-.data-row[data-focus-role=target] .entry { outline:1px solid var(--focus); font-weight:650; }
+.data-row[data-focus-role=target] .entry { color:var(--focus); font-weight:650; }
 .data-row[data-focus-role=handles] .entry { color:var(--focus-editable); font-weight:650; }
 .data-row[data-focus-role=inputs] .entry { color:var(--focus-editable); box-shadow:inset 2px 0 var(--focus-editable); }
 .data-row[data-focus-role=derived] .entry { color:var(--focus-derived); background:color-mix(in oklab,var(--focus-derived) 7%,transparent); }
 :root { --syntax-keyword:#7137a9; --syntax-string:#a52a26; --syntax-number:#236b49; --syntax-comment:#656565; --syntax-function:#1354a0; --syntax-type:#935c0a; }
 :root[data-theme=dark] { --syntax-keyword:#d0a0ff; --syntax-string:#f2af99; --syntax-number:#a7d9ab; --syntax-comment:#b4b4b4; --syntax-function:#91c6ff; --syntax-type:#e8c183; }
+
+.data-row .entry[aria-selected=true] { color:var(--focus); outline:1px solid var(--focus); outline-offset:-1px; background:color-mix(in oklab,var(--focus) 10%,transparent); font-weight:650; }
+.data-row[data-focus-role=context] .entry { opacity:.42; }
+
+.graph-node[data-focus-role=handles] .graph-node-title,.graph-node[data-focus-role=inputs] .graph-node-title {color:var(--focus-editable)}
+.graph-node[data-focus-role=derived] .graph-node-title {color:var(--focus-derived)}
+.graph-node[data-focus-role=context] {opacity:.4}
+.graph-node[data-focus-role=target] .graph-node-title,.graph-node.selected .graph-node-title {color:var(--focus)}

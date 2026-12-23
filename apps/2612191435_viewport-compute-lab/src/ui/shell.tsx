@@ -30,8 +30,8 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <Button variant="outline" size="sm" id="new">New project</Button><Button variant="outline" size="sm" id="open">Open project</Button><Button variant="outline" size="sm" id="save">Save project</Button><Button variant="outline" size="sm" id="export">Export project</Button>
    <span className="grow max-sm:hidden"/>
    <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
-   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Inspect upstream construction" className="aria-pressed:bg-accent">Focus</Button>
-   <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" className="aria-pressed:bg-accent">Isolate</Button>
+   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Edit upstream construction (E)" className="aria-pressed:bg-accent">Edit</Button>
+   <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" title="Isolate selection (I)" className="aria-pressed:bg-accent">Isolate</Button>
    <Button variant="outline" size="sm" id="source-toggle" onClick={()=>toggle(panels.source)}>Source</Button><Button variant="outline" size="sm" id="command" onClick={()=>toggle(panels.commands)}>Commands</Button><Button variant="outline" size="sm" id="inspector-toggle" onClick={()=>toggle(panels.inspector)}>Inspector</Button>
   </header>
   <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
@@ -50,10 +50,10 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
      <Badge variant="secondary" className="pointer-events-none absolute top-2 left-2 z-2">Perspective</Badge>
      <div id="pickbar" className="flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden/>
      <div id="focus-bar" className="mode-bar rounded-lg border bg-popover p-2 shadow-sm" hidden>
-      <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="outline" size="sm" id="focus-selected">Focus selected</Button><Button variant="ghost" size="sm" id="focus-exit">Exit focus</Button></div>
-      <div id="focus-info" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1" title="Editable geometry handles and Inspector inputs"><span className="size-2 rounded-full bg-[var(--focus-editable)]"/>Orange: editable</span><span className="flex items-center gap-1" title="Non-editable derived upstream results"><span className="size-2 rounded-full bg-[var(--focus-derived)] opacity-60"/>Blue: derived</span><span className="flex items-center gap-1" title="Unrelated model context"><span className="size-2 rounded-full bg-muted-foreground opacity-40"/>Gray: context</span><span id="focus-note"/></div>
+      <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="outline" size="sm" id="focus-selected">Edit selected</Button><Button variant="ghost" size="sm" id="focus-exit">Exit Edit (Esc)</Button></div>
+      <div id="focus-info" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1" title="Selected output"><span className="size-2 rounded-full bg-[var(--focus)]"/>Blue: selected</span><span className="flex items-center gap-1" title="Editable geometry handles and Inspector inputs"><span className="size-2 rounded-full bg-[var(--focus-editable)]"/>Orange: editable</span><span className="flex items-center gap-1" title="Non-editable derived upstream results"><span className="size-2 rounded-full bg-[var(--focus-derived)] opacity-60"/>Green: derived</span><span className="flex items-center gap-1" title="Unrelated model context"><span className="size-2 rounded-full bg-muted-foreground opacity-40"/>Gray: context</span><span id="focus-note"/></div>
      </div>
-     <div id="isolation-bar" className="mode-bar flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden><Badge variant="secondary">Isolation active</Badge><Button variant="ghost" size="sm" id="exit-isolate">Exit isolation</Button></div>
+     <div id="isolation-bar" className="mode-bar flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden><Badge variant="secondary">Isolation active</Badge><Button variant="ghost" size="sm" id="exit-isolate" title="Exit isolation (Esc)">Exit isolation</Button></div>
      <Badge variant="secondary" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
     </div>
     <section id="review" className="rounded-lg bg-card p-4" hidden/>

@@ -1,2 +1,2 @@
-// Semantic drawing colors shared by focus marks and viewport handles.
-export const focusOrange=0xe87915,focusBlue=0x2185eb,focusGray=0x8c9299;
+// Semantic viewport colors; UI tokens use the same hues at readable contrast.
+export const selectionBlue=0x2185eb,editableOrange=0xe87915,derivedGreen=0x25975c,contextGray=0x8c9299;

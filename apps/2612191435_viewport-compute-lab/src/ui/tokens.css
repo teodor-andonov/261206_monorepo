@@ -130,5 +130,5 @@
 
 
 /* Only drawing-specific variables, separate from the stock shadcn UI palette. */
-:root { color-scheme:light; --focus:#2163b5; --focus-editable:#b45309; --focus-derived:#2163b5; --scene:#e9e9e9; --scene-grid:#a3a3a3; --scene-ink:#292929; --scene-muted:#666666; --label:#ffffffeb; --good:#237052; }
-:root[data-theme=dark] { color-scheme:dark; --focus:#82b4ff; --focus-editable:#fdba74; --focus-derived:#93c5fd; --scene:#181818; --scene-grid:#626262; --scene-ink:#e6e6e6; --scene-muted:#a0a0a0; --label:#242424eb; --good:#7bd4ac; }
+:root { color-scheme:light; --focus:#2163b5; --focus-editable:#b45309; --focus-derived:#237052; --scene:#e9e9e9; --scene-grid:#a3a3a3; --scene-ink:#292929; --scene-muted:#666666; --label:#ffffffeb; --good:#237052; }
+:root[data-theme=dark] { color-scheme:dark; --focus:#82b4ff; --focus-editable:#fdba74; --focus-derived:#7bd4ac; --scene:#181818; --scene-grid:#626262; --scene-ink:#e6e6e6; --scene-muted:#a0a0a0; --label:#242424eb; --good:#7bd4ac; }
