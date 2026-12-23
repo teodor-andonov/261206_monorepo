@@ -46,7 +46,7 @@ let placementSelection:number|undefined;
 let isolatedPicks:Pick[]=[],isolatedBindings:Pick[]=[];
 let drawnByName=new Map<string,Pick[]>(),drawnSources=new Set<Primitive>(),drawnSelected:Pick[]=[];
 let multi:Pick[]=[];
-let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,revision=0,ready=false,first=true,busy=false;
+let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,sourceRevision=0,ready=false,first=true,busy=false;
 let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated=false,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
 const code=$('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
 let syncingEditor=false;
@@ -60,11 +60,11 @@ const projectHighlight=HighlightStyle.define([
  {tag:[tags.variableName,tags.propertyName,tags.name],color:'var(--foreground)'},
  {tag:[tags.operator,tags.punctuation,tags.bracket],color:'var(--muted-foreground)'}
 ]);
-const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename],extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();ready=false;draft=undefined;pickTarget=undefined;preview=undefined;status('Source changed – Run to evaluate');render()}})]})});
+const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename],extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}})]})});
 function updateEditor(value:string){syncingEditor=true;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value}});syncingEditor=false}
 const source=()=>files['project.ts'];
 function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'truncate text-destructive':'truncate text-muted-foreground'}
-function setFiles(next:Files,focus=filename){files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename]??'');}
+function setFiles(next:Files,focus=filename){sourceRevision++;invalidatePreviews();files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename]??'');}
 let references=dataReferences(model.values);
 function current(name:string){return model.values[name]??references.resolve(name)?.value}
 function refForPick(p:Pick){return references.pick(p)?.expression}
@@ -236,6 +236,15 @@ const viewport=makeViewport($('#viewport'),(p,additive)=>{if(!pickTarget)$<HTMLI
 function onPickReference(name:string){const target=pickTarget!;if(target.port.kind==='objects'){const a=target.edit?definitions(source()).get(target.edit)?.args[target.index]:definitions('export const temp=f('+(draft?.args[target.index]??'[]')+');').get('temp')?.args[0];const refs=[...new Set([...(a?.refs??(a?.ref?[a.ref]:[])),name])];name='['+refs.join(', ')+']'}pickTarget=undefined;preview=undefined;if(target.edit){try{void commit(editArgument(source(),target.edit,target.index,name),{name:target.edit})}catch(e){status(String(e),true)}}else if(draft){draft.args[target.index]=name;nextPick();render();queuePreview()}}
 function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>p.kind==='reference'&&!draft!.args[i]);pickTarget=i>=0?{port:draft.descriptor.ports[i],index:i}:undefined}
 let previewTimer=0,previewGeneration=0;
+function invalidatePreviews(){clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined}
+type SourceRevision={revision:number;files:Files};
+function captureSource():SourceRevision{return {revision:sourceRevision,files:{...files}}}
+function requireCurrent(snapshot:SourceRevision){if(snapshot.revision!==sourceRevision)throw Error('Source changed during operation - newer text retained. Run or retry.')}
+function acceptEvaluation(snapshot:SourceRevision,result:Evaluation,frame=false,record=false){
+ requireCurrent(snapshot);
+ if(record&&!sameFiles(lastRun,snapshot.files)){undoStack.push(lastRun);redoStack=[]}
+ lastRun={...snapshot.files};showResult(result,frame)
+}
 function queuePreview(){clearTimeout(previewTimer);const generation=++previewGeneration;if(draft&&draft.args.every(Boolean))previewTimer=window.setTimeout(()=>void previewDraft(generation),100)}
 function start(c:Command){if(!ready||busy)return;const picks=selectedPicks();if(focusTarget)exitFocus();if(isolated)clearIsolation();selection=picks[0]??{name:''};multi=picks.slice(1);if(c.name==='__recordTable'){const name=uniqueName(source(),'data');void commit(source().trimEnd()+'\nexport const '+name+' = {row1:{value:0}};\n',{name});return}movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
  const keys=c.ports.findIndex(p=>p.kind==='memberKeys');
@@ -454,7 +463,6 @@ function render(){
  $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
 }
 function runFiles(next:Files):Promise<Evaluation>{
- const id=++revision;
  return new Promise((resolve,reject)=>{const w=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});worker=w;
  const end=()=>{clearTimeout(timeout);w.terminate();if(worker===w)worker=undefined};
  const fail=(message:string)=>{end();reject(Error(message))};
@@ -465,12 +473,24 @@ function runFiles(next:Files):Promise<Evaluation>{
  });
 }
 function showResult(result:Evaluation,frame=false){const oldCamera=activeView()?.camera;model=result;references=dataReferences(model.values);ready=true;const lostFocus=!!focusTarget&&!references.pick(focusTarget);if(lostFocus)clearFocus();if(selection.name&&!current(selection.name)){selection={name:''};multi=[]}isolatedPicks=isolatedPicks.filter(p=>!!references.pick(p));isolatedBindings=isolatedBindings.filter(p=>!!references.pick(p));if(isolated&&!isolatedPicks.length)clearIsolation();const missing=!!selection.member&&!memberFor(selection);if(missing)selection={name:selection.name};if(selection.name&&!inModeScope(selection)){selection=focusTarget??{name:''};movePoint=false}multi=multi.filter(p=>current(p.name)&&(!p.member||memberFor(p))&&inModeScope(p));revealed=new Set([...revealed].filter(ref=>!!references.resolve(ref)));render();const nextCamera=activeView()?.camera;if(nextCamera&&nextCamera!==oldCamera)viewport.setCamera(nextCamera);if(first||frame){viewport.frameAll();first=false}status('Valid executable project · '+Object.keys(model.values).length+' named values'+(lostFocus?' · edit target no longer resolves':'')+(missing?' · selected member no longer resolves':''))}
-async function evaluate(frame=false,record=false){if(busy)return false;busy=true;ready=false;status('Evaluating project…');try{const result=await runFiles(files);if(record&&JSON.stringify(lastRun)!==JSON.stringify(files)){undoStack.push(lastRun);redoStack=[]}lastRun={...files};busy=false;showResult(result,frame);return true}catch(e){busy=false;status(String(e),true);render();return false}}
-async function commit(next:string,select=selection){if(busy||!ready){status('Run the source before editing',true);return false}if(next===source())return true;busy=true;status('Evaluating edit…');try{const changed={...files,'project.ts':next};const result=await runFiles(changed);undoStack.push({...files});redoStack=[];setFiles(changed,"project.ts");lastRun={...files};if(!samePick(selection,select))multi=[];selection=select;draft=undefined;preview=undefined;pickTarget=undefined;busy=false;showResult(result);return true}catch(e){busy=false;status(String(e),true);return false}}
+async function evaluate(frame=false,record=false){
+ if(busy)return false;const submitted=captureSource();busy=true;ready=false;invalidatePreviews();status('Evaluating project.');
+ try{const result=await runFiles(submitted.files);requireCurrent(submitted);busy=false;acceptEvaluation(submitted,result,frame,record);return true}
+ catch(e){busy=false;status(String(e),true);render();return false}
+}
+async function commit(next:string,select=selection){
+ if(busy||!ready){status('Run the source before editing',true);return false}if(next===source())return true;
+ const submitted=captureSource(),changed={...submitted.files,'project.ts':next};busy=true;status('Evaluating edit.');
+ try{const result=await runFiles(changed);requireCurrent(submitted);undoStack.push(submitted.files);redoStack=[];const changedSelection=!samePick(selection,select);setFiles(changed,'project.ts');lastRun={...changed};if(changedSelection)multi=[];selection=select;busy=false;showResult(result);return true}
+ catch(e){busy=false;status(String(e),true);render();return false}
+}
 function draftSource(){const d=draft!;return appendCommand(source(),d.name,d.descriptor.name,d.args,d.pending)}
-async function previewDraft(generation=previewGeneration){if(!draft||busy||!draft.args.every(Boolean))return;const d=draft;try{const candidate=await runFiles({...files,'project.ts':draftSource()});if(generation!==previewGeneration||draft!==d||busy)return;preview=candidate;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy)return;try{const d=draft,raw=draftSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...files,'project.ts':raw});busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const names=[...shownNames(),...Object.keys(d.pending),...(geometry?[d.name]:[])];const next=geometry||Object.keys(d.pending).length?changeVisible(raw,names):raw;await commit(next,{name:d.name})}catch(e){busy=false;status(String(e),true)}}
-async function history(back:boolean){if(busy)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;to.push({...files});setFiles(from.pop()!);cancel();await evaluate()}
+async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draft.args.every(Boolean))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;render();status(String(e),true)}}}
+async function applyDraft(){if(!draft||busy)return;try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const names=[...shownNames(),...Object.keys(d.pending),...(geometry?[d.name]:[])];const next=geometry||Object.keys(d.pending).length?changeVisible(raw,names):raw;await commit(next,{name:d.name})}catch(e){busy=false;status(String(e),true);render()}}
+async function history(back:boolean){if(busy)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
+ const submitted=captureSource(),next=from.at(-1)!;busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');
+ try{const result=await runFiles(next);requireCurrent(submitted);from.pop();to.push(submitted.files);setFiles(next);lastRun={...next};busy=false;showResult(result)}
+ catch(e){busy=false;status(String(e),true);render()}}
 function download(name:string,data:string,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 let folder:Folder|undefined,baseline:Snapshot|undefined,cleanProject:Files={...starterFiles};
 const picker=()=> (window as unknown as {showDirectoryPicker?:(options:{mode:'readwrite'})=>Promise<Folder>}).showDirectoryPicker;
@@ -483,46 +503,46 @@ function folderPicker(){
  const choose=picker();if(!choose){status('This browser does not support folder access. Use a compatible desktop browser to open, save or export a project.',true);return}
  return choose
 }
-async function applyFiles(next:Files,reset:boolean){
- const validated=validateProject(next);const result=await runFiles(validated);
+async function applyFiles(next:Files,reset:boolean,submitted:SourceRevision){
+ const validated=validateProject(next);const result=await runFiles(validated);requireCurrent(submitted);
  if(reset){clearFocus();undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';collapsedGroups.clear();rangeAnchor='';representation='';selection={name:''};multi=[];revealed.clear();clearIsolation();placementSelection=undefined}
- else{undoStack.push({...files});redoStack=[]}
+ else{undoStack.push(submitted.files);redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }
 $('#new').onclick=async()=>{
  if(busy||!allowReplace())return;
- try{busy=true;await applyFiles(newProjectFiles(),true);attachFolder(undefined);status('New executable project · ready to create')}
+ try{busy=true;await applyFiles(newProjectFiles(),true,captureSource());attachFolder(undefined);status('New executable project · ready to create')}
  catch(e){status(String(e),true)}finally{busy=false;render()}
 };
 $('#open').onclick=async()=>{
  if(busy||!allowReplace())return;
  const choose=folderPicker();if(!choose)return;
  if(!confirm('Only open project code you trust. This runs editable TypeScript in a browser worker.'))return;
- try{const dir=await choose({mode:'readwrite'});if(busy)return;busy=true;status('Opening project folder…');const disk=validateProject(await readFolder(dir));await applyFiles(disk,true);attachFolder(dir,{app:{...files},disk:{...disk}});status('Opened project folder: '+dir.name)}
+ const submitted=captureSource();busy=true;try{const dir=await choose({mode:'readwrite'});requireCurrent(submitted);status('Opening project folder.');const disk=validateProject(await readFolder(dir));requireCurrent(submitted);await applyFiles(disk,true,submitted);attachFolder(dir,{app:{...files},disk:{...disk}});status('Opened project folder: '+dir.name)}
  catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
 };
 $('#download-file').onclick=()=>download(filename,files[filename]);
 async function copyProject(attach:boolean){
  if(busy)return;const choose=folderPicker();if(!choose)return;
- try{const dir=await choose({mode:'readwrite'});if(busy)return;busy=true;
+ const submitted=captureSource();busy=true;try{const dir=await choose({mode:'readwrite'});requireCurrent(submitted);
   if(!attach&&folder&&(await dir.isSameEntry(folder)||await folder.resolve(dir))){status('Choose a destination outside the currently connected project folder.',true);return}
   status(attach?'Saving project folder…':'Exporting project source…');
-  const previous=await readFolder(dir),desired=validateProject(files);
+  const previous=await readFolder(dir),desired=validateProject(submitted.files);
   if(Object.keys(desired).some(k=>Object.hasOwn(previous,k)&&previous[k]!==desired[k])&&!confirm('Replace matching project files in '+dir.name+'? Other files are preserved.'))return;
-  const evaluated=await runFiles(desired);await writeFolder(dir,desired,previous);
-  if(attach){const disk=await readFolder(dir);attachFolder(dir,{app:{...desired},disk});lastRun={...files};showResult(evaluated);status('Saved ordinary project files. Run node run.ts in that folder.')}
+  const evaluated=await runFiles(desired);requireCurrent(submitted);await writeFolder(dir,desired,previous);
+  if(attach){const disk=await readFolder(dir);attachFolder(dir,{app:{...desired},disk});if(submitted.revision===sourceRevision){acceptEvaluation(submitted,evaluated,false,true);status('Saved ordinary project files. Run node run.ts in that folder.')}else status('Saved earlier source snapshot; newer edits remain unsaved. Run or Save again.',true)}
   else status('Exported runnable project source to '+dir.name+' · current folder unchanged');
  }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
 }
 function chooseSync():Promise<string>{return showSyncDialog($('#sync-host'))}
 async function syncProject(){
- if(!folder||!baseline||busy)return;const dir=folder;busy=true;status('Checking project folder…');
- try{const disk=await readFolder(dir),app={...files};let direction:string=syncDirection(app,disk,baseline);
+ if(!folder||!baseline||busy)return;const dir=folder,submitted=captureSource();busy=true;status('Checking project folder…');
+ try{const disk=await readFolder(dir),app=submitted.files;requireCurrent(submitted);let direction:string=syncDirection(app,disk,baseline);
   if(direction==='choose')direction=await chooseSync();
-  if(direction==='cancel')return;
+  if(direction==='cancel')return;requireCurrent(submitted);
   if(direction==='none'){status('Folder and app unchanged');return}
-  if(direction==='pull'){await applyFiles(disk,false);baseline={app:{...files},disk:{...disk}};status('Pulled project files from '+dir.name);return}
-  if(direction==='push'){const desired=validateProject(app);const result=await runFiles(desired);await writeFolder(dir,desired,disk);baseline={app:{...desired},disk:await readFolder(dir)};lastRun={...files};showResult(result);status('Pushed project files to '+dir.name)}
+  if(direction==='pull'){await applyFiles(disk,false,submitted);baseline={app:{...disk},disk:{...disk}};status('Pulled project files from '+dir.name);return}
+  if(direction==='push'){const desired=validateProject(app);const result=await runFiles(desired);requireCurrent(submitted);await writeFolder(dir,desired,disk);baseline={app:{...desired},disk:await readFolder(dir)};if(submitted.revision===sourceRevision){acceptEvaluation(submitted,result,false,true);status('Pushed project files to '+dir.name)}else status('Pushed earlier source snapshot; newer edits remain unsaved. Run or Save again.',true)}
  }catch(e){status('Sync failed: '+String(e),true)}finally{busy=false;render()}
 }
 $('#save').onclick=()=>void(folder?syncProject():copyProject(true));
