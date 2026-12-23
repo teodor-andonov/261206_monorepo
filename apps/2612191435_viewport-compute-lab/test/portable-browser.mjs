@@ -102,18 +102,18 @@ try{
  await child('Module A');await child('middle/right');await click('Isolate');await click('Zoom');await page.waitForTimeout(150);
  const memberBox=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);
  assert.equal(await page.locator('#inspect h2').innerText(),'middle/right');
- assert((await page.getByLabel('Containment').innerText()).includes('Module A'));await click('Exit isolation');
+ assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));await click('Exit isolation');
  await click('Pick members');assert((await page.locator('#inspect').innerText()).includes('Module A / middle/right'));await click('Apply');await valid();
  assert.match(await source(),/pickMembers\(nestedPanels, \[\["Module A","middle\/right"\]\]\)/);
  await click('Move');await page.locator('#inspect').getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();
  assert.match(await source(),/move\(\[pickMembers\d+\], trVector\)/);await click('Undo');await valid();await click('Undo');await valid();
  await select('nestedPanels collection');await child('Module A');await child('left/middle');
- await page.getByLabel('Containment').getByRole('button',{name:'Module A',exact:true}).click();assert.equal(await page.locator('#inspect h2').innerText(),'Module A');
- await page.getByLabel('Containment').getByRole('button',{name:'nestedPanels',exact:true}).click();assert.equal(await page.locator('#inspect h2').innerText(),'nestedPanels');
+ await click('Parent output');assert.equal(await page.locator('#inspect h2').innerText(),'Module A');
+ await click('Inspect nestedPanels');assert.equal(await page.locator('#inspect h2').innerText(),'nestedPanels');
  // Full 12-bay nested assembly: generated component and its producing function.
  await select('assembly collection');await child('F/b6/b7/d0/d1');await child('frame');await child('left');await child('fixing1');
- assert((await page.getByLabel('Containment').innerText()).includes('frame'));
- await page.getByLabel('Containment').getByRole('button',{name:'F/b6/b7/d0/d1',exact:true}).click();
+ assert((await page.locator('#inspect .output-address').innerText()).includes('frame'));
+ await click('Parent output');await click('Parent output');await click('Parent output');
  await page.getByRole('button',{name:'Follow modules',exact:true}).click();await field('Depth override (mm)','180');
  assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await click('Undo');await valid();
  await page.getByLabel('Active representation').selectOption('facadeSchedulePage');await page.locator('#review table').waitFor();assert.equal(await page.locator('#review table tbody tr').count(),21);

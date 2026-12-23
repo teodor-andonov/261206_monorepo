@@ -18,13 +18,14 @@ try{
  await click('Script');assert((await source()).includes('sharedLine=line(P1,P4)'));
  await click('Undo');await valid();assert.equal(await source(),baseline);
  await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('02 Curves and collections');
- assert(await page.getByRole('button',{name:'Graph output movedCurves[0]',exact:true}).count());
- assert(await page.getByRole('button',{name:'Graph output movedCurves[1]',exact:true}).count());
- await click('Graph output movedCurves[0]');assert.equal(await page.locator('#inspect .output-address').innerText(),'movedCurves[0]');
+ assert.equal(await page.locator('[data-node=movedCurves] .graph-output').count(),1);
+ await click('Graph node movedCurves');await click('Choose child');await page.locator('.child-options').getByRole('button',{name:'0',exact:true}).click();await click('Use as graph output');assert.equal(await page.locator('#inspect .output-address').innerText(),'movedCurves[0]');
  await click('Cancel wire');await click('Graph node movedLoft');assert.equal(await page.locator('#inspect h2').innerText(),'movedLoft');
  await page.getByLabel('Graph scope',{exact:true}).selectOption('Views and pages');
  assert(await page.locator('[data-node=depthView] .graph-partial').count(),'computed expression should be marked partial');
  await click('Fit');assert(await page.locator('.graph-node').count()>0);
+ const host=page.locator('#graph-scroll'),box=await host.boundingBox();const transform=await page.locator('.graph-canvas').evaluate(e=>e.style.transform);await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.wheel(0,-350);await page.waitForTimeout(150);assert.notEqual(await page.locator('.graph-canvas').evaluate(e=>e.style.transform),transform);
+ await page.mouse.down({button:'middle'});await page.mouse.move(box.x+box.width*.2,box.y+box.height*.2,{steps:6});await page.mouse.up({button:'middle'});assert(await host.evaluate(e=>e.scrollTop||e.scrollLeft));
  await click('Script');assert.equal(await source(),baseline);
  const edited=baseline.replace('sharedLine=line(P1,P2)','sharedLine=line(P3,P2)');await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(edited);await click('Run');await valid();
  await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('01 Points and lines');assert((await page.getByRole('button',{name:'sharedLine input Start',exact:true}).innerText()).includes('P3'));

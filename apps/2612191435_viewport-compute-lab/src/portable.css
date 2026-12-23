@@ -43,3 +43,11 @@
 .graph-port{height:25px;width:100%;border:0;border-radius:0;padding:2px 6px;text-align:left;display:flex;gap:5px;align-items:center;font-size:10px;overflow:hidden;box-sizing:border-box}
 .graph-port code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--ink);flex:1}.graph-input span{color:var(--muted);white-space:nowrap;max-width:48%;overflow:hidden;text-overflow:ellipsis}.graph-output span{color:var(--muted);white-space:nowrap}.graph-input::before,.graph-output::after{content:'';width:7px;height:7px;border:1px solid var(--muted);border-radius:50%;flex:none}.graph-input.wireable{background:#3b82f622;color:var(--focus)}.graph-port.pending{background:#3b82f633;color:var(--focus)}.graph-input.partial code{color:#b67d32}.graph-output{border-top:1px solid var(--border)}.graph-output::after{background:var(--focus);border-color:var(--focus)}
 .graph-partial{position:absolute;top:5px;right:6px;color:#b67d32;font-size:9px;background:var(--well);padding:2px 4px;border-radius:3px}
+
+#entry-list .data-row{grid-template-columns:18px minmax(0,1fr);padding-left:0;gap:3px}
+.data-row .entry .kind{max-width:50%;font-size:11px}.data-row .entry .id{font-family:ui-monospace,monospace}
+.output-child-toggle{margin:6px 0}.child-options button{display:flex;justify-content:space-between;gap:5px;align-items:center}.child-options .kind{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;color:var(--muted)}
+.output-visible{display:flex;align-items:center;gap:5px;font-size:11px;margin:5px 0}
+#choices .command-highlight{outline:1px solid var(--focus);background:var(--hover)}
+#source{flex-shrink:0;max-height:calc(100% - 75px)}
+#graph-scroll{cursor:grab;touch-action:none}#graph-scroll.panning{cursor:grabbing}#graph-scroll .graph-node button{cursor:pointer}

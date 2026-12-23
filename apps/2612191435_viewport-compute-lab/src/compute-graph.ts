@@ -22,12 +22,9 @@ export function computeGraph(source:string,evaluation:Evaluation,scope='',select
   });
   // Literal data does not need a redundant input row.
   if(!d.callee&&d.value.literal!==undefined&&!inputs[0]?.refs.length)inputs.length=0;
-  const outputs=[root,...(root.value.members??[]).slice(0,4).flatMap(m=>{const r=index.pick({name,member:JSON.stringify([m.id])});return r?[r]:[]})];
-  if(selection?.name===name){const selected=index.pick(selection);if(selected&&!outputs.includes(selected))outputs.push(selected)}
+  const outputs=[root];
   nodes.push({name,callee:d.callee,kind:root.value.kind,inputs,outputs,partial:inputs.some(p=>p.partial)});
  }
- const byName=new Map(nodes.map(n=>[n.name,n]));
- for(const n of nodes)for(const input of n.inputs)for(const ref of input.refs){const owner=byName.get(ref.pick.name);if(owner&&!owner.outputs.includes(ref))owner.outputs.push(ref)}
  if(!scope)return nodes;
  const requested=new Set(evaluation.groups[scope]??[]);
  for(const n of nodes.filter(n=>requested.has(n.name)))for(const input of n.inputs)for(const ref of input.refs)requested.add(ref.pick.name);
@@ -47,7 +44,7 @@ export function graphLayout(nodes:GraphNode[]){
  const map=new Map(placed.map(n=>[n.name,n]));
  const edges=placed.flatMap(n=>n.inputs.flatMap((input,i)=>input.refs.flatMap(ref=>{
   const owner=map.get(ref.pick.name);if(!owner||owner.name===n.name)return [];
-  const out=owner.outputs.findIndex(r=>r.expression===ref.expression);if(out<0)return [];
+  const out=0;
   const x1=owner.x+WIDTH,y1=owner.y+HEADER+ROW*(owner.inputs.length+out)+ROW/2,x2=n.x,y2=n.y+HEADER+ROW*i+ROW/2;
   const mid=(x1+x2)/2;return [{from:ref.expression,to:n.name,index:input.index,path:'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2}]
  })));
@@ -67,7 +64,7 @@ export function renderGraph(host:HTMLElement,nodes:GraphNode[],options:{zoom:num
   const header=el('button','','graph-node-title');header.title=n.callee??'Named data';header.setAttribute('aria-label','Graph node '+n.name);header.onclick=()=>options.onNode(n.name);header.append(el('strong',n.name),el('span',n.callee?n.callee+'() · '+n.kind:n.kind+(n.partial?' · expression':'')));node.append(header);
   if(n.partial){const flag=el('span','Partial','graph-partial');flag.title='Some source expressions are opaque or have unresolved references.';node.append(flag)}
   for(const i of n.inputs){const button=el('button','','graph-port graph-input');button.dataset.input=String(i.index);button.title=i.text+(i.editable?'':' (read-only in graph)');button.setAttribute('aria-label',n.name+' input '+i.label);const canWire=options.canEdit&&i.editable&&!!options.selectedOutput&&compatibleValue(options.selectedOutput.value,i.port?.accept)&&options.selectedOutput.pick.name!==n.name;button.classList.toggle('wireable',canWire);button.classList.toggle('partial',i.partial);button.classList.toggle('pending',options.wire?.to===n.name&&options.wire.index===i.index);button.onclick=()=>options.onInput(n,i);button.append(el('span',i.label),el('code',i.partial?'?(expression)':i.text));node.append(button)}
-  for(const output of n.outputs){const button=el('button','','graph-port graph-output');button.title=output.expression;button.setAttribute('aria-label','Graph output '+output.expression);button.classList.toggle('pending',options.selectedOutput?.expression===output.expression);button.onclick=()=>options.onOutput(output);button.append(el('code',output.expression===n.name?'Output: '+n.name:output.expression),el('span',output.value.kind));node.append(button)}
+  for(const output of n.outputs){const button=el('button','','graph-port graph-output');button.title=output.expression;button.setAttribute('aria-label','Graph output '+output.expression);button.classList.toggle('pending',options.selectedOutput?.pick.name===output.pick.name);button.onclick=()=>options.onOutput(output);button.append(el('code',output.expression===n.name?'Output: '+n.name:output.expression),el('span',output.value.kind));node.append(button)}
   canvas.append(node)
  }
  host.scrollLeft=left;host.scrollTop=top;return layout

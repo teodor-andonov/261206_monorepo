@@ -62,18 +62,28 @@ function actualVisibleRules(){return visibilityRules(references,shownNames(),mod
 function visibleRoots(){return rootsForVisibility(actualVisibleRules())}
 function changeVisible(text:string,names:string[]){return activeView()?editArgument(text,representation,0,JSON.stringify([...new Set(names)])):editDisplay(text,names)}
 function toggleVisibility(p:Pick,show:boolean){
- const ref=refForPick(p);if(!ref)return;const all={...model.visibility},old=all[representation]??{},child=(n:string)=>{const r=references.resolve(n);return !!r&&pickContains(p,r.pick)};
- const next:VisibilityOverride={show:(old.show??[]).filter(n=>!child(n)),hide:(old.hide??[]).filter(n=>!child(n))};let text=source();
- const direct=!p.member&&(!representation||descriptor(representation)?.name==='view');
- if(direct){const names=shownNames().filter(n=>!child(n));if(show)names.push(p.name);text=changeVisible(text,names)}else (show?next.show!:next.hide!).push(ref);
+ const picks=selectedPicks().some(q=>samePick(p,q))?selectedPicks():[p];
+ return toggleVisibilityMany(picks,show)
+}
+async function toggleVisibilityMany(picks:Pick[],show:boolean){
+ const all={...model.visibility},old=all[representation]??{},names=[...shownNames()];let next:VisibilityOverride={show:[...(old.show??[])],hide:[...(old.hide??[])]},directChanged=false;
+ for(const p of picks.filter(p=>refForPick(p)&&hasGeometry(memberFor(p)??current(p.name)!))){
+  const ref=refForPick(p)!,child=(n:string)=>{const r=references.resolve(n);return !!r&&pickContains(p,r.pick)};
+  next={show:next.show!.filter(n=>!child(n)),hide:next.hide!.filter(n=>!child(n))};
+  const direct=!p.member&&(!representation||descriptor(representation)?.name==='view');
+  if(direct){for(let i=names.length-1;i>=0;i--)if(child(names[i]))names.splice(i,1);if(show)names.push(p.name);directChanged=true}
+  else (show?next.show!:next.hide!).push(ref);
+ }
+ let text=source();if(directChanged)text=changeVisible(text,names);
  if(next.show?.length||next.hide?.length)all[representation]=next;else delete all[representation];
- if(JSON.stringify(all)!==JSON.stringify(model.visibility??{}))text=editVisibility(text,all);return commit(text,selection)
+ if(JSON.stringify(all)!==JSON.stringify(model.visibility??{}))text=editVisibility(text,all);
+ if(!await commit(text,selection))render();
 }
 function openRepresentation(name:string){placementSelection=undefined;representation=name;isolated=false;revealed.clear();movePoint=false;if(name&&current(name)){selection={name};multi=[]}render();const view=activeView();if(view)viewport.setCamera(view.camera)}
 function descriptor(name:string){const def=definitions(source()).get(name);return model.commands.find(c=>c.name===def?.command)}
 const samePick=(a:Pick,b:Pick)=>a.name===b.name&&a.member===b.member;
 function selectedPicks(){return selection.name?[selection,...multi]:[]}
-function clearSelection(){selection={name:''};multi=[];movePoint=false;revealed.clear();isolated=false;render()}
+function clearSelection(){rangeAnchor='';selection={name:''};multi=[];movePoint=false;revealed.clear();isolated=false;render()}
 function choose(p:Pick,additive=false){if(pickTarget){const port=pickTarget.port;
  if(port.kind==='memberKeys'){
   const target=pickTarget,owner=target.edit?definitions(source()).get(target.edit)?.args[0]?.ref:draft?.args[0];
@@ -84,9 +94,10 @@ function choose(p:Pick,additive=false){if(pickTarget){const port=pickTarget.port
   else if(draft){draft.args[target.index]=JSON.stringify(paths);preview=undefined;render();queuePreview()}return
  }
  const address=refForPick(p);if(address&&compatible(address,port)){onPickReference(address);return}status('Choose a compatible '+port.label,true);return}if(additive){const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);if(!selection.name)isolated=false}
-else{selection=p;multi=[];revealed.clear();showPath(p)}
+else{selection=p;multi=[];rangeAnchor=p.name;revealed.clear();showPath(p)}
 activeHandle=0;movePoint=false;render();$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
 function compatible(name:string,port:Port){return compatibleValue(current(name),port.accept);}
+function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();return draw.map(m=>{const pick=picks.find(p=>p.member&&pickContains(p,m.pick));if(!pick)return m;const id=pickKey(pick);if(done.has(id))return m;done.add(id);return {...m,label:refForPick(pick)??pick.name}})}
 function marks(evaluation:Evaluation,visible:string[],temporary=false){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{},name:representation,temporary})}
 function memberFor(p:Pick){const v=current(p.name);return v&&p.member?memberAt(v,keyPath(p.member)):undefined}
 function expandedPicks(){
@@ -128,7 +139,7 @@ function paintDrag(result:Evaluation){
  const selected=expandedPicks(),visibleNames=[...new Set(isolated?selected.map(p=>p.name):[...shownNames(),...revealed])];
  const liveView=viewSettings(result.values[representation],representation);let draw=liveView?viewMarks(result,{...liveView,objects:visibleNames,temporary:isolated}):marks(result,visibleNames,isolated);
  if(isolated)draw=draw.filter(m=>selected.some(p=>pickContains(p,m.pick)));
- viewport.drawPrimitives(draw,selected[0],undefined,[],undefined,new Set(),selected.slice(1));
+ viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],undefined,[],undefined,new Set(),selected.slice(1));
 }
 async function pumpDrag(){
  if(dragInFlight||!dragPending)return;
@@ -291,21 +302,16 @@ function renderInspector(){
  }
  if(multi.length){renderBatch(inspector);return}
  const v=current(selection.name);if(!v){inspector.append(el('p','Select geometry or a definition to inspect its inputs.','quiet'));return;}const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name);
- const path=selection.member?keyPath(selection.member):[],nav=el('nav','','containment-nav');nav.setAttribute('aria-label','Containment');
- const crumb=(label:string,p:Pick)=>button(label,()=>choose(p),'breadcrumb');
- nav.append(crumb(selection.name,{name:selection.name}));
- for(let i=0;i<path.length;i++){nav.append(el('span','›','quiet'),crumb(path[i],{name:selection.name,member:pathKey(path.slice(0,i+1))}))}
- const children=(member??v).members??[];
- if(children.length){
-  const menu=el('div','','child-list');menu.hidden=true;
-  const toggle=button('›',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))},'breadcrumb child-toggle');toggle.setAttribute('aria-label','Choose child');toggle.setAttribute('aria-expanded','false');
-  const search=el('input');search.placeholder='Filter children';search.setAttribute('aria-label','Filter children');menu.append(search);
-  const list=el('div','','child-options');
-  const updateChildren=()=>{const q=search.value.trim().toLowerCase();list.replaceChildren(...children.filter(c=>(c.id+' '+c.kind).toLowerCase().includes(q)).slice(0,80).map(c=>button(c.id,()=>choose({name:selection.name,member:pathKey([...path,c.id])}))))};
-  search.oninput=updateChildren;updateChildren();menu.append(list);nav.append(toggle,menu);
- }
- inspector.append(nav,el('h2',member?member.id:selection.name),el('p',member?shapeLabel(member):shapeLabel(v),'quiet'));
- if(member||selection.output){inspector.append(el('code',refForPick(selection)??selection.name,'output-address'));if(def?.callee)inspector.append(button('Inputs: '+selection.name+' = '+def.callee+'()',()=>choose({name:selection.name})))}else if(def?.callee)inspector.append(el('code',selection.name+' = '+def.callee+'(…)','output-address'));
+ const path=selection.member?keyPath(selection.member):[],children=(member??v).members??[];
+ inspector.append(el('h2',member?member.id:selection.name),el('p',shapeLabel(member??v),'quiet'));
+ if(member||selection.output){
+  inspector.append(el('code',refForPick(selection)??selection.name,'output-address'));
+  if(def?.callee)inspector.append(button('Inputs: '+selection.name+' = '+def.callee+'()',()=>choose({name:selection.name})));
+  else inspector.append(button('Inspect '+selection.name,()=>choose({name:selection.name})));
+  if(path.length>1)inspector.append(button('Parent output',()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})));
+  if(graphActive){const selectedRef=references.pick(selection);if(selectedRef)inspector.append(button('Use as graph output',()=>{graphOutput=selectedRef;graphWire=undefined;renderGraphPanel()}))}
+  if(member&&hasGeometry(member)){const eye=el('input');eye.type='checkbox';eye.checked=visibleAt(actualVisibleRules(),selection);eye.setAttribute('aria-label','Show '+refForPick(selection)+' in view');eye.disabled=!ready||busy||current(representation)?.kind==='page';eye.onchange=()=>void toggleVisibility(selection,eye.checked);const lab=el('label',' Visible in view','output-visible');lab.prepend(eye);inspector.append(lab)}
+ }else if(def?.callee)inspector.append(el('code',selection.name+' = '+def.callee+'(…)','output-address'));
  if(member){const producer=Object.entries(model.values).find(([n,val])=>n!==selection.name&&memberEntries(val).some(e=>e.member===member));if(producer){const entry=memberEntries(producer[1]).find(e=>e.member===member)!;inspector.append(button('Follow '+producer[0],()=>choose({name:producer[0],member:pathKey(entry.path)})))}}
   if(def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'){
   const input=el('input');input.setAttribute('aria-label','Value');input.value=String(def.value.literal);input.disabled=!ready;
@@ -323,47 +329,43 @@ function renderInspector(){
  }
  const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);if(!member&&consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
  if(member?.source)inspector.append(el('p','Source member: '+member.source,'quiet'));
- const properties=member?.properties??v.properties??{};const result=el('details','','results');result.open=!!member||!!selection.output;result.append(el('summary','Output'));
+ const properties=member?.properties??v.properties??{};const result=el('details','','results');result.open=!!member||!!selection.output||children.length>0;result.append(el('summary','Output · '+shapeLabel(member??v)));
  const normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
  for(const [k,val] of Object.entries(properties)){if(cmd?.ports.some((p,i)=>normalized(p.label)===normalized(k)&&def?.args[i]?.literal===val))continue;
  const row=el('div','','readout');row.append(el('strong',k+' '),el('span',typeof val==='object'?JSON.stringify(val):String(val)));result.append(row)}
- if(result.children.length>1)inspector.append(result);
+ if(children.length){
+  const toggle=button('Choose child',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)search.focus()},'output-child-toggle');toggle.setAttribute('aria-expanded','false');result.append(toggle);
+  const menu=el('div','','child-list');menu.hidden=true;const search=el('input');search.placeholder='Filter children';search.setAttribute('aria-label','Filter children');const list=el('div','','child-options');let limit=80;
+  const update=()=>{const q=search.value.trim().toLowerCase(),matches=children.filter(c=>(c.id+' '+c.kind+' '+(refForPick({name:selection.name,member:pathKey([...path,c.id])})??'')).toLowerCase().includes(q));list.replaceChildren(...matches.slice(0,limit).map(c=>{const b=button(typeof c.access==='number'?'['+c.access+']':c.id,()=>choose({name:selection.name,member:pathKey([...path,c.id])}));b.setAttribute('aria-label',c.id);b.dataset.ref=refForPick({name:selection.name,member:pathKey([...path,c.id])});b.append(el('span',shapeLabel(c),'kind'));return b}));if(matches.length>limit)list.append(button('Show more ('+(matches.length-limit)+')',()=>{limit+=80;update()}))};
+  search.oninput=()=>{limit=80;update()};update();menu.append(search,list);result.append(menu)
+ }else if(!member&&!selection.output&&def?.callee)result.append(button('Inspect output',()=>choose({name:selection.name,output:true})));
+ inspector.append(result);
  const actions=el('div','','portable-actions');if(v.kind==='view'||v.kind==='page')actions.append(button('Open '+v.kind,()=>openRepresentation(selection.name)));inspector.append(actions)
 
 }
-const expanded=new Set<string>(),collapsedGroups=new Set<string>(),childLimits=new Map<string,number>();
- const shapeLabel=(v:Value|Member)=>v.kind==='array'||v.kind==='record'?v.kind+' ['+(v.members?.length??0)+']':v.kind==='collection'?'collection ['+(v.members?.length??0)+']':v.kind;
- function showPath(p:Pick){for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group);if(p.member){const path=keyPath(p.member);expanded.add(p.name);for(let i=1;i<path.length;i++)expanded.add(pickKey({name:p.name,member:pathKey(path.slice(0,i))}));for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group)}else if(p.output)expanded.add(p.name)}
+const collapsedGroups=new Set<string>();let rangeAnchor='';
+ const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
+ function showPath(p:Pick){for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group)}
+ function chooseExplorer(name:string,e:MouseEvent){
+  if(pickTarget){choose({name});return}
+  if(e.shiftKey){const names=[...$('#entry-list').querySelectorAll<HTMLElement>('.data-row[data-name]')].map(x=>x.dataset.name!);const start=names.indexOf(rangeAnchor),end=names.indexOf(name);if(start>=0&&end>=0){const range=names.slice(Math.min(start,end),Math.max(start,end)+1).map(name=>({name}));selection={name};multi=range.filter(p=>p.name!==name);movePoint=false;render();return}}
+  rangeAnchor=name;choose({name},e.ctrlKey||e.metaKey)
+ }
  function renderExplorer(){
   const list=$('#entry-list'),oldScroll=list.scrollTop;list.replaceChildren();const query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=$<HTMLInputElement>('#visible-only').checked,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>();
-  const searchMatches=(ref:string,v:Value|Member)=>ref.toLowerCase().includes(query)||v.kind.toLowerCase().includes(query);
-  const topByQuery=new Set<string>();if(query)for(const r of references.refs.values())if(searchMatches(r.expression,r.value))topByQuery.add(r.pick.name);
+  const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n));
   const hasVisible=(p:Pick)=>visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick));
-  const makeRow=(p:Pick,label:string,v:Value|Member,level:number,call:boolean,children:Member[])=>{
-   const rootRow=!p.member&&!p.output,key=rootRow?p.name:pickKey(p),wrapper=el('div','','explorer-row data-row'+(p.member||p.output?' portable-member':''));
-   wrapper.style.setProperty('--tree-depth',String(level));wrapper.dataset.ref=refForPick(p)??p.name;wrapper.dataset.kind=v.kind;
-   const expandable=call||children.length>0;
-   if(expandable){const open=expanded.has(key);const toggle=button(open?'▾':'▸',()=>{if(open)expanded.delete(key);else expanded.add(key);renderExplorer()},'tree-toggle');toggle.setAttribute('aria-label',(open?'Collapse ':'Expand ')+(call?p.name:label));toggle.setAttribute('aria-expanded',String(open));wrapper.append(toggle)}else wrapper.append(el('span','','tree-toggle'));
-   if(hasGeometry(v)){const eye=el('input');eye.type='checkbox';eye.checked=visibleAt(rules,p);eye.indeterminate=!eye.checked&&hasVisible(p)||eye.checked&&rules.some(r=>!r.shown&&pickContains(p,r.pick));eye.setAttribute('aria-label','Show '+(call?p.name:p.output?'output of '+p.name:refForPick(p)??label)+' in view');eye.disabled=!ready||busy||current(representation)?.kind==='page';eye.onchange=()=>{try{void toggleVisibility(p,eye.checked)}catch(e){status(String(e),true);renderExplorer()}};wrapper.append(eye)}else wrapper.append(el('span','','no-eye'));
-   const b=button('',()=>{},'entry');b.onclick=e=>choose(p,e.ctrlKey||e.metaKey||e.shiftKey);b.ondblclick=()=>{choose(p);activeHandle=0;movePoint=true;render()};b.role='option';b.setAttribute('aria-label',rootRow?p.name+' '+v.kind:(p.output?label+' output of '+p.name:refForPick(p)??label));b.setAttribute('aria-selected',String(selectedPicks().some(s=>samePick(s,p)&&!!s.output===!!p.output)));
-   const labelNode=el('span',label,'id');if(call){const command=defs.get(p.name)?.callee;if(command)labelNode.title=command+'()';}
-   b.append(labelNode,el('span',call?(defs.get(p.name)?.callee?'ƒ ':'')+shapeLabel(v):shapeLabel(v),'kind'));wrapper.append(b);list.append(wrapper);
-   return key;
+  const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
+  const row=(name:string)=>{
+   if(grouped.has(name)||!matches(name))return;grouped.add(name);const v=current(name)!,p={name};
+   const wrapper=el('div','','explorer-row data-row');wrapper.dataset.name=name;wrapper.dataset.ref=name;wrapper.dataset.kind=v.kind;
+   const selected=selectedPicks().some(s=>s.name===name);
+   if(hasGeometry(v)){const eye=el('input');eye.type='checkbox';eye.checked=visibleAt(rules,p);eye.indeterminate=!eye.checked&&hasVisible(p)||eye.checked&&rules.some(r=>!r.shown&&pickContains(p,r.pick));eye.setAttribute('aria-label','Show '+name+' in view');eye.disabled=!ready||busy||current(representation)?.kind==='page';eye.onchange=()=>{try{void (selected?toggleVisibilityMany(selectedPicks().map(q=>({name:q.name})),eye.checked):toggleVisibilityMany([p],eye.checked))}catch(e){status(String(e),true);renderExplorer()}};wrapper.append(eye)}else wrapper.append(el('span','','no-eye'));
+   const b=button('',()=>{},'entry');b.onclick=e=>chooseExplorer(name,e);b.ondblclick=()=>{choose(p);activeHandle=0;movePoint=true;render()};b.role='option';b.setAttribute('aria-label',name+' '+v.kind);b.setAttribute('aria-selected',String(selected));
+   const call=defs.get(name)?.callee;const right=el('span',call??'data','kind');right.title=call?call+'()':shapeLabel(v);b.append(el('span',name,'id'),right);wrapper.append(b);list.append(wrapper)
   };
-  const matchingSubtrees=new Set<string>();if(query)for(const r of references.refs.values())if(searchMatches(r.expression,r.value)&&r.pick.member){const path=keyPath(r.pick.member);for(let i=1;i<=path.length;i++)matchingSubtrees.add(pickKey({name:r.pick.name,member:pathKey(path.slice(0,i))}))}
-  const childRows=(name:string,parent:Pick,children:Member[],level:number)=>{
-   const path=parent.member?keyPath(parent.member):[],parentKey=parent.member?pickKey(parent):name,limit=childLimits.get(parentKey)??80;
-   const matches=children.map(v=>({v,p:{name,member:pathKey([...path,v.id])} as Pick})).filter(({v,p})=>(!only||hasVisible(p))&&(!query||searchMatches(refForPick(p)??v.id,v)||matchingSubtrees.has(pickKey(p))));
-   let subset=matches.slice(0,limit);const selected=matches.find(x=>pickContains(x.p,selection));if(selected&&!subset.includes(selected))subset=[...subset,selected];
-   for(const {v,p} of subset){const key=makeRow(p,v.access===undefined?v.id:typeof v.access==='number'?'['+v.access+']':String(v.access),v,level,false,v.members??[]);if((expanded.has(key)||!!query)&&v.members?.length)childRows(name,p,v.members,level+1)}
-   if(matches.length>limit){const more=button('Show more ('+(matches.length-limit)+')',()=>{childLimits.set(parentKey,limit+80);renderExplorer()},'tree-more');more.style.marginLeft=(level*12)+'px';list.append(more)}
-  };
-  const row=(name:string)=>{if(grouped.has(name)||!current(name)||only&&!hasVisible({name})||query&&!topByQuery.has(name))return;grouped.add(name);const v=current(name)!;
-   const call=!!defs.get(name)?.callee,key=makeRow({name},name,v,0,call,v.members??[]);
-   if(expanded.has(key)||query){if(v.members?.length)childRows(name,{name},v.members,1);else if(call)makeRow({name,output:true},v.kind,v,1,false,[])}
-  };
-  for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=names.filter(n=>current(n)&&(!only||hasVisible({name:n}))&&(!query||topByQuery.has(n)));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;const header=button((closed?'▸ ':'▾ ')+group,()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()},'explorer-group group-toggle');list.append(header);if(closed)candidates.forEach(n=>grouped.add(n));else candidates.forEach(row)}
-  const rest=Object.keys(model.values).filter(n=>!grouped.has(n)&&(!only||hasVisible({name:n}))&&(!query||topByQuery.has(n)));if(rest.length){list.append(el('div','Data and calls','explorer-group'));rest.forEach(row)}list.scrollTop=oldScroll;
+  for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;const header=button((closed?'▸ ':'▾ ')+group,()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()},'explorer-group group-toggle');list.append(header);if(closed)candidates.forEach(n=>grouped.add(n));else candidates.forEach(row)}
+  const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length){list.append(el('div','Data and calls','explorer-group'));rest.forEach(row)}list.scrollTop=oldScroll;
  }
 let graphActive=false,graphScope='',graphZoom=.88,graphOutput:DataReference|undefined,graphWire:PendingWire|undefined;
 function focusSource(name:string){
@@ -397,8 +399,29 @@ $<HTMLSelectElement>('#graph-scope').onchange=()=>{graphScope=$<HTMLSelectElemen
 $('#graph-minus').onclick=()=>{graphZoom=Math.max(.28,graphZoom-.15);renderGraphPanel()};
 $('#graph-plus').onclick=()=>{graphZoom=Math.min(1.6,graphZoom+.15);renderGraphPanel()};
 $('#graph-fit').onclick=()=>{const layout=graphLayout(computeGraph(source(),model,graphScope,selection));const host=$('#graph-scroll');graphZoom=Math.max(.12,Math.min(1,host.clientWidth/layout.width,host.clientHeight/layout.height));renderGraphPanel();host.scrollTo(0,0)};
-$('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
+const graphHost=$('#graph-scroll');
+ graphHost.addEventListener('wheel',e=>{if(!graphActive)return;e.preventDefault();const b=graphHost.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,worldX=(graphHost.scrollLeft+x)/graphZoom,worldY=(graphHost.scrollTop+y)/graphZoom;graphZoom=clamp(graphZoom*Math.exp(-e.deltaY*.0015),.12,2.8);renderGraphPanel();graphHost.scrollTo(worldX*graphZoom-x,worldY*graphZoom-y)},{passive:false});
+ let graphPan:{id:number;x:number;y:number;left:number;top:number}|undefined;
+ graphHost.onpointerdown=e=>{if(e.button===1||e.button===0&&(e.altKey||!(e.target as HTMLElement).closest('button,.graph-node'))){e.preventDefault();graphPan={id:e.pointerId,x:e.clientX,y:e.clientY,left:graphHost.scrollLeft,top:graphHost.scrollTop};graphHost.setPointerCapture(e.pointerId);graphHost.classList.add('panning')}};
+ graphHost.onpointermove=e=>{if(graphPan?.id===e.pointerId)graphHost.scrollTo(graphPan.left+graphPan.x-e.clientX,graphPan.top+graphPan.y-e.clientY)};
+ const stopPan=()=>{graphPan=undefined;graphHost.classList.remove('panning')};graphHost.onpointerup=stopPan;graphHost.onpointercancel=stopPan;
+ $('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
 $('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy)return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=editArgument(source(),w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
+let commandCursor=0;
+ function filteredCommands(){const q=$<HTMLInputElement>('#filter').value.toLowerCase().trim().split(/\s+/).filter(Boolean);return model.commands.filter(c=>q.every(t=>(c.label+' '+c.name+' '+c.category).toLowerCase().includes(t)))}
+ function renderCommands(){
+  const choice=$('#choices');choice.replaceChildren();const categories=new Map<string,Command[]>();for(const c of filteredCommands()){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}
+  const commands=[...categories.values()].flat();commandCursor=Math.max(0,Math.min(commandCursor,commands.length-1));let i=0;
+  for(const [category,items] of categories){choice.append(el('div',category,'caps'));for(const c of items){const b=button(c.label,()=>start(c),'portable-command');b.prepend(commandIcon(c.name,c.category));b.disabled=!ready||busy;const active=i++===commandCursor;b.classList.toggle('command-highlight',active&&document.activeElement===$('#filter'));b.dataset.command=c.name;choice.append(b)}}
+ }
+ const commandSearch=$<HTMLInputElement>('#filter');
+ function openCommandSearch(){if(palette.hidden){palette.hidden=false;stage.classList.remove('no-commands')}commandSearch.value='';commandCursor=0;commandSearch.focus();renderCommands();}
+ commandSearch.onfocus=()=>renderCommands();commandSearch.onblur=()=>renderCommands();
+ commandSearch.onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();commandCursor+=e.key==='ArrowDown'?1:-1;renderCommands();$('#choices').querySelector('.command-highlight')?.scrollIntoView({block:'nearest'});return}
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();const b=$('#choices').querySelector<HTMLButtonElement>('.command-highlight');if(b&&!b.disabled){const name=b.dataset.command;const cmd=model.commands.find(c=>c.name===name);if(cmd){commandSearch.blur();start(cmd)}}return}
+  if(e.key==='Escape'){commandSearch.blur();e.stopPropagation()}
+ };
 function render(){
  const rep=$<HTMLSelectElement>('#representation');rep.replaceChildren();const free=el('option','Model');free.value='';rep.append(free);
  for(const [name,v] of Object.entries(model.values))if(v.kind==='view'||v.kind==='page'){const o=el('option',v.kind+' · '+name);o.value=name;rep.append(o)}
@@ -416,7 +439,7 @@ function render(){
  }
  renderExplorer();
  renderInspector();renderGraphPanel();
- const choice=$('#choices');choice.replaceChildren();const q=$<HTMLInputElement>('#filter').value.toLowerCase();const categories=new Map<string,Command[]>();for(const c of model.commands.filter(c=>(c.label+' '+c.category).toLowerCase().includes(q))){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}for(const [category,commands] of categories){choice.append(el('div',category,'caps'));for(const c of commands){const b=button(c.label,()=>start(c),'portable-command');b.prepend(commandIcon(c.name,c.category));b.disabled=!ready||busy;choice.append(b)}}
+ renderCommands();
  const related=new Set((draft?draft.args.filter((a,i)=>draft!.descriptor.ports[i]?.kind==='reference'&&current(a)):definitions(source()).get(selection.name)?.args.flatMap(a=>a.ref?[a.ref]:a.refs??[])??[]).map(rootForRef));
  const owner=pickTarget?.port.kind==='memberKeys'?(pickTarget.edit?definitions(source()).get(pickTarget.edit)?.args[0]?.ref:draft?.args[0]):undefined;
  const eligibleRefs=pickTarget&&!owner?compatibleRefs(pickTarget.port):[];
@@ -428,7 +451,7 @@ function render(){
  if(draft)for(const [name,p] of Object.entries(draft.pending))draw.push({pick:{name},primitive:{type:'point',points:[p],color:0xf0a02b},label:name});
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
  if(dragPreview)draw=activeView()?viewMarks(dragPreview,{...activeView()!,objects:visibleNames,temporary}):marks(dragPreview,visibleNames,temporary);
- if(!pageActive){viewport.drawPrimitives(draw,selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,related,selected.slice(1));viewport.useGizmo(gizmo)}
+ if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,related,selected.slice(1));viewport.useGizmo(gizmo)}
  $('#isolation-bar').hidden=!isolated;$('#isolate-mode').setAttribute('aria-pressed',String(isolated));
  const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;bar.replaceChildren();if(!bar.hidden){bar.append(el('span',pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required inputs entered · Apply to commit'),el('span','','spacer'),button('Cancel',cancel))}
  for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;
@@ -466,7 +489,7 @@ function folderPicker(){
 }
 async function applyFiles(next:Files,reset:boolean){
  const validated=validateProject(next);const result=await runFiles(validated);
- if(reset){undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';expanded.clear();collapsedGroups.clear();childLimits.clear();representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
+ if(reset){undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';collapsedGroups.clear();rangeAnchor='';representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
  else{undoStack.push({...files});redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }
@@ -510,8 +533,10 @@ $('#save').onclick=()=>void(folder?syncProject():copyProject(true));
 $('#export').onclick=()=>void copyProject(false);
 window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
 fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename])};
-$<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=render;$('#visible-only').onchange=render;$('#explorer-filter').oninput=renderExplorer;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
-window.addEventListener('keydown',e=>{if(e.key==='Enter'&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!(e.target as HTMLElement)?.closest('.cm-editor,textarea,select,dialog,button')){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}if(e.key==='Escape'){if(draft||pickTarget)cancel();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(expandedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
+$<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=()=>{commandCursor=0;renderCommands()};$('#visible-only').onchange=render;$('#explorer-filter').oninput=renderExplorer;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
+window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;const editing=!!target?.closest('.cm-editor,textarea,select,dialog,input,[contenteditable=true],button');
+ if((e.key===' '||e.key==='Enter')&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!target?.closest('.cm-editor,textarea,select,dialog,button')&&(e.key==='Enter'||!editing)){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}
+ if(e.key===' '&&!editing&&!draft&&!pickTarget&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openCommandSearch();return}if(e.key==='Escape'){if(draft||pickTarget)cancel();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(expandedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
 $('#zoom').onclick=()=>viewport.frameAll(expandedPicks());$('#isolate-mode').onclick=()=>{if(!isolated&&!selection.name)return;isolated=!isolated;render()};$('#exit-isolate').onclick=()=>{isolated=false;render()};
 const stage=$('#stage'),palette=$('#palette'),sidebar=$('#model-sidebar'),sourceHost=$('#source');
 $('#source-toggle').onclick=()=>{sourceHost.hidden=!sourceHost.hidden;$('#source-resize').hidden=sourceHost.hidden};
@@ -521,7 +546,7 @@ function splitter(id:string,axis:'x'|'y',size:()=>number,apply:(v:number)=>void,
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 splitter('#left-resize','x',()=>palette.clientWidth,n=>stage.style.setProperty('--left-size',clamp(n,155,stage.clientWidth*.42)+'px'));
 splitter('#right-resize','x',()=>sidebar.clientWidth,n=>stage.style.setProperty('--right-size',clamp(n,200,stage.clientWidth*.48)+'px'),-1);
-splitter('#source-resize','y',()=>sourceHost.clientHeight,n=>$('.scene-column').style.setProperty('--source-size',clamp(n,85,420)+'px'),-1);
+splitter('#source-resize','y',()=>sourceHost.clientHeight,n=>$('.scene-column').style.setProperty('--source-size',clamp(n,85,Math.max(85,$('.scene-column').clientHeight-85))+'px'),-1);
 splitter('#explorer-resize','y',()=>$('.index').clientHeight,n=>sidebar.style.setProperty('--explorer-size',clamp(n,75,sidebar.clientHeight-100)+'px'));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
 window.addEventListener('testlab:themechange',theme);theme();setFiles(starterFiles);void evaluate(true);
