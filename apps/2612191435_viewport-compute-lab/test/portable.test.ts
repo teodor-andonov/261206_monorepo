@@ -187,3 +187,23 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert.equal(largeGraph.length,graph.length+1);assert(largeGraph.find(n=>n.name==='big')!.partial);
  assert(largeGraph.find(n=>n.name==='big')!.outputs.length===1);
 });
+
+import {upstreamFocus,focusMarks,focusBlue,focusGray} from '../src/focus-model.ts';
+test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
+ const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
+ const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
+ for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','b0','d0'])assert(plan.roles.has(name),name);
+ assert(!plan.roles.has('copiedModule'));
+ const marks=focusMarks(e,normal,settings,plan);
+ assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));
+ assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===focusBlue&&m.primitive.opacity===1));
+ assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.opacity===.28));
+ assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===focusGray&&m.primitive.opacity===.14));
+ assert.equal(new Set(marks.map(m=>m.sourcePrimitive)).size,marks.length);
+ assert.deepEqual(normal,viewMarks(e,settings));
+ const nested=upstreamFocus(files['project.ts'],e,{name:'assembly',member:pathKey(['F/b6/b7/d0/d1','panel'])},()=> 'derived');
+ assert(focusMarks(e,normal,settings,nested).filter(m=>m.focusRole==='target').every(m=>m.pick.member===nested.target.member));
+ const raw=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));',more=evaluate({...files,'project.ts':raw});
+ const p=upstreamFocus(raw,more,{name:'big',member:pathKey(['5999'])},()=> 'derived');assert(p.partial);
+ assert.equal(focusMarks(more,normal,settings,p).filter(m=>m.focusRole==='target').length,1);
+});

@@ -1,6 +1,6 @@
 # Glossary
 
-Vocabulary for the #143 v0.7 experiment (2026-12-23).
+Vocabulary for the #143 v0.8 experiment (2026-12-23).
 
 **Function**: Reusable code that computes data from inputs.
 

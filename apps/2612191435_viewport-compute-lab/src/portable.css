@@ -51,3 +51,12 @@
 #choices .command-highlight{outline:1px solid var(--focus);background:var(--hover)}
 #source{flex-shrink:0;max-height:calc(100% - 75px)}
 #graph-scroll{cursor:grab;touch-action:none}#graph-scroll.panning{cursor:grabbing}#graph-scroll .graph-node button{cursor:pointer}
+
+#focus-bar{position:absolute;top:32px;left:8px;max-width:calc(100% - 16px);background:var(--well);border:1px solid var(--focus);border-radius:5px;padding:6px 8px;z-index:4;font-size:11px;box-shadow:0 2px 8px #0002}#focus-bar[hidden]{display:none}
+.focus-heading{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#focus-target{overflow-wrap:anywhere}#focus-info{color:var(--muted);margin-top:3px}#focus-bar button{font-size:11px;padding:3px 6px}
+.data-row[data-focus-role=target] .entry{box-shadow:inset 3px 0 var(--focus);font-weight:650}
+.data-row[data-focus-role=handles] .entry{background:#2185eb35;color:var(--focus);font-weight:650}
+.data-row[data-focus-role=inputs] .entry{box-shadow:inset 3px 0 #2185eb99;background:#2185eb14}
+.data-row[data-focus-role=derived] .entry{background:#2185eb12;color:var(--muted)}
+.data-row[data-focus-role] .entry[aria-selected=true]{outline:1px solid var(--focus)}
+#pickbar:not([hidden])~#focus-bar{top:66px}

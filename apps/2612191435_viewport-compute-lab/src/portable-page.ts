@@ -3,7 +3,8 @@ import {memberEntries,selectionEntries,isMemberSelection,pathKey,memberAt,type C
 import type {Pick} from './viewport.ts';
 import {dataReferences} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility} from './visibility.ts';
-export type Mark={pick:Pick;primitive:Primitive;label?:string};
+import type {FocusRole} from './focus-model.ts';
+export type Mark={pick:Pick;primitive:Primitive;label?:string;sourcePrimitive?:Primitive;focusRole?:'target'|'context'|FocusRole};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>;name?:string;temporary?:boolean};
 export function viewSettings(v:Value|undefined,name=''):ViewSettings|undefined{
  if(v?.kind!=='view')return;const p=v.properties;return {name,objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};
@@ -14,7 +15,7 @@ export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
  const roots=rootsForVisibility(rules);
  const put=(pick:Pick,p:Primitive,label?:string,legacyColor?:string,alias?:string)=>{
   if(!visibleAt(rules,alias?{name:alias}:pick)||seen.has(p))return;seen.add(p);
-  result.push({pick,primitive:{...p,color:settings.colors[pick.name+'/'+(pick.member??'')]??(legacyColor?settings.colors[legacyColor]:undefined)??settings.colors[pick.name]??p.color},label});
+  result.push({pick,sourcePrimitive:p,primitive:{...p,color:settings.colors[pick.name+'/'+(pick.member??'')]??(legacyColor?settings.colors[legacyColor]:undefined)??settings.colors[pick.name]??p.color},label});
  };
  const walk=(name:string,v:Value)=>{
   if(isMemberSelection(v)){
