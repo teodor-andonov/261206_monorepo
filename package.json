@@ -12,5 +12,10 @@
     "test": "node --test scripts/lock-inputs.test.mjs && node scripts/site.mjs test",
     "test:build-cache": "node --test scripts/lock-inputs.test.mjs",
     "preview": "node apps/2611142042_testlab/dev.mjs --dist"
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "@parcel/watcher": false,
+    "core-js": false
   }
 }

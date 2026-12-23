@@ -20,7 +20,7 @@
     "@codemirror/lang-javascript": "6.2.2"
   },
   "devDependencies": {
-    "vite": "6.1.0",
-    "@playwright/test": "1.49.1"
+    "vite": "6.4.6",
+    "@playwright/test": "1.66.1"
   }
 }
