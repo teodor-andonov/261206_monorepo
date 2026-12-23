@@ -2,6 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
+import {focusOrange} from './focus-colors.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
 export type Pick={name:string,cell?:number,member?:string,output?:boolean};
 export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
@@ -81,8 +82,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   function put(obj:T.Object3D,hit?:Hit,priority=0,container=content){
     container.add(obj);if(hit){obj.userData={hit,priority};targets.push(obj);}return obj;
   }
-  function label(text:string,position:V,selected=false,nearOnly=false){
-    const span=document.createElement('span');span.textContent=text;span.classList.toggle('strong',selected);
+  function label(text:string,position:V,selected=false,nearOnly=false,focusRole?:string){
+    const span=document.createElement('span');span.textContent=text;span.classList.toggle('strong',selected);if(focusRole)span.dataset.focusRole=focusRole;
     labels.append(span);labelData.push({point:v(position),element:span,nearOnly});
   }
   function dot(p:V,c:number,hit:Hit,r=0.085,group=content,opacity=1,overlay=false){
@@ -105,7 +106,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       if(p.type==='point')dot(p.points[0],c,hit,.085,content,p.opacity??1,focusRole==='handles');
       if(p.type==='line')stroke(p.points,c,hit,p.opacity??1,focusRole==='handles'||focusRole==='inputs'||focusRole==='derived');
       if(p.type==='quad'){const opacity=p.opacity??1,key=JSON.stringify([hit.name,hit.member,c,opacity]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}batch.quads.push(p.points as Quad);}
-      if(title)label(title,p.points[Math.floor(p.points.length/2)],selected);
+      if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole);
     }
     for(const {hit,color,opacity,quads,ghost,upstream} of batches.values()){
       const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
@@ -118,7 +119,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       const edgeBuffer=new T.BufferGeometry();edgeBuffer.setAttribute('position',new T.Float32BufferAttribute(edges,3));
       const edgesMesh=new T.LineSegments(edgeBuffer,new T.LineBasicMaterial({color:new T.Color(color).multiplyScalar(.56),opacity:Math.min(1,opacity+(ghost?.08:.3)),transparent:opacity<.92,depthWrite:opacity===1&&!upstream,depthTest:!upstream}));if(upstream)edgesMesh.renderOrder=3;put(edgesMesh);
     }
-    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,teal,{name:pick.name,handle:i},.105,decorations)});
+    const handleColor=marks.some(m=>m.focusRole)?focusOrange:teal;
+    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
   }
   function setCamera(preset:string){
     dirty=true;const target=orbit.target.clone(),distance=camera.position.distanceTo(target);

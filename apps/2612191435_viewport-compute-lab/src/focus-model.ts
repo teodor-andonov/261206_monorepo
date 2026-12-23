@@ -1,3 +1,4 @@
+import {focusOrange,focusBlue,focusGray} from './focus-colors.ts';
 import type {Evaluation} from './portable-eval.ts';
 import {computeGraph} from './compute-graph.ts';
 import {dataReferences} from './data-references.ts';
@@ -19,15 +20,15 @@ export function upstreamFocus(source:string,evaluation:Evaluation,target:Pick,cl
  }
  visit(target.name);return {target,roles,partial}
 }
-export const focusBlue=0x2185eb,focusGray=0x8c9299;
+export {focusOrange,focusBlue,focusGray} from './focus-colors.ts';
 export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSettings,plan:FocusPlan):Mark[]{
  const index=dataReferences(evaluation.values),target=index.pick(plan.target);
  if(!target)return normal;
  const marks:Mark[]=[],seen=new Set<Primitive>();
  const add=(m:Mark,role:'target'|'context'|FocusRole)=>{
   const origin=m.sourcePrimitive??m.primitive;if(seen.has(origin))return;seen.add(origin);
-  const color=role==='target'?m.primitive.color:role==='context'?focusGray:focusBlue;
-  const opacity=role==='target'?1:role==='handles'?1:role==='context'?.14:.28;
+  const color=role==='target'?m.primitive.color:role==='context'?focusGray:role==='handles'||role==='inputs'?focusOrange:focusBlue;
+  const opacity=role==='target'?1:role==='handles'?1:role==='inputs'?.72:role==='context'?.14:.28;
   marks.push({...m,focusRole:role,primitive:{...m.primitive,color,opacity},label:role==='context'?undefined:m.label})
  };
  // Target first: an assembly can refer to the same primitives as the calls that compute its parts.

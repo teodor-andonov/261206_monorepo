@@ -173,7 +173,7 @@ function renderFocusBar(plan:FocusPlan|undefined){
  if(!plan)return;
  $('#focus-target').textContent='Focus: '+(refForPick(plan.target)??plan.target.name);
  $<HTMLButtonElement>('#focus-selected').disabled=!selection.name||samePick(selection,plan.target)||!!draft;
- $('#focus-info').textContent='Blue: editable controls · Pale blue: upstream · Gray: context'+(plan.partial?' · Some links unknown':'')+(plan.target.member?' · Call-level dependencies':'');
+ $('#focus-note').textContent=[plan.partial?'Some links unknown':'',plan.target.member?'Call-level dependencies':''].filter(Boolean).join(' · ');
  bar.dataset.partial=String(plan.partial);bar.dataset.target=refForPick(plan.target)??plan.target.name;
 }
 let dragWorker:Worker|undefined,dragInFlight=false,dragPending:{text:string;session:number}|undefined;
@@ -313,7 +313,7 @@ function inspectorContent(){
  </AccordionContent></AccordionItem></Accordion><div className="flex flex-wrap gap-1.5">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div></Fragment>
 }
 function renderInspector(){
- renderRegion($('#inspect'),<><div className="text-sm font-medium">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)}>{inspectorContent()}</Fragment></>);
+ renderRegion($('#inspect'),<><div className="text-sm font-semibold">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)}>{inspectorContent()}</Fragment></>);
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
@@ -330,7 +330,7 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   const hasVisible=(p:Pick)=>!!(focus?.target.name===p.name||focus?.roles.has(p.name))||hasSavedVisible(p);
   const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
   const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=focus?.target.name===name?'target':focus?.roles.get(name),visible=visibleAt(rules,p);
-   return {name,kind:value.kind,callee:defs.get(name)?.callee,shape:shapeLabel(value),selected,role,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!ready||busy||current(representation)?.kind==='page',
+   return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!ready||busy||current(representation)?.kind==='page',
     onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>{choose(p);activeHandle=0;movePoint=true;render()},onVisibility:async show=>{try{await (selected?toggleVisibilityMany(chosen.map(q=>({name:q.name})),show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
@@ -376,7 +376,7 @@ const graphHost=$('#graph-scroll');
  $('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
 $('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy)return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=editArgument(source(),w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
 let commandCursor=0;
- function filteredCommands(){const q=$<HTMLInputElement>('#filter').value.toLowerCase().trim().split(/\s+/).filter(Boolean);return [...model.commands,{name:'__recordTable',label:'New data table',category:'Data / Analysis',ports:[]} as Command].filter(c=>q.every(t=>(c.label+' '+c.name+' '+c.category).toLowerCase().includes(t)))}
+ function filteredCommands(){const q=$<HTMLInputElement>('#filter').value.toLowerCase().trim().split(/\s+/).filter(Boolean);return [...model.commands,{name:'__recordTable',icon:'Table',label:'New data table',category:'Data / Analysis',ports:[]} as Command].filter(c=>q.every(t=>(c.label+' '+c.name+' '+c.category).toLowerCase().includes(t)))}
  function renderCommands(){
   const categories=new Map<string,Command[]>();for(const c of filteredCommands()){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}
   const commands=[...categories.values()].flat();commandCursor=Math.max(0,Math.min(commandCursor,commands.length-1));

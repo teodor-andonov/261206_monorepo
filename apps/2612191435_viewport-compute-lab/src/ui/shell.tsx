@@ -13,12 +13,15 @@ import {createRef,useEffect,useState,type RefObject} from 'react';
 import type {PanelImperativeHandle} from 'react-resizable-panels';
 type Panels={commands:RefObject<PanelImperativeHandle|null>;inspector:RefObject<PanelImperativeHandle|null>;source:RefObject<PanelImperativeHandle|null>};
 const toggle=(ref:RefObject<PanelImperativeHandle|null>)=>{const p=ref.current;if(p)p.isCollapsed()?p.expand():p.collapse()};
+// Stock resizable handle, styled with workspace tokens and a larger invisible resting gap.
+function WorkspaceDivider({id}:{id:string}){return <ResizableHandle id={id} className="w-2 bg-muted hover:bg-border focus-visible:ring-2 dark:bg-background dark:hover:bg-border aria-[orientation=horizontal]:h-2"/>}
+
 
 export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly:(visible:boolean)=>void;onSourceTab:(graph:boolean)=>void;panels:Panels}){
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:720px)').matches);
  useEffect(()=>{const m=matchMedia('(max-width:720px)');const change=()=>setMobile(m.matches);m.addEventListener('change',change);return()=>m.removeEventListener('change',change)},[]);
  return <>
-  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1.5 border-b bg-background px-3 py-2">
+  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1.5 bg-muted px-3 py-2 dark:bg-background">
    <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Viewport Compute Lab</h1>
    <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
    <Button id="run" size="sm">Run</Button>
@@ -31,32 +34,32 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" className="aria-pressed:bg-accent">Isolate</Button>
    <Button variant="outline" size="sm" id="source-toggle" onClick={()=>toggle(panels.source)}>Source</Button><Button variant="outline" size="sm" id="command" onClick={()=>toggle(panels.commands)}>Commands</Button><Button variant="outline" size="sm" id="inspector-toggle" onClick={()=>toggle(panels.inspector)}>Inspector</Button>
   </header>
-  <ResizablePanelGroup id="stage" orientation={mobile?'vertical':'horizontal'}>
+  <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
    <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'18%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
-   <section id="palette" className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto border-r bg-sidebar p-3">
-    <h2 className="text-sm font-medium">Commands</h2>
+   <section id="palette" className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto rounded-lg bg-card p-3">
+    <h2 className="text-sm font-semibold">Commands</h2>
     <Input id="filter" placeholder="Find command" aria-label="Find command"/>
     <div id="choices" className="grid gap-3"/>
    </section>
    </ResizablePanel>
-   <ResizableHandle id="left-resize"/>
+   <WorkspaceDivider id="left-resize"/>
    <ResizablePanel id="scene-panel" defaultSize={mobile?'55%':'60%'} minSize={mobile?'150px':'200px'} className="min-h-0 min-w-0">
     <ResizablePanelGroup orientation="vertical" className="scene-column">
      <ResizablePanel id="view-panel" minSize="75px" defaultSize="65%" className="flex h-full min-h-0 flex-col">
-    <div id="viewport">
+    <div id="viewport" className="rounded-lg">
      <Badge variant="secondary" className="pointer-events-none absolute top-2 left-2 z-2">Perspective</Badge>
      <div id="pickbar" className="flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden/>
      <div id="focus-bar" className="mode-bar rounded-lg border bg-popover p-2 shadow-sm" hidden>
       <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="outline" size="sm" id="focus-selected">Focus selected</Button><Button variant="ghost" size="sm" id="focus-exit">Exit focus</Button></div>
-      <div id="focus-info" className="mt-1 text-xs text-muted-foreground"/>
+      <div id="focus-info" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1" title="Editable geometry handles and Inspector inputs"><span className="size-2 rounded-full bg-[var(--focus-editable)]"/>Orange: editable</span><span className="flex items-center gap-1" title="Non-editable derived upstream results"><span className="size-2 rounded-full bg-[var(--focus-derived)] opacity-60"/>Blue: derived</span><span className="flex items-center gap-1" title="Unrelated model context"><span className="size-2 rounded-full bg-muted-foreground opacity-40"/>Gray: context</span><span id="focus-note"/></div>
      </div>
      <div id="isolation-bar" className="mode-bar flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden><Badge variant="secondary">Isolation active</Badge><Button variant="ghost" size="sm" id="exit-isolate">Exit isolation</Button></div>
      <Badge variant="secondary" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
     </div>
-    <section id="review" className="bg-muted p-4" hidden/>
-    </ResizablePanel><ResizableHandle id="source-resize"/>
+    <section id="review" className="rounded-lg bg-card p-4" hidden/>
+    </ResizablePanel><WorkspaceDivider id="source-resize"/>
     <ResizablePanel id="source-panel" panelRef={panels.source} defaultSize="35%" minSize="85px" collapsible className="min-w-0 min-h-0">
-    <div id="source" className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+    <div id="source" className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-card">
      <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b p-2">
       <Tabs defaultValue="script" onValueChange={v=>onSourceTab(v==='graph')}><TabsList><TabsTrigger id="script-tab" value="script">Script</TabsTrigger><TabsTrigger id="graph-tab" value="graph">Graph</TabsTrigger></TabsList></Tabs>
       <NativeSelect id="file-select" aria-label="Source file" className="min-w-0 flex-1"/>
@@ -74,18 +77,18 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
      </div>
     </div></ResizablePanel>
    </ResizablePanelGroup></ResizablePanel>
-   <ResizableHandle id="right-resize"/>
+   <WorkspaceDivider id="right-resize"/>
    <ResizablePanel id="inspector-panel" panelRef={panels.inspector} defaultSize={mobile?'27%':'310px'} minSize={mobile?'95px':'200px'} collapsible className="min-h-0 min-w-0">
-   <aside id="model-sidebar" className="h-full min-h-0 min-w-0 border-l bg-sidebar"><ResizablePanelGroup orientation="vertical">
-    <ResizablePanel id="explorer-panel" defaultSize="36%" minSize="75px" className="min-h-0"><div className="index h-full space-y-3 overflow-auto p-3">
-     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">Explorer</h2><span className="flex items-center gap-2"><Checkbox id="visible-only" aria-label="Visible only" onCheckedChange={onVisibleOnly}/><Label htmlFor="visible-only">Visible only</Label></span></div>
+   <aside id="model-sidebar" className="h-full min-h-0 min-w-0"><ResizablePanelGroup orientation="vertical">
+    <ResizablePanel id="explorer-panel" defaultSize="36%" minSize="75px" className="min-h-0"><div className="index h-full space-y-3 overflow-auto rounded-lg bg-card p-3">
+     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Explorer</h2><span className="flex items-center gap-2"><Checkbox id="visible-only" aria-label="Visible only" onCheckedChange={onVisibleOnly}/><Label htmlFor="visible-only">Visible only</Label></span></div>
      <Input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"/>
      <div id="entry-list" role="listbox" className="grid gap-3"/>
-    </div></ResizablePanel><ResizableHandle id="explorer-resize"/>
-    <ResizablePanel id="properties-panel" defaultSize="64%" minSize="100px" className="min-h-0"><div id="inspect" className="h-full space-y-3 overflow-auto p-3"/></ResizablePanel>
+    </div></ResizablePanel><WorkspaceDivider id="explorer-resize"/>
+    <ResizablePanel id="properties-panel" defaultSize="64%" minSize="100px" className="min-h-0"><div id="inspect" className="h-full space-y-3 overflow-auto rounded-lg bg-card p-3"/></ResizablePanel>
    </ResizablePanelGroup></aside></ResizablePanel>
   </ResizablePanelGroup>
-  <footer className="flex min-w-0 items-center gap-2 border-t bg-background px-3 text-xs text-muted-foreground"><span className="font-medium">Project</span><span id="status" role="status" className="truncate"/><span className="grow"/><span id="attached-folder" className="truncate" aria-label="Project folder">No folder</span></footer>
+  <footer className="flex min-w-0 items-center gap-2 bg-muted px-3 text-xs dark:bg-background text-muted-foreground"><span className="font-medium">Project</span><span id="status" role="status" className="truncate"/><span className="grow"/><span id="attached-folder" className="truncate" aria-label="Project folder">No folder</span></footer>
   <div id="sync-host" hidden/>
  </>
 }
