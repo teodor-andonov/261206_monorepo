@@ -23,6 +23,7 @@ import {isRowRecord,rowRecordFromValue} from './record-table.ts';
 import {mountWorkspace,showSyncDialog} from './ui/shell.tsx';
 import {renderRegion} from './ui/mount.tsx';
 import {ExplorerView,CommandPalette,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
+import {memberOverrideScope,writableInput} from './edit-scope';
 import {Fragment,type ReactNode} from 'react';
 import {Action,Field,Choice,ChildList} from './ui/fields';
 import {NativeSelect,NativeSelectOption} from './ui/shadcn/native-select';
@@ -206,7 +207,7 @@ function renderFocusBar(plan:FocusPlan|undefined){
  if(!plan)return;
  $('#focus-target').textContent='Edit: '+(refForPick(plan.target)??plan.target.name);
  $<HTMLButtonElement>('#focus-selected').disabled=!selection.name||samePick(selection,plan.target)||!!draft;
- $('#focus-note').textContent=[plan.partial?'Some links unknown':'',plan.target.member?'Call-level dependencies':''].filter(Boolean).join(' · ');
+ $('#focus-note').textContent=[plan.partial?'Partial dependencies: gray may be untraced, not independent':'Gray: outside known edit scope',plan.target.member?'Call-level dependencies':''].filter(Boolean).join(' · ');$('#focus-context-legend').title=plan.partial?'Untraced context is locked; unknown links may exist.':'Outside the known upstream scope; locked while editing.';
  bar.dataset.partial=String(plan.partial);bar.dataset.target=refForPick(plan.target)??plan.target.name;
 }
 let dragWorker:Worker|undefined,dragInFlight=false,dragPending:{text:string;session:number}|undefined;
@@ -221,14 +222,14 @@ function dragEvaluate(next:Files):Promise<Evaluation>{
 }
 function paintDrag(result:Evaluation){
  const selected=expandedPicks();let draw=isolated?isolateScene(result):normalScene(result);
- const focus=currentFocusPlan();if(focus){draw=focusDraw(result,focus);reportFocusMarks(draw)}else{const plan=normalPlan();if(plan)draw=normalMarks(draw,plan.roles)}
+ const focus=currentFocusPlan();if(focus){draw=focusDraw(result,focus).map(m=>m.focusRole==='context'?{...m,primitive:{...m.primitive,opacity:.32}}:m);reportFocusMarks(draw)}else{const plan=normalPlan();if(plan)draw=normalMarks(draw,plan.roles)}
  viewport.drawPrimitives(selectedLabels(selectionMarks(scopedMarks(draw),result),selected),selected[0],undefined,[],undefined,selected.slice(1));
 }
 async function pumpDrag(){
  if(dragInFlight||!dragPending)return;
  const next=dragPending;dragPending=undefined;dragInFlight=true;
  try{const r=await dragEvaluate({...files,'project.ts':next.text});
-  if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status('Live preview — release to commit')}
+  if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status(focusTarget?'Live preview - shared input; other outputs may change; release to commit':'Live preview - release to commit')}
  }catch{}finally{dragInFlight=false;if(dragPending)window.setTimeout(()=>void pumpDrag(),16)}
 }
 const viewport=makeViewport($('#viewport'),(p,additive)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(p,additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
@@ -336,16 +337,19 @@ function inspectorContent(){
  const table=!member?(literal??rowRecordFromValue(v)):undefined;
  const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);
  const properties=member?.properties??v.properties??{}, normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
- const override=cmd?.memberOverride;
+ const override=memberOverrideScope(cmd,def,member,path);
+ const plan=focusTarget?currentFocusPlan():normalPlan();
  const disabled=!ready||busy,temporary=!!(focusTarget||isolated),geometry=hasGeometry(member??v),shown=isDrawn(selection);
  return <Fragment key={pickKey(selection)+':'+String(selection.output)}>
  <h2 className="text-base font-medium break-words text-[var(--focus)]">{member?member.id:selection.name}</h2><p className="text-sm text-muted-foreground">{shapeLabel(member??v)}</p>{geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{temporary?(shown?'Shown in temporary mode':'Not drawn separately in this mode'):isPreviewed(selection)&&shown&&!savedVisible(selection)?'Temporary preview (not saved)':savedVisible(selection)?'Shown in saved view':shown?'Shown through another call · not saved here':'Hidden in saved view · F to preview'}</p>}
  {showOutput?<><code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><Action onClick={()=>choose({name:selection.name})}>{def?.callee?'Inputs: '+selection.name+' = '+def.callee+'()':'Inspect '+selection.name}</Action>{path.length>1&&<Action onClick={()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})}>Parent output</Action>}{graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}{member&&hasGeometry(member)&&<div className="flex items-center gap-2"><Choice name={'Show '+address+' in view'} checked={temporary?shown:visibleAt(actualVisibleRules(),selection)} disabled={temporary||disabled||current(representation)?.kind==='page'} onChange={show=>toggleVisibility(selection,show)}> Visible in view</Choice></div>}</>:def?.callee&&<code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{selection.name+' = '+def.callee+'(…) '}</code>}
+ {<div id="edit-scope" className="grid gap-1 text-xs text-muted-foreground"><span>Owner: {selection.name}{def?.callee?' = '+def.callee+'()':''}</span>{member?<span>{override?'Member-local override: '+override.label+'; other inputs belong to the whole call.':'No writable member-local override. Edit the owning call or its upstream inputs.'}</span>:<span>Shared call or data inputs: changes may affect other outputs.</span>}{focusTarget&&!samePick(selection,focusTarget)&&<span>Editing input for {refForPick(focusTarget)??focusTarget.name} — changes may affect other outputs.</span>}{plan?.partial&&<><span data-testid="partial-dependencies">Partial dependencies: untraced values may also control this result.</span>{plan.unresolved.find(u=>u.name!==selection.name)&&(()=>{const u=plan.unresolved.find(u=>u.name!==selection.name)!;return <Action onClick={()=>focusSource(u.name,u.index,true)}>Open untraced input: {u.name}</Action>})()}</>}</div>}
  {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
+ {def&&!cmd&&!def.value.editable&&<Action onClick={()=>focusSource(selection.name,undefined,true)}>Open expression in Script</Action>}
  {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
  {table&&<><div className="text-sm font-medium">Data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
- {def&&cmd&&<>{!member&&<><div className="text-sm font-medium">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const editable=!disabled&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!editable&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
- {member&&path.length===1&&override&&<div className="grid min-w-0 gap-2"><Label>{override.label}</Label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled||!def.args[override.argument]?.literal||typeof def.args[override.argument].literal!=='object'||Array.isArray(def.args[override.argument].literal)} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
+ {def&&cmd&&<>{!member&&<><div className="text-sm font-medium">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const supported=writableInput(p,a),editable=!disabled&&supported;return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small><Action onClick={()=>focusSource(selection.name,i,true)}>Open {p.label} expression in Script</Action>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
+ {member&&override&&<div className="grid min-w-0 gap-2"><Label>{override.label}</Label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action disabled={disabled} onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
  {handles().map((h,i)=><Action key={i} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);if(movePoint)previewHidden(selection);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}</>}
  {!member&&consumers.length>0&&<><div className="text-sm font-medium">Used by</div>{consumers.map(n=><Action key={n} disabled={!inModeScope({name:n})} onClick={()=>choose({name:n})}>{n}</Action>)}</>}
  {member?.source&&<p className="text-sm text-muted-foreground">Source member: {member.source}</p>}
@@ -384,10 +388,13 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   renderRegion(list,<ExplorerView groups={groups}/>);list.scrollTop=oldScroll;
  }
 let graphActive=false,graphScope='',graphZoom=.88,graphOutput:DataReference|undefined,graphWire:PendingWire|undefined;
-function focusSource(name:string){
+function focusSource(name:string,index?:number,reveal=false){
  const definition=definitions(source()).get(name);if(!definition)return;
  if(filename!=='project.ts'){filename='project.ts';fileSelect.value=filename;updateEditor(source())}
- editor.dispatch({selection:{anchor:definition.from,head:definition.to},effects:EditorView.scrollIntoView(definition.from)});
+ const span=index===undefined?(reveal?definition.value:definition):definition.callee?definition.args[index]:definition.value;
+ if(!span)return;
+ if(reveal){workspacePanels.source.current?.expand();$('#script-tab').click()}
+ editor.dispatch({selection:{anchor:span.from,head:span.to},effects:EditorView.scrollIntoView(span.from)});if(reveal)editor.focus();
 }
 function renderGraphPanel(){
  if(!graphActive)return;
@@ -399,6 +406,7 @@ function renderGraphPanel(){
  $('#graph-apply').hidden=!graphWire;$('#graph-cancel').hidden=!graphOutput&&!graphWire;
  drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!draft,roleFor:name=>!inModeScope({name})?'context':plan?.target.name===name?'target':plan?.roles.get(name),onNode:name=>{if(draft||pickTarget||!inModeScope({name}))return;choose({name});focusSource(name)},onOutput:r=>{if(draft||pickTarget||!inModeScope(r.pick))return;graphOutput=r;graphWire=undefined;choose({...r.pick,output:!r.pick.member});focusSource(r.pick.name)},onInput:(node,input)=>{
   if(draft||pickTarget||!inModeScope({name:node.name}))return;
+  if(input.partial){choose({name:node.name});focusSource(node.name,input.index,true);return}
   if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
    graphWire={from:graphOutput,to:node.name,index:input.index};renderGraphPanel();
   }else if(input.refs.length===1&&!graphOutput){followInput(input.refs[0].expression);focusSource(input.refs[0].pick.name)}

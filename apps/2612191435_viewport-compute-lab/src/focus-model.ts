@@ -6,19 +6,19 @@ import {viewMarks,mergeMarks,markOccurrences,type Mark,type ViewSettings} from '
 import type {Pick} from './viewport.ts';
 import type {Primitive} from '../portable-project/core.ts';
 export type FocusRole='handles'|'inputs'|'derived';
-export type FocusPlan={target:Pick;roles:Map<string,FocusRole>;partial:boolean};
+export type FocusPlan={target:Pick;roles:Map<string,FocusRole>;partial:boolean;unresolved:{name:string;index:number}[]};
 export function upstreamFocus(source:string,evaluation:Evaluation,target:Pick,classify:(name:string)=>FocusRole):FocusPlan{
- const graph=new Map(computeGraph(source,evaluation).map(n=>[n.name,n])),roles=new Map<string,FocusRole>(),visited=new Set<string>();let partial=false;
+ const graph=new Map(computeGraph(source,evaluation).map(n=>[n.name,n])),roles=new Map<string,FocusRole>(),visited=new Set<string>();let partial=false;const unresolved:FocusPlan["unresolved"]=[];
  function visit(name:string){
   if(visited.has(name))return;visited.add(name);
   const node=graph.get(name);if(!node){partial=true;return}
-  partial ||=node.partial;
+  partial ||=node.partial;for(const input of node.inputs)if(input.partial)unresolved.push({name,index:input.index});
   for(const input of node.inputs)for(const ref of input.refs){
    const parent=ref.pick.name;if(parent===target.name)continue;
    if(!roles.has(parent))roles.set(parent,classify(parent));visit(parent)
   }
  }
- visit(target.name);return {target,roles,partial}
+ visit(target.name);return {target,roles,partial,unresolved}
 }
 export {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-colors.ts';
 export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSettings,plan:FocusPlan):Mark[]{

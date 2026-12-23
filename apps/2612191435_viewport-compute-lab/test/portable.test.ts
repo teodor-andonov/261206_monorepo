@@ -238,3 +238,22 @@ test('shared geometry retains exact addresses independently of saved view order'
  const hidden=viewMarks(e,{...settings,objects:['occurrenceB']});
  assert.equal(hidden.length,1);assert.deepEqual(hidden[0].occurrences,[{name:'occurrenceB'}]);assert.equal(hidden[0].provenance?.length,3);
 });
+
+import {memberOverrideScope,writableInput} from '../src/edit-scope.ts';
+test('edit scope only exposes an explicit writable member override; partial dependencies remain unknown',()=>{
+ const e=evaluate(files),source=files['project.ts'],defs=definitions(source),cmd=e.commands.find(c=>c.name==='makePanels');
+ const member=e.values.panels.members![0];
+ assert.equal(memberOverrideScope(cmd,defs.get('panels'),member,[member.id])?.property,'depthMm');
+ assert.equal(memberOverrideScope(cmd,defs.get('panels'),member,['nested',member.id]),undefined);
+ const opaque=definitions(source.replace('makePanels(cells,200,{})','makePanels(cells,200,Object.create(null))'));
+ assert.equal(memberOverrideScope(cmd,opaque.get('panels'),member,[member.id]),undefined);
+ const text=source+'\nexport const conditional = line(true ? A : B, B);\n',evaluated=evaluate({...files,'project.ts':text});
+ const graph=computeGraph(text,evaluated),conditional=graph.find(n=>n.name==='conditional')!;
+ assert(conditional.partial);assert.deepEqual(conditional.inputs.flatMap(i=>i.refs.map(r=>r.expression)),['B']);
+ assert.equal(writableInput(conditional.inputs[0].port!,definitions(text).get('conditional')!.args[0]),false);
+ const focus=upstreamFocus(text,evaluated,{name:'conditional'},()=> 'derived');assert(focus.partial);assert.deepEqual(focus.unresolved,[{name:'conditional',index:0}]);assert(!focus.roles.has('A'));
+ const local=evaluate({...files,'project.ts':source.replace('makePanels(cells,200,{})','makePanels(cells,200,{"middle/right":350})')});
+ assert.deepEqual(local.values.panels.members![0].geometry,e.values.panels.members![0].geometry);assert.notDeepEqual(local.values.panels.members![1].geometry,e.values.panels.members![1].geometry);
+ const shared=evaluate({...files,'project.ts':source.replace('B = point(0,-0.7,0)','B = point(0,-1.9,0)')});
+ for(let i=0;i<2;i++)assert.notDeepEqual(shared.values.panels.members![i].geometry,e.values.panels.members![i].geometry);
+});
