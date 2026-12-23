@@ -73,3 +73,5 @@
 #entry-list .group-toggle{justify-content:flex-start;height:auto;padding:5px 0}
 #choices .command-group .portable-command{width:100%;min-height:29px}
 header [data-slot=button]{height:30px;padding:4px 9px}
+.choice-row{display:flex;align-items:center;gap:5px;min-height:19px}.choice-row>span{cursor:pointer}.record-table .choice-row{justify-content:center}
+#choices .portable-command{min-height:27px;white-space:nowrap}.command-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.record-scroll [data-slot=table-container]{overflow:visible}.record-table [data-slot=button]{min-width:17px;height:22px;padding:2px 4px}.choice-row [data-slot=checkbox]{border:1px solid var(--border);border-radius:3px;width:14px;height:14px;padding:0}.choice-row [data-checked]{border-color:var(--focus)}

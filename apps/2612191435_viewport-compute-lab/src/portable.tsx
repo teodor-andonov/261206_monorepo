@@ -16,10 +16,13 @@ import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} fr
 import {computeGraph,graphLayout,renderGraph as drawGraph,type PendingWire} from './compute-graph.ts';
 import type {DataReference} from './data-references.ts';
 import {upstreamFocus,focusMarks,type FocusRole,type FocusPlan} from './focus-model.ts';
-import {isRowRecord,rowRecordFromValue,recordTable} from './record-table.ts';
+import {isRowRecord,rowRecordFromValue} from './record-table.ts';
 import {mountWorkspace} from './ui/shell.tsx';
 import {renderRegion} from './ui/mount.tsx';
 import {ExplorerView,CommandPalette,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
+import {Fragment,type ReactNode} from 'react';
+import {Action,Field,Choice,ChildList} from './ui/fields';
+import {RecordTableEditor} from './ui/record-table-editor';
 import './ui/tokens.css';
 import './style.css';
 import './portable.css';
@@ -220,139 +223,91 @@ function rawInput(port:Port,text:string):string{
  return text;
 }
 function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{editable:boolean;pick:()=>void;follow?:()=>void;pending?:string[];mixed?:boolean;batch?:boolean;memberRoot?:string}){
- const box=el('div','','portable-edit'),label=el('label',port.label);box.append(label);
+ const disabled=!opts.editable, label=port.label;
+ let body:ReactNode;
  if(port.kind==='reference'){
-  const select=el('select');select.setAttribute('aria-label',port.label);const empty=el('option','Choose…');empty.value='';select.append(empty);
-  const names=[...compatibleRefs(port).slice(0,180).map(r=>r.expression),...(opts.pending??[])];for(const name of new Set(names)){const o=el('option',name);o.value=name;select.append(o)}
-  if(value&&!names.includes(value)){const o=el('option',value+' (expression)');o.value=value;select.append(o)}
-  select.value=opts.mixed?'':value;select.disabled=!opts.editable;select.onchange=()=>{if(select.value)update(select.value)};box.append(select);
-  const actions=el('div','','portable-actions');const pick=button('Pick '+port.label,opts.pick);pick.disabled=!opts.editable;if(!opts.batch)actions.append(pick);if(opts.follow)actions.append(button('Follow '+port.label,opts.follow));box.append(actions);
+  const names=[...new Set([...compatibleRefs(port).slice(0,180).map(r=>r.expression),...(opts.pending??[])])];
+  body=<><select aria-label={label} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><option value="">Choose.</option>{names.map(n=><option key={n} value={n}>{n}</option>)}{value&&!names.includes(value)&&<option value={value}>{value} (expression)</option>}</select><div className="portable-actions">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action onClick={opts.follow}>Follow {label}</Action>}</div></>;
  }else if(port.kind==='memberKeys'){
-  let paths:string[][]=[];try{paths=JSON.parse(value)||[]}catch{}
-  if(!Array.isArray(paths))paths=[];
+  let paths:string[][]=[];try{paths=JSON.parse(value)||[]}catch{}if(!Array.isArray(paths))paths=[];
   const owner=opts.memberRoot?current(opts.memberRoot):undefined;
-  paths.forEach((path,i)=>{
-   const row=el('div','','selected-member-row'),name=el('span',path.join(' / '));
-   if(owner&&!memberAt(owner,path))name.classList.add('error');
-   const remove=button('Remove',()=>update(JSON.stringify(paths.filter((_,j)=>i!==j))));remove.disabled=!opts.editable;row.append(name,remove);box.append(row)
-  });
-  const pick=button('Pick member',opts.pick);pick.disabled=!opts.editable||!owner;box.append(pick);
-  if(!paths.length)box.append(el('small','Pick generated members in the viewport.','quiet'));
- }else if(port.kind==='objects'){
-  const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];const chosen=new Set(parsed?.refs??(parsed?.ref?[parsed.ref]:[]));
-  const emit=()=>update(parsed?.ref&&chosen.size===1?[...chosen][0]:'['+[...chosen].join(', ')+']');
-  for(const name of [...new Set([...chosen,...compatibleRefs(port).slice(0,180).map(r=>r.expression)])]){
-   const lab=el('label'),input=el('input');input.type='checkbox';input.checked=chosen.has(name);input.disabled=!opts.editable;
-   input.setAttribute('aria-label',port.label+' '+name);input.onchange=()=>{if(input.checked)chosen.add(name);else chosen.delete(name);emit()};lab.append(input,document.createTextNode(' '+name));box.append(lab)
-  }
-  const pick=button('Pick '+port.label,opts.pick);pick.disabled=!opts.editable;box.prepend(pick);
- }else if(port.kind==='references'){
-  let values:string[]=[];try{values=JSON.parse(value)}catch{};const chosen=new Set(Array.isArray(values)?values:[]);
-  for(const [name,v] of Object.entries(model.values)){if(!hasGeometry(v))continue;const lab=el('label'),input=el('input');input.type='checkbox';input.checked=chosen.has(name);input.disabled=!opts.editable;input.setAttribute('aria-label',port.label+' '+name);input.onchange=()=>{if(input.checked)chosen.add(name);else chosen.delete(name);update(JSON.stringify([...chosen]))};lab.append(input,document.createTextNode(' '+name));box.append(lab)}
-  }else if(port.kind==='guides'){
-  let guides:{id:string;at:number}[]=[];try{guides=JSON.parse(value)}catch{}
-  if(!Array.isArray(guides))guides=[];
+  body=<>{paths.map((path,i)=><div key={JSON.stringify(path)} className="selected-member-row"><span className={owner&&!memberAt(owner,path)?'error':undefined}>{path.join(' / ')}</span><Action disabled={disabled} onClick={()=>update(JSON.stringify(paths.filter((_,j)=>i!==j)))}>Remove</Action></div>)}<Action disabled={disabled||!owner} onClick={opts.pick}>Pick member</Action>{!paths.length&&<small className="quiet">Pick generated members in the viewport.</small>}</>;
+ }else if(port.kind==='objects'||port.kind==='references'){
+  const objects=port.kind==='objects';let refs:string[]=[];let single=false;
+  if(objects){const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];refs=parsed?.refs??(parsed?.ref?[parsed.ref]:[]);single=!!parsed?.ref}
+  else{try{refs=JSON.parse(value)}catch{}if(!Array.isArray(refs))refs=[]}
+  const chosen=new Set(refs),names=objects?[...new Set([...chosen,...compatibleRefs(port).slice(0,180).map(r=>r.expression)])]:Object.entries(model.values).filter(([,v])=>hasGeometry(v)).map(([n])=>n);
+  body=<>{objects&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{names.map(n=><Choice key={n} name={label+' '+n} checked={chosen.has(n)} disabled={disabled} onChange={checked=>{const next=new Set(chosen);if(checked)next.add(n);else next.delete(n);update(objects?(single&&next.size===1?[...next][0]:'['+[...next].join(', ')+']'):JSON.stringify([...next]))}}>{' '+n}</Choice>)}</>;
+ }else if(port.kind==='guides'){
+  let guides:{id:string;at:number}[]=[];try{guides=JSON.parse(value)}catch{}if(!Array.isArray(guides))guides=[];
   const emit=()=>update(JSON.stringify(guides));
-  guides.forEach((g,i)=>{const row=el('div','','guide-row');
-   const id=el('input');id.value=g.id;id.setAttribute('aria-label','Guide '+(i+1)+' ID');id.disabled=!opts.editable;id.onchange=()=>{g.id=id.value;emit()};
-   const pos=el('input');pos.type='number';pos.min='0';pos.max='1';pos.step='.01';pos.value=String(g.at);pos.setAttribute('aria-label','Guide '+g.id+' position');pos.disabled=!opts.editable;pos.onchange=()=>{g.at=Number(pos.value);emit()};
-   function move(increment:number){const j=i+increment;const a=guides[i],b=guides[j];guides[i]={...b,at:a.at};guides[j]={...a,at:b.at};emit()}
-   const up=button('↑',()=>move(-1));up.title='Move '+g.id+' earlier';up.disabled=!opts.editable||i===0;const down=button('↓',()=>move(1));down.title='Move '+g.id+' later';down.disabled=!opts.editable||i===guides.length-1;
-   const del=button('×',()=>{guides.splice(i,1);emit()});del.title='Remove guide '+g.id;del.disabled=!opts.editable||guides.length<=2;
-   row.append(id,pos,up,down,del);box.append(row);
-  });
-  const add=button('Add guide',()=>{let i=1;for(let j=2;j<guides.length;j++)if(guides[j].at-guides[j-1].at>guides[i].at-guides[i-1].at)i=j;let at=(guides[i].at+guides[i-1].at)/2,n=1;while(guides.some(g=>g.id==='guide'+n))n++;guides.splice(i,0,{id:'guide'+n,at});emit()});add.disabled=!opts.editable||guides.length<2;box.append(add);
+  const swap=(i:number,j:number)=>{const a=guides[i],b=guides[j];guides[i]={...b,at:a.at};guides[j]={...a,at:b.at};emit()};
+  body=<>{guides.map((g,i)=><div className="guide-row" key={g.id}><Field value={g.id} aria-label={'Guide '+(i+1)+' ID'} disabled={disabled} commit={s=>{g.id=s;emit()}}/><Field value={String(g.at)} type="number" min="0" max="1" step=".01" aria-label={'Guide '+g.id+' position'} disabled={disabled} commit={s=>{g.at=Number(s);emit()}}/><Action title={'Move '+g.id+' earlier'} disabled={disabled||i===0} onClick={()=>swap(i,i-1)}>↑</Action><Action title={'Move '+g.id+' later'} disabled={disabled||i===guides.length-1} onClick={()=>swap(i,i+1)}>↓</Action><Action title={'Remove guide '+g.id} disabled={disabled||guides.length<=2} onClick={()=>{guides.splice(i,1);emit()}}>×</Action></div>)}<Action disabled={disabled||guides.length<2} onClick={()=>{let i=1;for(let j=2;j<guides.length;j++)if(guides[j].at-guides[j-1].at>guides[i].at-guides[i-1].at)i=j;const at=(guides[i].at+guides[i-1].at)/2;let n=1;while(guides.some(g=>g.id==='guide'+n))n++;guides.splice(i,0,{id:'guide'+n,at});emit()}}>Add guide</Action></>;
  }else if(port.kind==='placements'){
-  let items:PageItem[]=[];try{items=JSON.parse(value)}catch{};if(!Array.isArray(items))items=[];
+  let items:PageItem[]=[];try{items=JSON.parse(value)}catch{}if(!Array.isArray(items))items=[];
   const emit=()=>update(JSON.stringify(items));
-  items.forEach((item,i)=>{const row=el('div','','placement-editor');row.classList.toggle('placement-selected',placementSelection===i);row.append(el('strong',item.type+' '+(item.ref??'')));
-   if(item.type==='text'){const input=el('input');input.value=item.text??'';input.setAttribute('aria-label','Placement '+(i+1)+' text');input.disabled=!opts.editable;input.onchange=()=>{item.text=input.value;emit()};row.append(input)}
-   else{const select=el('select');select.setAttribute('aria-label','Placement '+(i+1)+' reference');for(const [n,v] of Object.entries(model.values))if(v.kind===item.type){const o=el('option',n);o.value=n;select.append(o)}select.value=item.ref??'';select.disabled=!opts.editable;select.onchange=()=>{item.ref=select.value;emit()};row.append(select)}
-   const coords=el('div','','placement-coords');for(const key of ['x','y','w','h']as const){const input=el('input');input.type='number';input.step='0.01';input.value=String(item[key]);input.setAttribute('aria-label','Placement '+(i+1)+' '+key);input.disabled=!opts.editable;input.onchange=()=>{item[key]=Number(input.value);emit()};const lab=el('label',key);lab.append(input);coords.append(lab)}row.append(coords);
-   const remove=button('Remove placement '+(i+1),()=>{items.splice(i,1);emit()});remove.disabled=!opts.editable;row.append(remove);box.append(row)});
-  const actions=el('div','','portable-actions');for(const kind of ['view','table','text']as const){const ref=Object.entries(model.values).find(([,v])=>v.kind===kind)?.[0];const b=button('Add '+kind+' placement',()=>{items.push({type:kind,...(kind==='text'?{text:'Text'}:{ref}),x:.05,y:.05,w:.4,h:.3});emit()});b.disabled=!opts.editable||kind!=='text'&&!ref;actions.append(b)}box.append(actions);
+  body=<>{items.map((item,i)=><div key={i} className={'placement-editor'+(placementSelection===i?' placement-selected':'')}><strong>{item.type+' '+(item.ref??'')}</strong>{item.type==='text'?<Field aria-label={'Placement '+(i+1)+' text'} value={item.text??''} disabled={disabled} commit={s=>{item.text=s;emit()}}/>:<select aria-label={'Placement '+(i+1)+' reference'} value={item.ref??''} disabled={disabled} onChange={e=>{item.ref=e.target.value;emit()}}>{Object.entries(model.values).filter(([,v])=>v.kind===item.type).map(([n])=><option key={n} value={n}>{n}</option>)}</select>}<div className="placement-coords">{(['x','y','w','h'] as const).map(k=><label key={k}>{k}<Field type="number" step=".01" aria-label={'Placement '+(i+1)+' '+k} value={String(item[k])} disabled={disabled} commit={s=>{item[k]=Number(s);emit()}}/></label>)}</div><Action disabled={disabled} onClick={()=>{items.splice(i,1);emit()}}>Remove placement {i+1}</Action></div>)}<div className="portable-actions">{(['view','table','text'] as const).map(kind=>{const ref=Object.entries(model.values).find(([,v])=>v.kind===kind)?.[0];return <Action key={kind} disabled={disabled||kind!=='text'&&!ref} onClick={()=>{items.push({type:kind,...(kind==='text'?{text:'Text'}:{ref}),x:.05,y:.05,w:.4,h:.3});emit()}}>Add {kind} placement</Action>})}</div></>;
  }else if(port.options){
-  const select=el('select');select.setAttribute('aria-label',port.label);for(const option of port.options){const o=el('option',option);o.value=option;select.append(o)}try{select.value=JSON.parse(value)}catch{select.value=value}select.disabled=!opts.editable;select.onchange=()=>update(JSON.stringify(select.value));box.append(select)
+  let selected=value;try{selected=JSON.parse(value)}catch{}
+  body=<select aria-label={label} value={selected} disabled={disabled} onChange={e=>update(JSON.stringify(e.target.value))}>{port.options.map(o=><option key={o} value={o}>{o}</option>)}</select>;
  }else{
-  const input=el('input');input.setAttribute('aria-label',port.label);input.type=port.kind==='number'?'number':'text';input.step='any';
-  try{input.value=port.kind==='string'?JSON.parse(value):value}catch{input.value=value}
-  if(opts.mixed){input.value='';input.placeholder='Mixed'}input.disabled=!opts.editable;input.onchange=()=>{try{update(rawInput(port,input.value))}catch(e){status(String(e),true)}};box.append(input)
+  let shown=value;try{if(port.kind==='string')shown=JSON.parse(value)}catch{}
+  body=<Field aria-label={label} type={port.kind==='number'?'number':'text'} step="any" value={opts.mixed?'':shown} placeholder={opts.mixed?'Mixed':undefined} disabled={disabled} commit={s=>{try{update(rawInput(port,s))}catch(e){status(String(e),true)}}}/>;
  }
- return box
+ return <div className="portable-edit"><label>{port.label}</label>{body}</div>;
 }
 function followInput(name:string){const pick=pickForRef(name);choose(pick);if(!visibleRoots().includes(pick.name)){revealed.add(pick.name);render()}}
-function renderBatch(host:HTMLElement){
- const picks=selectedPicks(),defs=definitions(source());host.append(el('h2',picks.length+' selected'),el('p',picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', '),'quiet'));
- const sources=picks.map(p=>({p,cmd:descriptor(p.name),def:defs.get(p.name),member:memberFor(p)}));
- const section=el('div','','portable-edit');section.append(el('div','Common editable inputs','caps'));host.append(section);
+function batchInspector(){
+ const picks=selectedPicks(),defs=definitions(source()),sources=picks.map(p=>({p,cmd:descriptor(p.name),def:defs.get(p.name),member:memberFor(p)}));const fields:ReactNode[]=[];
  if(sources.every(x=>x.member&&x.p.member&&keyPath(x.p.member).length===1&&x.cmd?.memberOverride)){
-   const target=sources[0].cmd!.memberOverride!;
-   if(sources.every(x=>x.cmd!.memberOverride!.property===target.property&&x.def?.args[x.cmd!.memberOverride!.argument]?.literal&&typeof x.def.args[x.cmd!.memberOverride!.argument].literal==='object')){
-    const values=sources.map(x=>x.member!.properties[target.property]);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',target.label);field.value=values.every(v=>v===values[0])?String(values[0]):'';field.placeholder='Mixed';field.disabled=!ready||busy;
-    field.onchange=()=>{try{if(!field.value.trim())return;let next=source();for(const x of sources)next=overrideMember(next,x.p.name,x.cmd!.memberOverride!.argument,x.member!.id,Number(field.value));void commit(next,selection)}catch(e){status(String(e),true)}};
-    section.append(el('label',target.label),field);return
-   }
+  const target=sources[0].cmd!.memberOverride!;
+  if(sources.every(x=>x.cmd!.memberOverride!.property===target.property&&x.def?.args[x.cmd!.memberOverride!.argument]?.literal&&typeof x.def.args[x.cmd!.memberOverride!.argument].literal==='object')){
+   const values=sources.map(x=>x.member!.properties[target.property]);
+   fields.push(<div key="override"><label>{target.label}</label><Field type="number" step="any" aria-label={target.label} value={values.every(v=>v===values[0])?String(values[0]):''} placeholder="Mixed" disabled={!ready||busy} commit={s=>{try{if(!s.trim())return;let next=source();for(const x of sources)next=overrideMember(next,x.p.name,x.cmd!.memberOverride!.argument,x.member!.id,Number(s));void commit(next,selection)}catch(e){status(String(e),true)}}}/></div>);
+  }
  }
- if(sources.some(x=>x.p.member||!x.cmd||!x.def)){section.append(el('p','No common supported inputs.','quiet'));return}
- const first=sources[0];for(const [i,p] of first.cmd!.ports.entries()){
-  if(!['number','string','reference'].includes(p.kind)||p.options)continue;
-  const matched=sources.map(x=>{const j=x.cmd!.ports.findIndex(q=>q.label===p.label&&q.kind===p.kind&&!q.options&&JSON.stringify(q.accept??[])===JSON.stringify(p.accept??[]));return {name:x.p.name,index:j,arg:x.def!.args[j]}});
-  if(matched.some(x=>!x.arg?.editable||(p.kind==='reference'?!x.arg.ref:x.arg.literal===undefined||typeof x.arg.literal!==p.kind)))continue;
-  const mixed=matched.some(x=>x.arg.text!==matched[0].arg.text);
-  section.append(inputControl(p,matched[0].arg.text,text=>{try{let next=source();for(const x of matched)next=editArgument(next,x.name,x.index,text);void commit(next,selection)}catch(e){status(String(e),true)}},{editable:ready&&!busy,pick:()=>{},mixed,batch:true}));
+ if(!fields.length&&!sources.some(x=>x.p.member||!x.cmd||!x.def)){
+  for(const p of sources[0].cmd!.ports){
+   if(!['number','string','reference'].includes(p.kind)||p.options)continue;
+   const matched=sources.map(x=>{const j=x.cmd!.ports.findIndex(q=>q.label===p.label&&q.kind===p.kind&&!q.options&&JSON.stringify(q.accept??[])===JSON.stringify(p.accept??[]));return {name:x.p.name,index:j,arg:x.def!.args[j]}});
+   if(matched.some(x=>!x.arg?.editable||(p.kind==='reference'?!x.arg.ref:x.arg.literal===undefined||typeof x.arg.literal!==p.kind)))continue;
+   fields.push(<Fragment key={p.label}>{inputControl(p,matched[0].arg.text,text=>{try{let next=source();for(const x of matched)next=editArgument(next,x.name,x.index,text);void commit(next,selection)}catch(e){status(String(e),true)}},{editable:ready&&!busy,pick:()=>{},mixed:matched.some(x=>x.arg.text!==matched[0].arg.text),batch:true})}</Fragment>);
+  }
  }
- if(section.children.length===1)section.append(el('p','No common supported inputs.','quiet'));
+ return <><h2>{picks.length} selected</h2><p className="quiet">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="portable-edit"><div className="caps">Common editable inputs</div>{fields.length?fields:<p className="quiet">No common supported inputs.</p>}</div></>
+}
+function inspectorContent(){
+ if(draft){const d=draft;return <div id="command-form" key={d.descriptor.name}><h2>{d.descriptor.label}</h2><label>Name</label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render();queuePreview()},{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="portable-actions"><Action className="primary" onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(multi.length)return batchInspector();
+ const v=current(selection.name);if(!v)return <p className="quiet">Select geometry or a definition to inspect its inputs.</p>;
+ const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[],children=(member??v).members??[],showOutput=!!member||!!selection.output;
+ const address=refForPick(selection)??selection.name;
+ const producer=member?Object.entries(model.values).find(([n,val])=>n!==selection.name&&memberEntries(val).some(e=>e.member===member)):undefined;
+ const producerEntry=producer?memberEntries(producer[1]).find(e=>e.member===member):undefined;
+ const literal=def&&!def.callee&&isRowRecord(def.value.literal)?def.value.literal:undefined;
+ const table=!member?(literal??rowRecordFromValue(v)):undefined;
+ const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);
+ const properties=member?.properties??v.properties??{}, normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+ const override=cmd?.memberOverride;
+ const disabled=!ready||busy;
+ return <Fragment key={pickKey(selection)+':'+String(selection.output)}>
+ <h2>{member?member.id:selection.name}</h2><p className="quiet">{shapeLabel(member??v)}</p>
+ {showOutput?<><code className="output-address">{address}</code><Action onClick={()=>choose({name:selection.name})}>{def?.callee?'Inputs: '+selection.name+' = '+def.callee+'()':'Inspect '+selection.name}</Action>{path.length>1&&<Action onClick={()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})}>Parent output</Action>}{graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}{member&&hasGeometry(member)&&<div className="output-visible"><Choice name={'Show '+address+' in view'} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==='page'} onChange={show=>toggleVisibility(selection,show)}> Visible in view</Choice></div>}</>:def?.callee&&<code className="output-address">{selection.name+' = '+def.callee+'(…) '}</code>}
+ {producer&&producerEntry&&<Action onClick={()=>choose({name:producer[0],member:pathKey(producerEntry.path)})}>Follow {producer[0]}</Action>}
+ {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
+ {table&&<><div className="caps">Data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
+ {def&&cmd&&<>{!member&&<><div className="caps">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="quiet">Displayed objects: use Explorer visibility checkboxes.</p>;const editable=!disabled&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!editable&&<><small className="quiet">Computed or unsupported expression · read-only</small>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
+ {member&&path.length===1&&override&&<div className="portable-edit"><label>{override.label}</label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled||!def.args[override.argument]?.literal||typeof def.args[override.argument].literal!=='object'||Array.isArray(def.args[override.argument].literal)} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
+ {handles().map((h,i)=><Action key={i} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}</>}
+ {!member&&consumers.length>0&&<><div className="caps">Used by</div>{consumers.map(n=><Action key={n} onClick={()=>choose({name:n})}>{n}</Action>)}</>}
+ {member?.source&&<p className="quiet">Source member: {member.source}</p>}
+ <details className="results" open={showOutput||children.length>0}><summary>Output · {shapeLabel(member??v)}</summary>
+ {Object.entries(properties).filter(([k,val])=>!cmd?.ports.some((p,i)=>normalized(p.label)===normalized(k)&&def?.args[i]?.literal===val)).map(([k,val])=><div key={k} className="readout"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
+ {children.length?<ChildList items={children.map(c=>({id:c.id,label:typeof c.access==='number'?'['+c.access+']':c.id,kind:shapeLabel(c),ref:refForPick({name:selection.name,member:pathKey([...path,c.id])})}))} onChoose={id=>choose({name:selection.name,member:pathKey([...path,id])})}/>:!showOutput&&def?.callee&&<Action onClick={()=>choose({name:selection.name,output:true})}>Inspect output</Action>}
+ </details><div className="portable-actions">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div></Fragment>
 }
 function renderInspector(){
- const inspector=$('#inspect');inspector.replaceChildren(el('div',draft?'Creating':'Inspector','caps'));
- if(draft){const d=draft;const form=el('div');form.id='command-form';form.append(el('h2',d.descriptor.label));
- const name=el('input');name.setAttribute('aria-label','Object name');name.value=d.name;name.onchange=()=>{d.name=name.value;preview=undefined;queuePreview()};form.append(el('label','Name'),name);
- d.descriptor.ports.forEach((p,i)=>form.append(inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render();queuePreview()},{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})));
- const actions=el('div','','portable-actions');actions.append(button('Apply',()=>void applyDraft(),'primary'),button('Cancel',cancel));form.append(actions);inspector.append(form);return
- }
- if(multi.length){renderBatch(inspector);return}
- const v=current(selection.name);if(!v){inspector.append(el('p','Select geometry or a definition to inspect its inputs.','quiet'));return;}const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name);
- const path=selection.member?keyPath(selection.member):[],children=(member??v).members??[];
- inspector.append(el('h2',member?member.id:selection.name),el('p',shapeLabel(member??v),'quiet'));
- if(member||selection.output){
-  inspector.append(el('code',refForPick(selection)??selection.name,'output-address'));
-  if(def?.callee)inspector.append(button('Inputs: '+selection.name+' = '+def.callee+'()',()=>choose({name:selection.name})));
-  else inspector.append(button('Inspect '+selection.name,()=>choose({name:selection.name})));
-  if(path.length>1)inspector.append(button('Parent output',()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})));
-  if(graphActive){const selectedRef=references.pick(selection);if(selectedRef)inspector.append(button('Use as graph output',()=>{graphOutput=selectedRef;graphWire=undefined;renderGraphPanel()}))}
-  if(member&&hasGeometry(member)){const eye=el('input');eye.type='checkbox';eye.checked=visibleAt(actualVisibleRules(),selection);eye.setAttribute('aria-label','Show '+refForPick(selection)+' in view');eye.disabled=!ready||busy||current(representation)?.kind==='page';eye.onchange=()=>void toggleVisibility(selection,eye.checked);const lab=el('label',' Visible in view','output-visible');lab.prepend(eye);inspector.append(lab)}
- }else if(def?.callee)inspector.append(el('code',selection.name+' = '+def.callee+'(…)','output-address'));
- if(member){const producer=Object.entries(model.values).find(([n,val])=>n!==selection.name&&memberEntries(val).some(e=>e.member===member));if(producer){const entry=memberEntries(producer[1]).find(e=>e.member===member)!;inspector.append(button('Follow '+producer[0],()=>choose({name:producer[0],member:pathKey(entry.path)})))}}
-  if(def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'){
-  const input=el('input');input.setAttribute('aria-label','Value');input.value=String(def.value.literal);input.disabled=!ready;
-  input.onchange=()=>{try{const value=v.kind==='number'?Number(input.value):v.kind==='boolean'?input.value==='true':input.value;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}};inspector.append(input);
- }
- if(!member){const literal=def&&!def.callee&&isRowRecord(def.value.literal)?def.value.literal:undefined;const table=literal??rowRecordFromValue(v);if(table)inspector.append(el('div','Data','caps'),recordTable(table,!!literal&&ready&&!busy,async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)},message=>status(message,true)))}
- if(def&&cmd){if(!member){inspector.append(el('div','Inputs · '+cmd.label,'caps'));
- cmd.ports.forEach((p,i)=>{const a=def.args[i];if(!a)return;
- if(v.kind==='view'&&p.kind==='references'){inspector.append(el('p','Displayed objects: use Explorer visibility checkboxes.','quiet'));return;}
- const editable=ready&&!busy&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);
- inspector.append(inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,v=>{try{void commit(editArgument(source(),selection.name,i,v),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined}));if(!editable){inspector.append(el('small','Computed or unsupported expression · read-only','quiet'));if(a.ref&&current(a.ref)&&p.kind!=='reference')inspector.append(button('Follow '+p.label,()=>followInput(a.ref!)))}});
- }
- const override=cmd.memberOverride;if(member&&path.length===1&&override){const a=def.args[override.argument],allowed=ready&&!busy&&!!a?.literal&&typeof a.literal==='object'&&!Array.isArray(a.literal);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',override.label);field.value=String(member.properties[override.property]??'');field.disabled=!allowed;
- const onChange=()=>{if(!field.value.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(field.value)),selection)}catch(e){status(String(e),true)}};field.onchange=onChange;const section=el('div','','portable-edit');section.append(el('label',override.label),field,button('Clear override',()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}));inspector.append(section)}
- handles().forEach((h,i)=>{const b=button(movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label,()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()});b.disabled=!ready;inspector.append(b)})
- }
- const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);if(!member&&consumers.length){inspector.append(el('div','Used by','caps'));for(const n of consumers)inspector.append(button(n,()=>choose({name:n})))}
- if(member?.source)inspector.append(el('p','Source member: '+member.source,'quiet'));
- const properties=member?.properties??v.properties??{};const result=el('details','','results');result.open=!!member||!!selection.output||children.length>0;result.append(el('summary','Output · '+shapeLabel(member??v)));
- const normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
- for(const [k,val] of Object.entries(properties)){if(cmd?.ports.some((p,i)=>normalized(p.label)===normalized(k)&&def?.args[i]?.literal===val))continue;
- const row=el('div','','readout');row.append(el('strong',k+' '),el('span',typeof val==='object'?JSON.stringify(val):String(val)));result.append(row)}
- if(children.length){
-  const toggle=button('Choose child',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)search.focus()},'output-child-toggle');toggle.setAttribute('aria-expanded','false');result.append(toggle);
-  const menu=el('div','','child-list');menu.hidden=true;const search=el('input');search.placeholder='Filter children';search.setAttribute('aria-label','Filter children');const list=el('div','','child-options');let limit=80;
-  const update=()=>{const q=search.value.trim().toLowerCase(),matches=children.filter(c=>(c.id+' '+c.kind+' '+(refForPick({name:selection.name,member:pathKey([...path,c.id])})??'')).toLowerCase().includes(q));list.replaceChildren(...matches.slice(0,limit).map(c=>{const b=button(typeof c.access==='number'?'['+c.access+']':c.id,()=>choose({name:selection.name,member:pathKey([...path,c.id])}));b.setAttribute('aria-label',c.id);b.dataset.ref=refForPick({name:selection.name,member:pathKey([...path,c.id])});b.append(el('span',shapeLabel(c),'kind'));return b}));if(matches.length>limit)list.append(button('Show more ('+(matches.length-limit)+')',()=>{limit+=80;update()}))};
-  search.oninput=()=>{limit=80;update()};update();menu.append(search,list);result.append(menu)
- }else if(!member&&!selection.output&&def?.callee)result.append(button('Inspect output',()=>choose({name:selection.name,output:true})));
- inspector.append(result);
- const actions=el('div','','portable-actions');if(v.kind==='view'||v.kind==='page')actions.append(button('Open '+v.kind,()=>openRepresentation(selection.name)));inspector.append(actions)
-
+ renderRegion($('#inspect'),<><div className="caps">{draft?'Creating':'Inspector'}</div><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)}>{inspectorContent()}</Fragment></>);
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
@@ -370,7 +325,7 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
   const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=focus?.target.name===name?'target':focus?.roles.get(name),visible=visibleAt(rules,p);
    return {name,kind:value.kind,callee:defs.get(name)?.callee,shape:shapeLabel(value),selected,role,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!ready||busy||current(representation)?.kind==='page',
-    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>{choose(p);activeHandle=0;movePoint=true;render()},onVisibility:show=>{try{void (selected?toggleVisibilityMany(chosen.map(q=>({name:q.name})),show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
+    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>{choose(p);activeHandle=0;movePoint=true;render()},onVisibility:async show=>{try{await (selected?toggleVisibilityMany(chosen.map(q=>({name:q.name})),show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
   const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length)groups.push({name:'Data and calls',rows:rest.map(row)});
