@@ -975,6 +975,25 @@
       "category": "Development tools",
       "createdAt": "2026-11-30T13:42:48Z",
       "appId": "0049"
+    },
+    {
+      "folder": "2612221853_dependency-navigation-lab",
+      "type": "compiled",
+      "publish": true,
+      "title": "Dependency Navigation Lab",
+      "description": "Navigate computational depth and trace editable geometry in 3D.",
+      "category": "CAD",
+      "icon": "git-branch",
+      "createdAt": "2026-12-22T18:53:19Z",
+      "updatedAt": "2026-12-22T19:52:44Z",
+      "status": "Prototype",
+      "tags": [
+        "Computational design",
+        "Three.js",
+        "TypeScript"
+      ],
+      "appId": "0050",
+      "path": "apps/261222_dependency-navigation-lab"
     }
   ],
   "externalApps": []

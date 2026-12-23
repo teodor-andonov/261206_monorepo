@@ -1,0 +1,364 @@
+import {point,line,rail,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+export {point,line,rail,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
+
+type Vector=Value&{kind:'vector';p:V};
+export function vector(x:number,y:number,z:number):Vector{
+ const p:V=[x,y,z];if(!p.every(Number.isFinite)||length(p)<1e-8)throw Error('Direction must be nonzero');
+ return {kind:'vector',p,geometry:[{type:'line',points:[[0,0,0],p]}],properties:{x,y,z}};
+}
+export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
+ if(!Number.isFinite(distance)||distance<=0)throw Error('Positive length required');
+ const result=line(origin,point(...add(origin.p,mul(unit(direction.p),distance))));
+ return {...result,properties:{...result.properties,method:'vector line',distance}};
+}
+// General subdivision consumes any compatible sampled surface.
+type NamedGuide=Guide&{primary?:boolean};
+type GuideValue=Value&{guide:NamedGuide};
+type GuideSet=Value&{guides:NamedGuide[]};
+type Edge={id:string;a:V;b:V;axis:'vertical'|'cross';primary:boolean;normal:V};
+type GuideGrid=Grid&{edges:Edge[];surface:Loft;bays:NamedGuide[];divisions:NamedGuide[]};
+function guide(kind:string,id:string,at:number,primary=0):GuideValue{
+ if(!id||id.includes('/')||!Number.isFinite(at)||at<0||at>1||![0,1].includes(primary))throw Error('Use a unique guide ID, position 0 to 1, and primary 0 or 1.');
+ return {kind,guide:{id,at,primary:!!primary},properties:{id,at,primary:!!primary}};
+}
+export const bayGuide=(id:string,at:number,primary=0)=>guide('bayGuide',id,at,primary);
+export const divisionGuide=(id:string,at:number)=>guide('divisionGuide',id,at);
+function guideSet(kind:string,items:GuideValue[]):GuideSet{
+ const guides=items.map(g=>g.guide);
+ if(guides.length<2||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>i&&g.at<=guides[i-1].at))throw Error('Use at least two distinct guide IDs and positions.');
+ return {kind,guides,properties:{count:guides.length,guides}};
+}
+export const bayGuides=(items:GuideValue[])=>guideSet('baySet',items);
+export const divisionGuides=(items:GuideValue[])=>guideSet('divisionSet',items);
+// Stress fixture uses compact generated guide sets; no thousands of authored definitions.
+export function uniformGuides(axis:'bay'|'division',count:number){if(!Number.isInteger(count)||count<1||count>120)throw Error('Use 1–120 divisions');const items=Array.from({length:count+1},(_,i)=>axis==='bay'?bayGuide('b'+i,i/count):divisionGuide('d'+i,i/count));return axis==='bay'?bayGuides(items):divisionGuides(items)}
+function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGrid{
+ const members:Cell[]=[],edges=new Map<string,Edge>();
+ function edge(id:string,a:V,b:V,axis:Edge['axis'],primary:boolean,normal:V){if(!edges.has(id))edges.set(id,{id,a,b,axis,primary,normal})}
+ for(let j=1;j<divisions.length;j++)for(let i=1;i<bays.length;i++){
+  const a=bays[i-1],b=bays[i],c=divisions[j-1],d=divisions[j];
+  const corners:Quad=[onLoft(surface,a.at,c.at),onLoft(surface,b.at,c.at),onLoft(surface,b.at,d.at),onLoft(surface,a.at,d.at)];
+  const normal=unit(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));
+  const id='F/'+[a.id,b.id,c.id,d.id].join('/');
+  members.push({kind:'cell',id,corners,normal,provenance:{cellId:id,guideIds:[a.id,b.id,c.id,d.id]},geometry:[{type:'quad',points:corners,opacity:.22}],properties:{u:(a.at+b.at)/2,v:(c.at+d.at)/2,width:length(sub(corners[1],corners[0]))}});
+  edge('U/'+[a.id,c.id,a.id,d.id].join('/'),corners[0],corners[3],'vertical',!!a.primary,normal);
+  edge('U/'+[b.id,c.id,b.id,d.id].join('/'),corners[1],corners[2],'vertical',!!b.primary,normal);
+  edge('W/'+[a.id,c.id,b.id,c.id].join('/'),corners[0],corners[1],'cross',false,normal);
+  edge('W/'+[a.id,d.id,b.id,d.id].join('/'),corners[3],corners[2],'cross',false,normal);
+ }
+ return {kind:'collection',members,surface,bays,divisions,edges:[...edges.values()],properties:{count:members.length,edges:edges.size}};
+}
+export function guideGrid(surface:Loft,bays:GuideSet,divisions:GuideSet){return makeGrid(surface,bays.guides,divisions.guides)}
+export function subdivide(surface:Loft,columns:number,rows:number){
+ if(!Number.isInteger(columns)||!Number.isInteger(rows)||columns<1||rows<1||columns>40||rows>24)throw Error('Use 1–40 columns and 1–24 rows.');
+ return makeGrid(surface,Array.from({length:columns+1},(_,i)=>({id:'b'+i,at:i/columns})),Array.from({length:rows+1},(_,i)=>({id:'d'+i,at:i/rows})));
+}
+type Field=Value&{kind:'field';attractor?:V;radius?:number;near:number;far:number};
+export function gradientField(near:number,far:number):Field{
+ if(![near,far].every(x=>Number.isFinite(x)&&x>=0))throw Error('Depth must be nonnegative');
+ return {kind:'field',near,far,properties:{mode:'gradient',near,far}};
+}
+export function distanceField(attractor:Point,radius:number,near:number,far:number):Field{
+ if(!Number.isFinite(radius)||radius<=0)throw Error('Radius must be positive');
+ return {...gradientField(near,far),attractor:attractor.p,radius,properties:{mode:'distance',radius,near,far}};
+}
+const center=(q:Quad)=>mul(q.reduce((a,b)=>add(a,b),[0,0,0] as V),.25);
+export function blendColor(a:number,b:number,t:number){return [16,8,0].reduce((c,shift)=>c|(Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t)<<shift),0)}
+export function panelize(cells:Grid,field:Field|number):Value{
+ const members=cells.members.map(c=>{
+  const t=typeof field==='number'?0:field.attractor?Math.min(1,length(sub(center(c.corners),field.attractor))/field.radius!):Number(c.properties.u??0);
+  const depth=typeof field==='number'?field:field.near+(field.far-field.near)*t;
+  const color=typeof field==='number'?0x78abc9:blendColor(0xf8b65b,0x3b72b6,t);
+  const q=c.corners.map(p=>add(center(c.corners),mul(sub(p,center(c.corners)),.95))) as Quad;
+  return {id:c.id,kind:'panel',source:c.id,provenance:c.provenance,properties:{depthMm:depth*1000,fieldValue:t,color},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),color)};
+ });
+ return {kind:'collection',members,properties:{count:members.length}};
+}
+const ref=(label:string,...accept:string[]):Port=>({label,kind:'reference',accept});
+const num=(label:string,value=0):Port=>({label,kind:'number',default:value});
+const str=(label:string,value:string,options?:string[]):Port=>({label,kind:'string',default:value,options});
+export const extraGeometryCommands:Command[]=[
+ {name:'vector',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
+ {name:'vectorLine',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
+ {name:'subdivide',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
+ {name:'bayGuide',label:'Bay guide',category:'Collections',ports:[str('Guide ID','bay'),num('Position',.5),num('Primary (0 or 1)',0)]},
+ {name:'divisionGuide',label:'Division guide',category:'Collections',ports:[str('Guide ID','division'),num('Position',.5)]},
+ {name:'bayGuides',label:'Bay guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['bayGuide'],default:[]}]},
+ {name:'divisionGuides',label:'Division guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['divisionGuide'],default:[]}]},
+ {name:'guideGrid',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay guides','baySet'),ref('Division guides','divisionSet')]},
+ {name:'distanceField',label:'Distance field',category:'Data / Analysis',ports:[ref('Attractor','point'),num('Radius',5),num('Near depth',.08),num('Far depth',.55)]},
+ {name:'gradientField',label:'Local U gradient',category:'Data / Analysis',ports:[num('Start depth',.08),num('End depth',.55)]},
+ {name:'panelize',label:'Panels from field',category:'Collections',ports:[ref('Cells','collection'),ref('Depth field','field')]}
+];
+export type {GuideGrid,Edge};
+
+export const geometryCommands:Command[]=[
+ {name:'point',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
+ {name:'line',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
+ {name:'rail',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control',mode:'point',argument:1},{label:'Move end',mode:'point',argument:2}]},
+ {name:'planeFromPoints',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
+ {name:'plane',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
+ {name:'intersection',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
+ {name:'loft',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
+ {name:'grid',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
+];
+
+export const representationCommands:Command[]=[
+ {name:'camera',label:'Camera',category:'Views / Pages',ports:[{label:'Preset',kind:'string',default:'axon',options:['front','axon']}]},
+ {name:'view',label:'View',category:'Views / Pages',ports:[{label:'Displayed objects',kind:'references',default:[]},{label:'Camera',kind:'reference',accept:['camera']},{label:'Display color overrides',kind:'json',default:{}}]},
+ {name:'page',label:'Page',category:'Views / Pages',ports:[{label:'Title',kind:'string',default:'Untitled page'},{label:'Placements',kind:'placements',default:[]}]}
+];
+
+// This belongs to the project, not the application. Edit or replace it freely.
+export function depthRule(_cell:Cell,defaultMm:number){return defaultMm}
+export function makePanels(cells:Grid,defaultMm:number,overrides:Record<string,number>):Value{
+ const keys=new Set(cells.members.map(c=>c.id));
+ const missing=Object.keys(overrides).filter(k=>!keys.has(k));
+ return {kind:'collection',properties:{count:cells.members.length,unresolved:missing},members:cells.members.map(cell=>{
+   const depthMm=overrides[cell.id]??depthRule(cell,defaultMm);
+   const width=length(sub(cell.corners[1],cell.corners[0]));
+   return {id:cell.id,source:cell.id,kind:'panel',properties:{depthMm,width,material:'blue glass'},geometry:extrudeQuad(cell.corners,cell.normal,depthMm/1000,0x78abc9)};
+ })};
+}
+export function summarizePanels(panels:Value,thresholdMm:number):Value{
+ const rows=(panels.members??[]).map(p=>({id:p.id,depthMm:Number(p.properties.depthMm),width:Number(p.properties.width),aboveThreshold:Number(p.properties.depthMm)>thresholdMm}));
+ return {kind:'table',properties:{rows,thresholdMm,totalDepthMm:rows.reduce((s,p)=>s+p.depthMm,0),count:rows.length}};
+}
+// Optional UI descriptors; the recipe evaluates without these.
+export const panelCommands:Command[]=[
+ {name:'makePanels',label:'Build panels',category:'Project recipes',ports:[{label:'Cells',kind:'reference',accept:['collection']},{label:'Default depth (mm)',kind:'number',default:200},{label:'Depth overrides',kind:'json',default:{}}],memberOverride:{argument:2,property:'depthMm',label:'Depth override (mm)'}},
+ {name:'summarizePanels',label:'Panel analysis',category:'Data / Analysis',ports:[{label:'Panel collection',kind:'reference',accept:['collection']},{label:'Threshold (mm)',kind:'number',default:250}]}
+];
+
+// Project-level façade functions; this module can be replaced without changing the application.
+export function facade(width:number,height:number,bow:number,x:number,y:number):Loft{
+ if(width<=0||height<=0)throw Error('Positive façade dimensions required');
+ const bottom=rail(point(x-width/2,y,0),point(x,y-2*bow,0),point(x+width/2,y,0));
+ const top=rail(point(x-width/2,y,height),point(x,y-2*bow,height),point(x+width/2,y,height));
+ return loft(bottom,top);
+}
+type Selection=Value&{grid:GuideGrid;ids:string[]};
+function members(kind:string,grid:GuideGrid,ids:string[]):Selection{
+ const valid=new Set(kind==='faceSet'?grid.members.map(c=>c.id):grid.edges.filter(e=>e.axis==='vertical').map(e=>e.id));
+ return {kind,grid,ids:ids.filter(id=>valid.has(id)),properties:{ids:ids.filter(id=>valid.has(id)),unresolved:ids.filter(id=>!valid.has(id))}};
+}
+export const opaqueFaces=(grid:GuideGrid,ids:string[])=>members('faceSet',grid,ids);
+export const pickEdges=(grid:GuideGrid,ids:string[])=>members('edgeSet',grid,ids);
+export function edgeRule(grid:GuideGrid,rule:string):Selection{
+ if(!['none','primary','all'].includes(rule))throw Error('Choose none, primary or all.');
+ return members('edgeSet',grid,grid.edges.filter(e=>e.axis==='vertical'&&(rule==='all'||rule==='primary'&&e.primary)).map(e=>e.id));
+}
+const makeCollection=(members:Member[]):Value=>({kind:'collection',members,properties:{count:members.length}});
+const recipeCenter=(q:Quad)=>mul(q.reduce((s,p)=>add(s,p),[0,0,0] as V),.25);
+export function glazing(selection:Selection):Value{
+ return makeCollection(selection.grid.members.map(c=>{
+  const opaque=selection.ids.includes(c.id),q=c.corners.map(p=>add(recipeCenter(c.corners),mul(sub(p,recipeCenter(c.corners)),.992))) as Quad;
+  return {id:'panel/'+c.id,source:c.id,kind:'panel',properties:{material:opaque?'opaque':'glazed'},geometry:[{type:'quad',points:q,color:opaque?0xd5c6a8:0x89b6c6}]};
+ }));
+}
+function bar(e:Edge,width:number,depth:number,offset:number,color:number,trim=0):Primitive[]{
+ const axis=unit(sub(e.b,e.a)),side=unit(cross(axis,e.normal)),normal=unit(cross(side,axis));
+ const a=add(e.a,add(mul(axis,Math.min(length(sub(e.b,e.a))*.4,trim)),mul(normal,offset)));
+ const b=add(e.b,add(mul(axis,-Math.min(length(sub(e.b,e.a))*.4,trim)),mul(normal,offset)));
+ const q:Quad=[add(a,mul(side,-width/2)),add(b,mul(side,-width/2)),add(b,mul(side,width/2)),add(a,mul(side,width/2))];
+ return extrudeQuad(q,normal,depth,color);
+}
+function size(n:number){if(!Number.isFinite(n)||n<=0||n>2)throw Error('Use a positive dimension no greater than 2 metres.');return n}
+export function framing(grid:GuideGrid,width:number):Value{
+ size(width);return makeCollection(grid.edges.map(e=>{const kind=e.axis==='vertical'?'mullion':'transom';return {id:kind+'/'+e.id,source:e.id,kind,properties:{width,material:'metal'},geometry:bar(e,width,width*1.55,-width*1.1,0x546276,kind==='transom'?width/2:0)}}));
+}
+export function fins(selection:Selection,depth:number):Value{
+ size(depth);return makeCollection(selection.grid.edges.filter(e=>selection.ids.includes(e.id)).map(e=>({id:'fin/'+e.id,source:e.id,kind:'fin',properties:{depth,material:'metal'},geometry:bar(e,.032,depth,.012,0xb4602d)})));
+}
+export function capping(grid:GuideGrid,width:number):Value{
+ size(width);const edges=grid.edges.filter(e=>e.axis==='cross'&&e.id.endsWith('/'+grid.divisions.at(-1)!.id));
+ return makeCollection([{id:'cap/top',kind:'cap',properties:{width,material:'metal'},geometry:edges.flatMap(e=>bar(e,width,width*.3,width*.15,0x353c48))}]);
+}
+export function assemble(...parts:Value[]):Value{
+ const result=new Map<string,Member>();for(const part of parts)for(const member of part.members??[])result.set(member.id,member);
+ return makeCollection([...result.values()]);
+}
+export function measureFlatness(panels:Value):Value{
+ const rows=memberEntries(panels).filter(({member})=>member.kind==='panel'&&member.properties.material==='glazed').map(({member,path})=>{
+  const q=member.geometry.find(p=>p.type==='quad')?.points as Quad|undefined;return {id:path.join('/'),flatnessMm:q?cornerFlatness(q):null};
+ });
+ return {kind:'table',properties:{rows,count:rows.length}};
+}
+export function assessFlatness(measurements:Value,thresholdMm:number):Value{
+ if(!Number.isFinite(thresholdMm)||thresholdMm<0)throw Error('Nonnegative threshold required');
+ const rows=(measurements.properties?.rows as {id:string;flatnessMm:number|null}[]).map(r=>({...r,aboveThreshold:r.flatnessMm!==null&&r.flatnessMm>thresholdMm}));
+ return {kind:'table',properties:{rows,thresholdMm,count:rows.length,flagged:rows.filter(r=>r.aboveThreshold).length}};
+}
+export function studyView(assemblyName:string,assessment:Value,camera:Camera,colors:string):Value{
+ if(!['material','flatness'].includes(colors))throw Error('Choose material or flatness.');
+ const rows=assessment.properties?.rows as {id:string;flatnessMm:number|null;aboveThreshold:boolean}[];
+ return view([assemblyName],camera,colors==='flatness'?Object.fromEntries(rows.map(r=>[assemblyName+'/'+r.id,r.flatnessMm===null?0xaf85c7:r.aboveThreshold?0xe47745:0x4e9e95])):{});
+}
+type Placement=Value&{item:PageItem};
+export function viewPlacement(name:string,x:number,y:number,w:number,h:number):Placement{
+ const item:PageItem={type:'view',ref:name,x,y,w,h};page('',[item]);return {kind:'placement',item,properties:{...item}};
+}
+export function reviewPage(a:Placement,b:Placement,tableName:string,title:string):Value{
+ return page(title,[a.item,b.item,{type:'table',ref:tableName,x:.04,y:.61,w:.92,h:.34}]);
+}
+const recipeRef=(label:string,...accept:string[]):Port=>({label,kind:'reference',accept});
+const recipeNum=(label:string,value:number):Port=>({label,kind:'number',default:value});
+const recipeStr=(label:string,value:string,options?:string[]):Port=>({label,kind:'string',default:value,options});
+const arr=(label:string):Port=>({label,kind:'json',default:[]});
+export const facadeCommands:Command[]=[
+ {name:'facade',label:'Curved façade surface',category:'Project recipes',ports:[recipeNum('Width',6),recipeNum('Height',3.6),recipeNum('Bow',1.2),recipeNum('X',0),recipeNum('Y',7)]},
+ {name:'opaqueFaces',label:'Opaque face assignments',category:'Project recipes',ports:[recipeRef('Grid','collection'),arr('Face IDs')]},
+ {name:'pickEdges',label:'Picked fin edges',category:'Project recipes',ports:[recipeRef('Grid','collection'),arr('Edge IDs')]},
+ {name:'edgeRule',label:'Rule-based fin edges',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeStr('Rule','primary',['none','primary','all'])]},
+ {name:'glazing',label:'Glazed and opaque panels',category:'Project recipes',ports:[recipeRef('Assignments','faceSet')]},
+ {name:'framing',label:'Mullions and transoms',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Member width',.075)]},
+ {name:'fins',label:'Fins along edges',category:'Project recipes',ports:[recipeRef('Edges','edgeSet'),recipeNum('Fin depth',.35)]},
+ {name:'capping',label:'Continuous top capping',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Cap width',.22)]},
+ {name:'assemble',label:'Collect façade parts',category:'Project recipes',ports:[recipeRef('First parts','collection'),recipeRef('Second parts','collection')]},
+ {name:'measureFlatness',label:'Measure glazing flatness',category:'Data / Analysis',ports:[recipeRef('Panels','collection')]},
+ {name:'assessFlatness',label:'Assess glazing flatness',category:'Data / Analysis',ports:[recipeRef('Measurements','table'),recipeNum('Cutoff (mm)',24)]},
+ {name:'studyView',label:'Analysis view',category:'Views / Pages',ports:[recipeStr('Assembly name','assembly'),recipeRef('Assessment','table'),recipeRef('Camera','camera'),recipeStr('Colors','flatness',['material','flatness'])]},
+ {name:'viewPlacement',label:'Place view on page',category:'Views / Pages',ports:[recipeStr('View name','facadeView'),recipeNum('Left',.04),recipeNum('Top',.06),recipeNum('Width',.43),recipeNum('Height',.48)]},
+ {name:'reviewPage',label:'Compose review page',category:'Views / Pages',ports:[recipeRef('First placement','placement'),recipeRef('Second placement','placement'),recipeStr('Table name','assessment'),recipeStr('Title','Review page')]}
+];
+
+export function cornerFlatness(q:Quad):number|null{
+  const origin=mul(q.reduce((a,b)=>add(a,b),[0,0,0] as V),.25);
+  const vertices=q.map(p=>sub(p,origin));
+  const cov=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>vertices.reduce((sum,v)=>sum+v[i]*v[j],0)));
+  const trace=cov[0][0]+cov[1][1]+cov[2][2];
+  if(!Number.isFinite(trace)||trace<1e-20)return null;
+  const vectors:number[][]=[[1,0,0],[0,1,0],[0,0,1]];
+  for(let i=0;i<18;i++){
+    let p=0,r=1;
+    for(const [a,b] of [[0,2],[1,2]])if(Math.abs(cov[a][b])>Math.abs(cov[p][r])){p=a;r=b;}
+    const cross=cov[p][r];if(Math.abs(cross)<trace*1e-14)break;
+    const a=cov[p][p],b=cov[r][r],theta=.5*Math.atan2(2*cross,b-a),c=Math.cos(theta),s=Math.sin(theta);
+    cov[p][p]=c*c*a-2*c*s*cross+s*s*b;cov[r][r]=s*s*a+2*c*s*cross+c*c*b;cov[p][r]=cov[r][p]=0;
+    for(let j=0;j<3;j++){
+      if(j!==p&&j!==r){
+        const v=cov[j][p],w=cov[j][r];cov[j][p]=cov[p][j]=c*v-s*w;cov[j][r]=cov[r][j]=s*v+c*w;
+      }
+      const x=vectors[j][p],y=vectors[j][r];vectors[j][p]=c*x-s*y;vectors[j][r]=s*x+c*y;
+    }
+  }
+  const [lo,mid]=[0,1,2].sort((a,b)=>cov[a][a]-cov[b][b]);
+  if(cov[mid][mid]<trace*1e-12)return null;
+  const normal=vectors.map(row=>row[lo]) as V;
+  return Math.max(...vertices.map(p=>Math.abs(p.reduce((s,v,i)=>s+v*normal[i],0))))*1000;
+}
+
+// Additive rigid/uniform transformations. Source objects remain unchanged.
+type Mapping={point:(p:V)=>V;direction:(p:V)=>V;scale:number};
+const finiteV=(v:V)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+const geometryKinds=['point','curve','plane','surface','collection','selection'];
+function scaledProperties(p:Record<string,unknown>|undefined,s:number){
+ if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;return out;
+}
+function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
+function mapMember(v:Member,m:Mapping):Member{
+ const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
+ if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,corners:cell.corners.map(m.point) as Quad,normal:unit(m.direction(cell.normal))} as Cell}
+ return result;
+}
+function mapValue(v:Value,m:Mapping):Value{
+ if(isMemberSelection(v))return {kind:'collection',properties:{count:v.paths.length,unresolved:v.properties?.unresolved??[]},members:selectionEntries(v).map(({member,path})=>({...mapMember(member,m),id:pathKey(path),source:pathKey(path)}))};
+ if(!geometryKinds.includes(v.kind))throw Error('Choose geometric results.');
+ if(v.kind==='point'){const p=v as Point;return point(...m.point(p.p))}
+ if(v.kind==='curve'){const c=v as Curve;return {...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
+ if(v.kind==='plane'){const p=v as Plane;return framedPlane(frame(m.point(p.p),m.direction(p.frame.x),m.direction(p.frame.y)),p.width*m.scale,p.height*m.scale)}
+ if(v.kind==='surface'){const s=v as Loft;return loft(mapValue(s.lower,m) as Curve,mapValue(s.upper,m) as Curve)}
+ const mapped:Value={...v,geometry:mapPrimitives(v.geometry,m),members:v.members?.map(x=>mapMember(x,m)),properties:scaledProperties(v.properties,m.scale)};
+ if('surface' in v&&'edges' in v){const g=v as GuideGrid;return {...mapped,surface:mapValue(g.surface,m) as Loft,edges:g.edges.map(e=>({...e,a:m.point(e.a),b:m.point(e.b),normal:unit(m.direction(e.normal))}))} as GuideGrid}
+ return mapped;
+}
+function applyMapping(objects:Value|Value[],m:Mapping):Value{
+ const list=Array.isArray(objects)?objects:[objects];if(!list.length)throw Error('Choose at least one geometric result.');
+ if(list.length===1)return mapValue(list[0],m);
+ return {kind:'collection',properties:{count:list.length},members:list.flatMap((v,i)=>{
+  const result=mapValue(v,m);
+  return [{...result,id:'item'+(i+1),kind:result.kind,geometry:result.geometry??[],properties:result.properties??{},source:'item'+(i+1)}];
+ })};
+}
+const worldFrame=frame([0,0,0],[1,0,0],[0,1,0]);
+function components(f:Frame,p:V):V{return [dot(p,f.x),dot(p,f.y),dot(p,f.z)]}
+function inFrame(f:Frame,p:V):V{return add(add(mul(f.x,p[0]),mul(f.y,p[1])),mul(f.z,p[2]))}
+function mapping(f:Frame,translation:V,angles:V,factor:number):Mapping{
+ if(!finiteV(translation)||!finiteV(angles)||!Number.isFinite(factor)||factor<=0)throw Error('Use finite XYZ values and a positive uniform scale.');
+ const [a,b,c]=angles.map(n=>n*Math.PI/180),[ca,cb,cc]=[Math.cos(a),Math.cos(b),Math.cos(c)],[sa,sb,sc]=[Math.sin(a),Math.sin(b),Math.sin(c)];
+ const rot=([x,y,z]:V):V=>{const q:V=[x,ca*y-sa*z,sa*y+ca*z];const r:V=[cb*q[0]+sb*q[2],q[1],-sb*q[0]+cb*q[2]];return [cc*r[0]-sc*r[1],sc*r[0]+cc*r[1],r[2]]};
+ const direction=(p:V)=>inFrame(f,rot(components(f,p)));
+ return {direction,scale:factor,point:p=>add(add(f.origin,mul(direction(sub(p,f.origin)),factor)),inFrame(f,translation))};
+}
+export function move(objects:Value|Value[],direction:Vector){return applyMapping(objects,mapping(worldFrame,direction.p,[0,0,0],1))}
+export function rotate(objects:Value|Value[],about:Plane,angle:number){return applyMapping(objects,mapping(about.frame,[0,0,0],[0,0,angle],1))}
+export function scale(objects:Value|Value[],center:Point,factor:number){return applyMapping(objects,mapping({...worldFrame,origin:center.p},[0,0,0],[0,0,0],factor))}
+export function orient(objects:Value|Value[],from:Plane,to:Plane){const direction=(p:V)=>inFrame(to.frame,components(from.frame,p));return applyMapping(objects,{direction,scale:1,point:p=>add(to.p,direction(sub(p,from.p)))})}
+export function transform(objects:Value|Value[],about:Plane,translation:V,rotation:V,factor:number){return applyMapping(objects,mapping(about.frame,translation,rotation,factor))}
+const objectPort:Port={label:'Objects',kind:'objects',accept:geometryKinds,default:[]};
+export const transformCommands:Command[]=[
+ {name:'move',label:'Move',category:'Transform',ports:[objectPort,ref('Vector','vector')]},
+ {name:'rotate',label:'Rotate',category:'Transform',ports:[objectPort,ref('Rotation plane','plane'),num('Angle (degrees)',45)]},
+ {name:'scale',label:'Scale',category:'Transform',ports:[objectPort,ref('Center','point'),num('Factor',2)]},
+ {name:'orient',label:'Orient',category:'Transform',ports:[objectPort,ref('Source plane','plane'),ref('Target plane','plane')]},
+ {name:'transform',label:'Transform',category:'Transform',ports:[objectPort,ref('Reference frame','plane'),{label:'Translation XYZ',kind:'json',default:[0,0,0]},{label:'Rotation XYZ (degrees)',kind:'json',default:[0,0,0]},num('Scale factor',1)]}
+];
+
+
+// Pick and query existing members by stable keys; never duplicate geometry.
+export function pickMembers(target:Value,paths:MemberPath[]):MemberSelection{
+ const root=isMemberSelection(target)?target.target:target;
+ if(!Array.isArray(paths)||paths.some(p=>!Array.isArray(p)||!p.length||p.some(id=>typeof id!=='string')))throw Error('Use nonempty member key paths.');
+ const unique=[...new Map(paths.map(p=>[pathKey(p),[...p]])).values()];
+ const allowed=isMemberSelection(target)?target.paths:undefined;
+ const valid=unique.filter(p=>!!memberAt(root,p)&&(!allowed||allowed.some(q=>containsPath(q,p))));
+ return {kind:'selection',target:root,paths:valid,properties:{count:valid.length,paths:valid,unresolved:unique.filter(p=>!valid.some(q=>pathKey(q)===pathKey(p)))}};
+}
+export function filterMembers(target:Value,property:string,match:unknown):MemberSelection{
+ const root=isMemberSelection(target)?target.target:target;
+ const allowed=isMemberSelection(target)?target.paths:undefined;
+ const paths=memberEntries(root).filter(({member,path})=>(!allowed||allowed.some(q=>containsPath(q,path)))&&Object.is(property==='kind'?member.kind:member.properties[property],match)).map(x=>x.path);
+ return pickMembers(root,paths);
+}
+export function memberSchedule(selection:MemberSelection):Value{
+ const rows=selectionEntries(selection).map(({member,path})=>({key:path.join(' / '),kind:member.kind,...member.properties}));
+ return {kind:'table',properties:{count:rows.length,rows,unresolved:selection.properties?.unresolved??[]}};
+}
+export const selectionCommands:Command[]=[
+ {name:'pickMembers',label:'Pick members',category:'Collections',ports:[ref('Collection','collection'),{label:'Members',kind:'memberKeys',default:[]}]},
+ {name:'filterMembers',label:'Filter members',category:'Collections',ports:[ref('Collection','collection','selection'),str('Property','kind'),{label:'Equals',kind:'json',default:'panel'}]},
+ {name:'memberSchedule',label:'Member schedule',category:'Data / Analysis',ports:[ref('Selection','selection')]}
+];
+
+// A project-level adaptive module. The assembly owns the editable rule; child properties are computed.
+function adaptiveModule(cell:Cell,material:string,depth:number,width:number,fieldValue:number):Member{
+ const c=recipeCenter(cell.corners),inset=(f:number)=>cell.corners.map(p=>add(c,mul(sub(p,c),f))) as Quad;
+ const q=inset(.88),ring=inset(.93),normal=cell.normal;
+ const panel:Member={id:'panel',kind:'panel',source:cell.id,properties:{
+  material,depthMm:depth*1000,width:length(sub(q[1],q[0])),height:length(sub(q[3],q[0])),fieldValue,fieldColor:blendColor(0xf8b65b,0x3b72b6,fieldValue)
+ },geometry:extrudeQuad(q,normal,depth,material==='opaque'?0xd5c6a8:0x89b6c6)};
+ const names=['bottom','right','top','left'];
+ const rails:Member[]=ring.map((p,i)=>{
+  const e:Edge={id:names[i],a:p,b:ring[(i+1)%4],axis:i%2?'vertical':'cross',primary:false,normal};
+  const rail:Member={id:names[i],kind:'frameProfile',properties:{material:'metal',length:length(sub(e.b,e.a)),width},geometry:bar(e,width,width*1.4,-width*.7,0x657484,width*.25)};
+  if(i===3){
+   rail.members=[.23,.77].map((t,j)=>{
+    const center=add(add(e.a,mul(sub(e.b,e.a),t)),mul(normal,width*.9));
+    return {id:'fixing'+(j+1),kind:'fixing',properties:{material:'metal',diameterMm:12},geometry:[{type:'point',points:[center],color:0xf0a02b}]};
+   })
+  }return rail;
+ });
+ return {id:cell.id,kind:'module',source:cell.id,provenance:cell.provenance,properties:{material,depthMm:depth*1000,fieldValue,width:panel.properties.width,height:panel.properties.height},geometry:[],members:[panel,{id:'frame',kind:'frame',properties:{material:'metal',width},geometry:[],members:rails}]};
+}
+export function adaptiveModules(assignments:Selection,field:Field,width:number,overrides:Record<string,number>):Value{
+ size(width);const ids=new Set(assignments.grid.members.map(c=>c.id)),missing=Object.keys(overrides).filter(k=>!ids.has(k));
+ const members=assignments.grid.members.map(cell=>{
+  const t=field.attractor?Math.min(1,length(sub(recipeCenter(cell.corners),field.attractor))/field.radius!):Number(cell.properties.u??0);
+  const depth=overrides[cell.id]===undefined?field.near+(field.far-field.near)*t:overrides[cell.id]/1000;
+  return adaptiveModule(cell,assignments.ids.includes(cell.id)?'opaque':'glazed',size(depth),width,t);
+ });
+ return {kind:'collection',members,properties:{count:members.length,unresolved:[...missing,...(assignments.properties?.unresolved as string[]??[])]}};
+}
+export const adaptiveCommands:Command[]=[
+ {name:'adaptiveModules',label:'Adaptive façade modules',category:'Project recipes',ports:[ref('Assignments','faceSet'),ref('Depth field','field'),num('Frame width',.045),{label:'Depth overrides (mm)',kind:'json',default:{}}],memberOverride:{argument:3,property:'depthMm',label:'Depth override (mm)'}}
+];

@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {evaluate,type Files} from '../src/portable-eval.ts';
 const root=new URL('../portable-project/',import.meta.url);
-const files=Object.fromEntries(['core.ts','commands.ts','project.ts','run.ts','package.json','README.md'].map(n=>[n,readFileSync(new URL(n,root),'utf8')])) as Files;
+const files=Object.fromEntries(['core.ts','commands.ts','project.ts','run.ts','package.json','README.md'].map(n=>[n,readFileSync(new URL(n,root),'utf8').replace(/\r\n/g,'\n')])) as Files;
 test('ordinary module evaluates the same way outside the Lab and in its evaluator',()=>{
  const directory=mkdtempSync(join(tmpdir(),'compute-project-'));
  try{cpSync(root,directory,{recursive:true});const child=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(child.status,0,child.stderr);
