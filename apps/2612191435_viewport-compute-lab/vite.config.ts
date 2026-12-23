@@ -1,4 +1,7 @@
 import {defineConfig} from 'vite';
-export default defineConfig({base:'./',build:{outDir:'build',chunkSizeWarningLimit:4800,
+import {fileURLToPath} from 'node:url';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+export default defineConfig({plugins:[react(),tailwindcss()],resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},base:'./',build:{outDir:'build',chunkSizeWarningLimit:4800,
   rollupOptions:{input:{main:'index.html',portable:'portable.html'},output:{manualChunks(id){if(id.includes('/node_modules/typescript/'))return 'parser';}}}
 }});

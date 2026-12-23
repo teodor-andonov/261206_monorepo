@@ -188,17 +188,19 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert(largeGraph.find(n=>n.name==='big')!.outputs.length===1);
 });
 
-import {upstreamFocus,focusMarks,focusBlue,focusGray} from '../src/focus-model.ts';
+import {upstreamFocus,focusMarks,normalMarks,selectionBlue,derivedGreen,contextGray,editableOrange} from '../src/focus-model.ts';
 test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
  const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
- const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
+ const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':n==='guideSurface'||n==='facadeDepth'?'inputs':'derived');
  for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
  assert(!plan.roles.has('copiedModule'));
  const marks=focusMarks(e,normal,settings,plan);
- assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1));
- assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===focusBlue&&m.primitive.opacity===1));
- assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.opacity===.28));
- assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===focusGray&&m.primitive.opacity===.14));
+ assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1&&((m.primitive.color!>>>16)&255)===((m.primitive.color!>>>8)&255)&&((m.primitive.color!>>>8)&255)===(m.primitive.color!&255)));
+ const annotated=normalMarks(normal,plan.roles);assert.equal(annotated.length,normal.length);assert(annotated.every((m,i)=>!m.focusRole||m.sourcePrimitive===normal[i].sourcePrimitive));
+ assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===editableOrange&&m.primitive.opacity===1));
+ assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.color===derivedGreen&&m.primitive.opacity===.28));
+ assert(marks.some(m=>m.focusRole==='inputs'&&m.primitive.color===editableOrange&&m.primitive.opacity===.72));
+ assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===contextGray&&m.primitive.opacity===.14));
  assert.equal(new Set(marks.map(m=>m.sourcePrimitive)).size,marks.length);
  assert.deepEqual(normal,viewMarks(e,settings));
  const nested=upstreamFocus(files['project.ts'],e,{name:'assembly',member:pathKey(['F/b6/b7/d0/d1','panel'])},()=> 'derived');
@@ -216,3 +218,5 @@ test('ordinary guide records replace constructors; generic scalar tables preserv
  const reordered=files['project.ts'].replace('  b0: {at:0, primary:true},\n  b1: {at:0.083333, primary:false},','  b1: {at:0.083333, primary:false},\n  b0: {at:0, primary:true},');
  assert.deepEqual(evaluate({...files,'project.ts':reordered}).values.facadeGrid.members!.map(m=>m.id),e.values.facadeGrid.members!.map(m=>m.id));
 });
+
+test('command icon metadata is portable and every built-in descriptor declares an icon',()=>{const e=evaluate(files);assert(e.commands.length>30);assert(e.commands.every(c=>typeof c.icon==='string'&&c.icon.length>0));const changed=evaluate({...files,'commands.ts':files['commands.ts'].replace("name:'point',icon:'CircleDot'","name:'point',icon:'Ruler'")});assert.equal(changed.commands.find(c=>c.name==='point')?.icon,'Ruler')});

@@ -80,32 +80,32 @@ const ref=(label:string,...accept:string[]):Port=>({label,kind:'reference',accep
 const num=(label:string,value=0):Port=>({label,kind:'number',default:value});
 const str=(label:string,value:string,options?:string[]):Port=>({label,kind:'string',default:value,options});
 export const extraGeometryCommands:Command[]=[
- {name:'vector',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
- {name:'vectorLine',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
- {name:'subdivide',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
- {name:'subdivideSurfaces',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
- {name:'guideGrid',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay data','record'),ref('Division data','record')]},
- {name:'distanceField',label:'Distance field',category:'Data / Analysis',ports:[ref('Attractor','point'),num('Radius',5),num('Near depth',.08),num('Far depth',.55)]},
- {name:'gradientField',label:'Local U gradient',category:'Data / Analysis',ports:[num('Start depth',.08),num('End depth',.55)]},
- {name:'panelize',label:'Panels from field',category:'Collections',ports:[ref('Cells','collection'),ref('Depth field','field')]}
+ {name:'vector',icon:'ArrowUpRight',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
+ {name:'vectorLine',icon:'ArrowRight',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
+ {name:'subdivide',icon:'Grid2X2',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
+ {name:'subdivideSurfaces',icon:'LayoutGrid',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
+ {name:'guideGrid',icon:'Grid3X3',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay data','record'),ref('Division data','record')]},
+ {name:'distanceField',icon:'LocateFixed',label:'Distance field',category:'Data / Analysis',ports:[ref('Attractor','point'),num('Radius',5),num('Near depth',.08),num('Far depth',.55)]},
+ {name:'gradientField',icon:'SlidersHorizontal',label:'Local U gradient',category:'Data / Analysis',ports:[num('Start depth',.08),num('End depth',.55)]},
+ {name:'panelize',icon:'Box',label:'Panels from field',category:'Collections',ports:[ref('Cells','collection'),ref('Depth field','field')]}
 ];
 export type {GuideGrid,Edge};
 
 export const geometryCommands:Command[]=[
- {name:'point',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
- {name:'line',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
- {name:'rail',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control',mode:'point',argument:1},{label:'Move end',mode:'point',argument:2}]},
- {name:'planeFromPoints',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
- {name:'plane',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
- {name:'intersection',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
- {name:'loft',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
- {name:'grid',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
+ {name:'point',icon:'CircleDot',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
+ {name:'line',icon:'Minus',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
+ {name:'rail',icon:'Spline',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control',mode:'point',argument:1},{label:'Move end',mode:'point',argument:2}]},
+ {name:'planeFromPoints',icon:'Frame',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
+ {name:'plane',icon:'Square',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
+ {name:'intersection',icon:'Shapes',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
+ {name:'loft',icon:'Layers',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
+ {name:'grid',icon:'Grid2X2',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
 ];
 
 export const representationCommands:Command[]=[
- {name:'camera',label:'Camera',category:'Views / Pages',ports:[{label:'Preset',kind:'string',default:'axon',options:['front','axon']}]},
- {name:'view',label:'View',category:'Views / Pages',ports:[{label:'Displayed objects',kind:'references',default:[]},{label:'Camera',kind:'reference',accept:['camera']},{label:'Display color overrides',kind:'json',default:{}}]},
- {name:'page',label:'Page',category:'Views / Pages',ports:[{label:'Title',kind:'string',default:'Untitled page'},{label:'Placements',kind:'placements',default:[]}]}
+ {name:'camera',icon:'Camera',label:'Camera',category:'Views / Pages',ports:[{label:'Preset',kind:'string',default:'axon',options:['front','axon']}]},
+ {name:'view',icon:'Scan',label:'View',category:'Views / Pages',ports:[{label:'Displayed objects',kind:'references',default:[]},{label:'Camera',kind:'reference',accept:['camera']},{label:'Display color overrides',kind:'json',default:{}}]},
+ {name:'page',icon:'FileText',label:'Page',category:'Views / Pages',ports:[{label:'Title',kind:'string',default:'Untitled page'},{label:'Placements',kind:'placements',default:[]}]}
 ];
 
 // This belongs to the project, not the application. Edit or replace it freely.
@@ -125,8 +125,8 @@ export function summarizePanels(panels:Value,thresholdMm:number):Value{
 }
 // Optional UI descriptors; the recipe evaluates without these.
 export const panelCommands:Command[]=[
- {name:'makePanels',label:'Build panels',category:'Project recipes',ports:[{label:'Cells',kind:'reference',accept:['collection']},{label:'Default depth (mm)',kind:'number',default:200},{label:'Depth overrides',kind:'json',default:{}}],memberOverride:{argument:2,property:'depthMm',label:'Depth override (mm)'}},
- {name:'summarizePanels',label:'Panel analysis',category:'Data / Analysis',ports:[{label:'Panel collection',kind:'reference',accept:['collection']},{label:'Threshold (mm)',kind:'number',default:250}]}
+ {name:'makePanels',icon:'PanelsTopLeft',label:'Build panels',category:'Project recipes',ports:[{label:'Cells',kind:'reference',accept:['collection']},{label:'Default depth (mm)',kind:'number',default:200},{label:'Depth overrides',kind:'json',default:{}}],memberOverride:{argument:2,property:'depthMm',label:'Depth override (mm)'}},
+ {name:'summarizePanels',icon:'ChartNoAxesColumnIncreasing',label:'Panel analysis',category:'Data / Analysis',ports:[{label:'Panel collection',kind:'reference',accept:['collection']},{label:'Threshold (mm)',kind:'number',default:250}]}
 ];
 
 // Project-level façade functions; this module can be replaced without changing the application.
@@ -206,20 +206,20 @@ const recipeNum=(label:string,value:number):Port=>({label,kind:'number',default:
 const recipeStr=(label:string,value:string,options?:string[]):Port=>({label,kind:'string',default:value,options});
 const arr=(label:string):Port=>({label,kind:'json',default:[]});
 export const facadeCommands:Command[]=[
- {name:'facade',label:'Curved façade surface',category:'Project recipes',ports:[recipeNum('Width',6),recipeNum('Height',3.6),recipeNum('Bow',1.2),recipeNum('X',0),recipeNum('Y',7)]},
- {name:'opaqueFaces',label:'Opaque face assignments',category:'Project recipes',ports:[recipeRef('Grid','collection'),arr('Face IDs')]},
- {name:'pickEdges',label:'Picked fin edges',category:'Project recipes',ports:[recipeRef('Grid','collection'),arr('Edge IDs')]},
- {name:'edgeRule',label:'Rule-based fin edges',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeStr('Rule','primary',['none','primary','all'])]},
- {name:'glazing',label:'Glazed and opaque panels',category:'Project recipes',ports:[recipeRef('Assignments','faceSet')]},
- {name:'framing',label:'Mullions and transoms',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Member width',.075)]},
- {name:'fins',label:'Fins along edges',category:'Project recipes',ports:[recipeRef('Edges','edgeSet'),recipeNum('Fin depth',.35)]},
- {name:'capping',label:'Continuous top capping',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Cap width',.22)]},
- {name:'assemble',label:'Collect façade parts',category:'Project recipes',ports:[{label:'Parts',kind:'objects',accept:['collection'],default:[]}]},
- {name:'measureFlatness',label:'Measure glazing flatness',category:'Data / Analysis',ports:[recipeRef('Panels','collection')]},
- {name:'assessFlatness',label:'Assess glazing flatness',category:'Data / Analysis',ports:[recipeRef('Measurements','table'),recipeNum('Cutoff (mm)',24)]},
- {name:'studyView',label:'Analysis view',category:'Views / Pages',ports:[recipeStr('Assembly name','assembly'),recipeRef('Assessment','table'),recipeRef('Camera','camera'),recipeStr('Colors','flatness',['material','flatness'])]},
- {name:'viewPlacement',label:'Place view on page',category:'Views / Pages',ports:[recipeStr('View name','facadeView'),recipeNum('Left',.04),recipeNum('Top',.06),recipeNum('Width',.43),recipeNum('Height',.48)]},
- {name:'reviewPage',label:'Compose review page',category:'Views / Pages',ports:[recipeRef('First placement','placement'),recipeRef('Second placement','placement'),recipeStr('Table name','assessment'),recipeStr('Title','Review page')]}
+ {name:'facade',icon:'PanelTop',label:'Curved façade surface',category:'Project recipes',ports:[recipeNum('Width',6),recipeNum('Height',3.6),recipeNum('Bow',1.2),recipeNum('X',0),recipeNum('Y',7)]},
+ {name:'opaqueFaces',icon:'CheckSquare',label:'Opaque face assignments',category:'Project recipes',ports:[recipeRef('Grid','collection'),arr('Face IDs')]},
+ {name:'pickEdges',icon:'MousePointer2',label:'Picked fin edges',category:'Project recipes',ports:[recipeRef('Grid','collection'),arr('Edge IDs')]},
+ {name:'edgeRule',icon:'ListChecks',label:'Rule-based fin edges',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeStr('Rule','primary',['none','primary','all'])]},
+ {name:'glazing',icon:'PanelsTopLeft',label:'Glazed and opaque panels',category:'Project recipes',ports:[recipeRef('Assignments','faceSet')]},
+ {name:'framing',icon:'Grid2X2',label:'Mullions and transoms',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Member width',.075)]},
+ {name:'fins',icon:'AlignHorizontalSpaceAround',label:'Fins along edges',category:'Project recipes',ports:[recipeRef('Edges','edgeSet'),recipeNum('Fin depth',.35)]},
+ {name:'capping',icon:'PanelTop',label:'Continuous top capping',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Cap width',.22)]},
+ {name:'assemble',icon:'Blocks',label:'Collect façade parts',category:'Project recipes',ports:[{label:'Parts',kind:'objects',accept:['collection'],default:[]}]},
+ {name:'measureFlatness',icon:'Ruler',label:'Measure glazing flatness',category:'Data / Analysis',ports:[recipeRef('Panels','collection')]},
+ {name:'assessFlatness',icon:'ListChecks',label:'Assess glazing flatness',category:'Data / Analysis',ports:[recipeRef('Measurements','table'),recipeNum('Cutoff (mm)',24)]},
+ {name:'studyView',icon:'ScanLine',label:'Analysis view',category:'Views / Pages',ports:[recipeStr('Assembly name','assembly'),recipeRef('Assessment','table'),recipeRef('Camera','camera'),recipeStr('Colors','flatness',['material','flatness'])]},
+ {name:'viewPlacement',icon:'SquareDashedMousePointer',label:'Place view on page',category:'Views / Pages',ports:[recipeStr('View name','facadeView'),recipeNum('Left',.04),recipeNum('Top',.06),recipeNum('Width',.43),recipeNum('Height',.48)]},
+ {name:'reviewPage',icon:'LayoutPanelTop',label:'Compose review page',category:'Views / Pages',ports:[recipeRef('First placement','placement'),recipeRef('Second placement','placement'),recipeStr('Table name','assessment'),recipeStr('Title','Review page')]}
 ];
 
 export function cornerFlatness(q:Quad):number|null{
@@ -295,11 +295,11 @@ export function orient<T extends Value|Value[]>(objects:T,from:Plane,to:Plane){c
 export function transform<T extends Value|Value[]>(objects:T,about:Plane,translation:V,rotation:V,factor:number){return applyMapping(objects,mapping(about.frame,translation,rotation,factor))}
 const objectPort:Port={label:'Objects',kind:'objects',accept:geometryKinds,default:[]};
 export const transformCommands:Command[]=[
- {name:'move',label:'Move',category:'Transform',ports:[objectPort,ref('Vector','vector')]},
- {name:'rotate',label:'Rotate',category:'Transform',ports:[objectPort,ref('Rotation plane','plane'),num('Angle (degrees)',45)]},
- {name:'scale',label:'Scale',category:'Transform',ports:[objectPort,ref('Center','point'),num('Factor',2)]},
- {name:'orient',label:'Orient',category:'Transform',ports:[objectPort,ref('Source plane','plane'),ref('Target plane','plane')]},
- {name:'transform',label:'Transform',category:'Transform',ports:[objectPort,ref('Reference frame','plane'),{label:'Translation XYZ',kind:'json',default:[0,0,0]},{label:'Rotation XYZ (degrees)',kind:'json',default:[0,0,0]},num('Scale factor',1)]}
+ {name:'move',icon:'Move',label:'Move',category:'Transform',ports:[objectPort,ref('Vector','vector')]},
+ {name:'rotate',icon:'RotateCw',label:'Rotate',category:'Transform',ports:[objectPort,ref('Rotation plane','plane'),num('Angle (degrees)',45)]},
+ {name:'scale',icon:'Scaling',label:'Scale',category:'Transform',ports:[objectPort,ref('Center','point'),num('Factor',2)]},
+ {name:'orient',icon:'Compass',label:'Orient',category:'Transform',ports:[objectPort,ref('Source plane','plane'),ref('Target plane','plane')]},
+ {name:'transform',icon:'Combine',label:'Transform',category:'Transform',ports:[objectPort,ref('Reference frame','plane'),{label:'Translation XYZ',kind:'json',default:[0,0,0]},{label:'Rotation XYZ (degrees)',kind:'json',default:[0,0,0]},num('Scale factor',1)]}
 ];
 
 
@@ -323,9 +323,9 @@ export function memberSchedule(selection:MemberSelection):Value{
  return {kind:'table',properties:{count:rows.length,rows,unresolved:selection.properties?.unresolved??[]}};
 }
 export const selectionCommands:Command[]=[
- {name:'pickMembers',label:'Pick members',category:'Collections',ports:[ref('Collection','collection'),{label:'Members',kind:'memberKeys',default:[]}]},
- {name:'filterMembers',label:'Filter members',category:'Collections',ports:[ref('Collection','collection','selection'),str('Property','kind'),{label:'Equals',kind:'json',default:'panel'}]},
- {name:'memberSchedule',label:'Member schedule',category:'Data / Analysis',ports:[ref('Selection','selection')]}
+ {name:'pickMembers',icon:'MousePointer2',label:'Pick members',category:'Collections',ports:[ref('Collection','collection'),{label:'Members',kind:'memberKeys',default:[]}]},
+ {name:'filterMembers',icon:'Filter',label:'Filter members',category:'Collections',ports:[ref('Collection','collection','selection'),str('Property','kind'),{label:'Equals',kind:'json',default:'panel'}]},
+ {name:'memberSchedule',icon:'Table',label:'Member schedule',category:'Data / Analysis',ports:[ref('Selection','selection')]}
 ];
 
 // A project-level adaptive module. The assembly owns the editable rule; child properties are computed.
@@ -358,5 +358,5 @@ export function adaptiveModules(assignments:Selection,field:Field,width:number,o
  return {kind:'collection',members,properties:{count:members.length,unresolved:[...missing,...(assignments.properties?.unresolved as string[]??[])]}};
 }
 export const adaptiveCommands:Command[]=[
- {name:'adaptiveModules',label:'Adaptive façade modules',category:'Project recipes',ports:[ref('Assignments','faceSet'),ref('Depth field','field'),num('Frame width',.045),{label:'Depth overrides (mm)',kind:'json',default:{}}],memberOverride:{argument:3,property:'depthMm',label:'Depth override (mm)'}}
+ {name:'adaptiveModules',icon:'Blocks',label:'Adaptive façade modules',category:'Project recipes',ports:[ref('Assignments','faceSet'),ref('Depth field','field'),num('Frame width',.045),{label:'Depth overrides (mm)',kind:'json',default:{}}],memberOverride:{argument:3,property:'depthMm',label:'Depth override (mm)'}}
 ];

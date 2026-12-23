@@ -1,3 +1,4 @@
+import {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-colors.ts';
 import type {Evaluation} from './portable-eval.ts';
 import {computeGraph} from './compute-graph.ts';
 import {dataReferences} from './data-references.ts';
@@ -19,16 +20,14 @@ export function upstreamFocus(source:string,evaluation:Evaluation,target:Pick,cl
  }
  visit(target.name);return {target,roles,partial}
 }
-export const focusBlue=0x2185eb,focusGray=0x8c9299;
+export {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-colors.ts';
 export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSettings,plan:FocusPlan):Mark[]{
  const index=dataReferences(evaluation.values),target=index.pick(plan.target);
  if(!target)return normal;
  const marks:Mark[]=[],seen=new Set<Primitive>();
  const add=(m:Mark,role:'target'|'context'|FocusRole)=>{
   const origin=m.sourcePrimitive??m.primitive;if(seen.has(origin))return;seen.add(origin);
-  const color=role==='target'?m.primitive.color:role==='context'?focusGray:focusBlue;
-  const opacity=role==='target'?1:role==='handles'?1:role==='context'?.14:.28;
-  marks.push({...m,focusRole:role,primitive:{...m.primitive,color,opacity},label:role==='context'?undefined:m.label})
+  marks.push(interactionMark(m,role))
  };
  // Target first: an assembly can refer to the same primitives as the calls that compute its parts.
  // Keep those primitives once, then reveal distinct upstream and ordinary context geometry.
@@ -37,4 +36,17 @@ export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSett
  for(const m of viewMarks(evaluation,{...settings,objects:upstream,temporary:true}))add(m,plan.roles.get(m.pick.name)??'derived');
  for(const m of normal)add(m,'context');
  return marks;
+}
+
+// Normal mode annotates only already-visible upstream geometry; Edit additionally reveals it.
+// In Edit, an unselected anchor uses opaque neutral tones so original orange/green/blue
+// materials cannot masquerade as editable, derived or selected geometry.
+function neutralTarget(color=0x9ca3af){const y=.2126*(color>>>16&255)+.7152*(color>>>8&255)+.0722*(color&255),gray=Math.round(90+y*.55);return gray*0x010101}
+export function interactionMark(m:Mark,role:'target'|'context'|FocusRole):Mark{
+ const color=role==='target'?neutralTarget(m.primitive.color):role==='context'?contextGray:role==='handles'||role==='inputs'?editableOrange:derivedGreen;
+ const opacity=role==='target'||role==='handles'?1:role==='inputs'?.72:role==='context'?.14:.28;
+ return {...m,focusRole:role,primitive:{...m.primitive,color,opacity},label:role==='context'?undefined:m.label};
+}
+export function normalMarks(marks:Mark[],roles:Map<string,FocusRole>):Mark[]{
+ return marks.map(m=>{const role=roles.get(m.pick.name);return role?interactionMark(m,role):m})
 }

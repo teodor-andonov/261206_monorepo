@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(20000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
-const click=n=>page.getByRole('button',{name:n,exact:true}).click();
+const click=n=>page.getByRole(['Script','Graph'].includes(n)?'tab':'button',{name:n,exact:true}).click();
 const valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
 try{
