@@ -16,13 +16,14 @@ import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} fr
 import {computeGraph,graphLayout,renderGraph as drawGraph,type PendingWire} from './compute-graph.ts';
 import type {DataReference} from './data-references.ts';
 import {upstreamFocus,focusMarks,type FocusRole,type FocusPlan} from './focus-model.ts';
+import {isRowRecord,rowRecordFromValue,recordTable} from './record-table.ts';
 import {commandIcon} from './command-icons.ts';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
 root.innerHTML=`<header><h1>Viewport Compute Lab</h1><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="focus-mode" aria-pressed="false" title="Inspect upstream construction">Focus</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
-<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="focus-bar" hidden><div class="focus-heading"><strong id="focus-target"></strong><span class="spacer"></span><button id="focus-selected">Focus selected</button><button id="focus-exit">Exit focus</button></div><div id="focus-info"></div></div><div id="isolation-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><div class="source-tabs"><button id="script-tab" aria-pressed="true">Script</button><button id="graph-tab" aria-pressed="false">Graph</button></div><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div><div id="graph-panel" hidden><div class="graph-toolbar"><select id="graph-scope" aria-label="Graph scope"></select><button id="graph-minus" aria-label="Zoom graph out">−</button><button id="graph-plus" aria-label="Zoom graph in">+</button><button id="graph-fit">Fit</button><span id="graph-hint"></span><button id="graph-apply" hidden>Apply wire</button><button id="graph-cancel" hidden>Cancel wire</button></div><div id="graph-scroll" aria-label="Computational graph"></div></div></div></div>
+<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="focus-bar" class="mode-bar" hidden><div class="focus-heading"><strong id="focus-target"></strong><span class="spacer"></span><button id="focus-selected">Focus selected</button><button id="focus-exit">Exit focus</button></div><div id="focus-info"></div></div><div id="isolation-bar" class="mode-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><div class="source-tabs"><button id="script-tab" aria-pressed="true">Script</button><button id="graph-tab" aria-pressed="false">Graph</button></div><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div><div id="graph-panel" hidden><div class="graph-toolbar"><select id="graph-scope" aria-label="Graph scope"></select><button id="graph-minus" aria-label="Zoom graph out">−</button><button id="graph-plus" aria-label="Zoom graph in">+</button><button id="graph-fit">Fit</button><span id="graph-hint"></span><button id="graph-apply" hidden>Apply wire</button><button id="graph-cancel" hidden>Cancel wire</button></div><div id="graph-scroll" aria-label="Computational graph"></div></div></div></div>
 <div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span><span class="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div class="portable-actions"><button value="push">Push app changes</button><button value="pull">Pull folder changes</button><button value="cancel">Cancel</button></div></form></dialog>`;
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
@@ -99,7 +100,8 @@ function choose(p:Pick,additive=false){if(pickTarget){const port=pickTarget.port
 else{if(focusTarget&&p.name!==focusTarget.name&&!currentFocusPlan()?.roles.has(p.name)){focusTarget=p;focusCached=undefined}selection=p;multi=[];rangeAnchor=p.name;if(!focusTarget)revealed.clear();showPath(p)}
 activeHandle=0;movePoint=false;render();$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
 function compatible(name:string,port:Port){return compatibleValue(current(name),port.accept);}
-function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();return draw.map(m=>{const pick=picks.find(p=>p.member&&pickContains(p,m.pick));if(!pick)return m;const id=pickKey(pick);if(done.has(id))return m;done.add(id);const exact=refForPick(pick)??pick.name;return {...m,label:exact.startsWith('memberAt(')?pick.name+' · '+keyPath(pick.member!).join(' / '):exact}})}
+function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();return draw.map(m=>{const pick=picks.find(p=>pickContains(p,m.pick));const label=m.focusRole&&m.focusRole!=='context'?m.label:undefined;if(!pick)return {...m,label};const id=pickKey(pick);if(done.has(id))return {...m,label};done.add(id);const exact=refForPick(pick)??pick.name;return {...m,label:pick.member&&exact.startsWith('memberAt(')?pick.name+' · '+keyPath(pick.member).join(' / '):exact}})}
+
 function marks(evaluation:Evaluation,visible:string[],temporary=false){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{},name:representation,temporary})}
 function memberFor(p:Pick){const v=current(p.name);return v&&p.member?memberAt(v,keyPath(p.member)):undefined}
 function expandedPicks(){
@@ -135,7 +137,8 @@ function currentFocusPlan(){
  const classify=(name:string):FocusRole=>{
   if(handlePlans({name},defs).length)return 'handles';
   const def=defs.get(name),cmd=model.commands.find(c=>c.name===def?.command);
-  if(cmd?.ports.some((port,i)=>{const arg=def?.args[i];return !!arg?.editable&&(port.kind==='guideRefs'?!!arg.refs:port.kind!=='reference'&&port.kind!=='objects'&&arg.literal!==undefined)}))return 'inputs';
+  if(!def?.callee&&isRowRecord(def?.value.literal))return 'inputs';
+  if(cmd?.ports.some((port,i)=>{const arg=def?.args[i];return !!arg?.editable&&(port.kind!=='reference'&&port.kind!=='objects'&&arg.literal!==undefined)}))return 'inputs';
   return 'derived'
  };
  const plan=upstreamFocus(text,model,focusTarget,classify);focusCached={model,source:text,name:focusTarget.name,plan};return plan;
@@ -204,7 +207,7 @@ function onPickReference(name:string){const target=pickTarget!;if(target.port.ki
 function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>p.kind==='reference'&&!draft!.args[i]);pickTarget=i>=0?{port:draft.descriptor.ports[i],index:i}:undefined}
 let previewTimer=0,previewGeneration=0;
 function queuePreview(){clearTimeout(previewTimer);const generation=++previewGeneration;if(draft&&draft.args.every(Boolean))previewTimer=window.setTimeout(()=>void previewDraft(generation),100)}
-function start(c:Command){if(!ready||busy)return;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
+function start(c:Command){if(!ready||busy)return;if(c.name==='__recordTable'){const name=uniqueName(source(),'data');void commit(source().trimEnd()+'\nexport const '+name+' = {row1:{value:0}};\n',{name});return}movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
  const keys=c.ports.findIndex(p=>p.kind==='memberKeys');
  if(keys>=0&&selection.name&&compatible(selection.name,c.ports[0])){draft.args[0]=selection.name;draft.args[keys]=JSON.stringify(selectedPicks().filter(p=>p.name===selection.name&&p.member).map(p=>keyPath(p.member!)))}
  preview=undefined;nextPick();render();queuePreview()
@@ -216,7 +219,7 @@ function rawInput(port:Port,text:string):string{
  if(['json','references','placements','guides'].includes(port.kind))return JSON.stringify(JSON.parse(text));
  return text;
 }
-function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{editable:boolean;pick:()=>void;follow?:()=>void;pending?:string[];mixed?:boolean;batch?:boolean;guideSet?:string;memberRoot?:string}){
+function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{editable:boolean;pick:()=>void;follow?:()=>void;pending?:string[];mixed?:boolean;batch?:boolean;memberRoot?:string}){
  const box=el('div','','portable-edit'),label=el('label',port.label);box.append(label);
  if(port.kind==='reference'){
   const select=el('select');select.setAttribute('aria-label',port.label);const empty=el('option','Choose…');empty.value='';select.append(empty);
@@ -235,39 +238,6 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
   });
   const pick=button('Pick member',opts.pick);pick.disabled=!opts.editable||!owner;box.append(pick);
   if(!paths.length)box.append(el('small','Pick generated members in the viewport.','quiet'));
- }else if(port.kind==='guideRefs'){
-  const names=value.trim().slice(1,-1).split(',').map(n=>n.trim()).filter(Boolean);
-  const writeList=(next:string[])=>update('['+next.join(', ')+']');
-  const positions=()=>names.map(n=>Number(current(n)?.properties?.at));
-  const defs=definitions(source());
-  const changePosition=(n:string,at:number)=>{try{void commit(editArgument(source(),n,1,String(at)),selection)}catch(e){status(String(e),true)}};
-  names.forEach((n,i)=>{
-   const row=el('div','','guide-ref-row'),p=current(n)?.properties,link=button(String(p?.id??n),()=>followInput(n));link.title='Follow '+n;
-   const pos=el('input');pos.type='number';pos.min='0';pos.max='1';pos.step='.01';pos.value=String(p?.at??'');pos.setAttribute('aria-label','Guide '+n+' position');
-   pos.disabled=!opts.editable||!opts.guideSet||typeof defs.get(n)?.args[1]?.literal!=='number';
-   pos.onchange=()=>changePosition(n,Number(pos.value));
-   const swap=(delta:number)=>{const j=i+delta,other=names[j];if(!opts.guideSet)return;try{
-    let next=source(),a=positions();next=editArgument(next,n,1,String(a[j]));next=editArgument(next,other,1,String(a[i]));const list=[...names];[list[i],list[j]]=[list[j],list[i]];
-    next=editArgument(next,opts.guideSet,0,'['+list.join(', ')+']');void commit(next,selection)
-   }catch(e){status(String(e),true)}};
-   const up=button('↑',()=>swap(-1)),down=button('↓',()=>swap(1)),remove=button('×',()=>writeList(names.filter((_,j)=>j!==i)));
-   up.title='Move '+n+' earlier';down.title='Move '+n+' later';remove.title='Remove guide '+n;
-   up.disabled=!opts.editable||!opts.guideSet||i===0;down.disabled=!opts.editable||!opts.guideSet||i===names.length-1;remove.disabled=!opts.editable||names.length<=2;
-   row.append(link,pos,up,down,remove);box.append(row)
-  });
-  const available=Object.keys(model.values).filter(n=>compatible(n,port)&&!names.includes(n));
-  if(available.length){const list=el('select');list.setAttribute('aria-label','Add existing guide');const blank=el('option','Add existing guide…');blank.value='';list.append(blank);
-   for(const n of available){const opt=el('option',n);opt.value=n;list.append(opt)}
-   list.disabled=!opts.editable;list.onchange=()=>{if(list.value)writeList([...names,list.value].sort((a,b)=>Number(current(a).properties?.at)-Number(current(b).properties?.at)))};box.append(list)
-  }
-  if(opts.guideSet){const add=button('Add guide',()=>{try{
-   const d=definitions(source()).get(opts.guideSet!)!;const at=positions();let i=1;for(let j=2;j<at.length;j++)if(at[j]-at[j-1]>at[i]-at[i-1])i=j;
-   const operation=port.accept?.[0]??'bayGuide',id=uniqueName(source(),operation);
-   const value=(at[i]+at[i-1])/2;const name=JSON.stringify(id);
-   const list=[...names];list.splice(i,0,id);
-   let next=replaceSpan(source(),d.args[0],'['+list.join(', ')+']');next=next.slice(0,d.from)+'export const '+id+' = '+operation+'('+name+', '+value+');\n'+next.slice(d.from);
-   void commit(next,selection)
-  }catch(e){status(String(e),true)}});add.disabled=!opts.editable||names.length<2;box.append(add)}
  }else if(port.kind==='objects'){
   const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];const chosen=new Set(parsed?.refs??(parsed?.ref?[parsed.ref]:[]));
   const emit=()=>update(parsed?.ref&&chosen.size===1?[...chosen][0]:'['+[...chosen].join(', ')+']');
@@ -357,11 +327,12 @@ function renderInspector(){
   const input=el('input');input.setAttribute('aria-label','Value');input.value=String(def.value.literal);input.disabled=!ready;
   input.onchange=()=>{try{const value=v.kind==='number'?Number(input.value):v.kind==='boolean'?input.value==='true':input.value;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}};inspector.append(input);
  }
+ if(!member){const literal=def&&!def.callee&&isRowRecord(def.value.literal)?def.value.literal:undefined;const table=literal??rowRecordFromValue(v);if(table)inspector.append(el('div','Data','caps'),recordTable(table,!!literal&&ready&&!busy,async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)},message=>status(message,true)))}
  if(def&&cmd){if(!member){inspector.append(el('div','Inputs · '+cmd.label,'caps'));
  cmd.ports.forEach((p,i)=>{const a=def.args[i];if(!a)return;
  if(v.kind==='view'&&p.kind==='references'){inspector.append(el('p','Displayed objects: use Explorer visibility checkboxes.','quiet'));return;}
- const editable=ready&&!busy&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:p.kind==='guideRefs'?!!a.refs:a.literal!==undefined);
- inspector.append(inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,v=>{try{void commit(editArgument(source(),selection.name,i,v),selection)}catch(e){status(String(e),true)}},{editable,guideSet:p.kind==='guideRefs'?selection.name:undefined,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined}));if(!editable){inspector.append(el('small','Computed or unsupported expression · read-only','quiet'));if(a.ref&&current(a.ref)&&p.kind!=='reference')inspector.append(button('Follow '+p.label,()=>followInput(a.ref!)))}});
+ const editable=ready&&!busy&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);
+ inspector.append(inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,v=>{try{void commit(editArgument(source(),selection.name,i,v),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined}));if(!editable){inspector.append(el('small','Computed or unsupported expression · read-only','quiet'));if(a.ref&&current(a.ref)&&p.kind!=='reference')inspector.append(button('Follow '+p.label,()=>followInput(a.ref!)))}});
  }
  const override=cmd.memberOverride;if(member&&path.length===1&&override){const a=def.args[override.argument],allowed=ready&&!busy&&!!a?.literal&&typeof a.literal==='object'&&!Array.isArray(a.literal);const field=el('input');field.type='number';field.step='any';field.setAttribute('aria-label',override.label);field.value=String(member.properties[override.property]??'');field.disabled=!allowed;
  const onChange=()=>{if(!field.value.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(field.value)),selection)}catch(e){status(String(e),true)}};field.onchange=onChange;const section=el('div','','portable-edit');section.append(el('label',override.label),field,button('Clear override',()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}));inspector.append(section)}
@@ -449,7 +420,7 @@ const graphHost=$('#graph-scroll');
  $('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
 $('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy)return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=editArgument(source(),w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
 let commandCursor=0;
- function filteredCommands(){const q=$<HTMLInputElement>('#filter').value.toLowerCase().trim().split(/\s+/).filter(Boolean);return model.commands.filter(c=>q.every(t=>(c.label+' '+c.name+' '+c.category).toLowerCase().includes(t)))}
+ function filteredCommands(){const q=$<HTMLInputElement>('#filter').value.toLowerCase().trim().split(/\s+/).filter(Boolean);return [...model.commands,{name:'__recordTable',label:'New data table',category:'Data / Analysis',ports:[]} as Command].filter(c=>q.every(t=>(c.label+' '+c.name+' '+c.category).toLowerCase().includes(t)))}
  function renderCommands(){
   const choice=$('#choices');choice.replaceChildren();const categories=new Map<string,Command[]>();for(const c of filteredCommands()){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}
   const commands=[...categories.values()].flat();commandCursor=Math.max(0,Math.min(commandCursor,commands.length-1));let i=0;

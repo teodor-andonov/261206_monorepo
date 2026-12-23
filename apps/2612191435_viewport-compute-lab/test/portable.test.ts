@@ -93,7 +93,7 @@ test('field colors and depth change with the attractor input and guide keys stay
  assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.color),b.values.fieldPanels.members!.map(m=>m.properties.color));
  assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.depthMm),b.values.fieldPanels.members!.map(m=>m.properties.depthMm));
  assert(new Set(a.values.gradientPanels.members!.map(m=>m.properties.color)).size>1);
- assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':editArgument(files['project.ts'],'b1',1,'.09')}).values.facadeGrid.members!.map(m=>m.id));
+ assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':files['project.ts'].replace('b1: {at:0.083333','b1: {at:0.09')}).values.facadeGrid.members!.map(m=>m.id));
 });
 
 
@@ -135,7 +135,7 @@ test('24 adaptive modules contain panels frames and fixing occurrences, and upda
  assert.deepEqual(changed.values.modules.members!.map(m=>m.id),modules.members!.map(m=>m.id));
  assert.notDeepEqual(changed.values.facadeSchedule.properties!.rows,a.values.facadeSchedule.properties!.rows);
  assert.notDeepEqual(changed.values.facadeDepthView.properties!.colors,a.values.facadeDepthView.properties!.colors);
- const removed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'bays',0,'[b0,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12]')});
+ const removed=evaluate({...files,'project.ts':files['project.ts'].replace('  b1: {at:0.083333, primary:false},\n','')});
  assert.equal(removed.values.modules.members!.length,22);
  assert.deepEqual(removed.values.pickedModule.properties!.unresolved,[['F/b0/b1/d0/d1']]);
  assert.equal(removed.values.copiedModule.members!.length,0);
@@ -192,10 +192,10 @@ import {upstreamFocus,focusMarks,focusBlue,focusGray} from '../src/focus-model.t
 test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
  const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
  const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
- for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','b0','d0'])assert(plan.roles.has(name),name);
+ for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
  assert(!plan.roles.has('copiedModule'));
  const marks=focusMarks(e,normal,settings,plan);
- assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));
+ assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1));
  assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===focusBlue&&m.primitive.opacity===1));
  assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.opacity===.28));
  assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===focusGray&&m.primitive.opacity===.14));
@@ -206,4 +206,13 @@ test('Focus follows known upstream calls, retains target and deduplicates shared
  const raw=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));',more=evaluate({...files,'project.ts':raw});
  const p=upstreamFocus(raw,more,{name:'big',member:pathKey(['5999'])},()=> 'derived');assert(p.partial);
  assert.equal(focusMarks(more,normal,settings,p).filter(m=>m.focusRole==='target').length,1);
+});
+
+import {isRowRecord,rowRecordFromValue} from '../src/record-table.ts';
+test('ordinary guide records replace constructors; generic scalar tables preserve stable keys',()=>{
+ const e=evaluate(files);assert.equal(e.values.bays.kind,'record');assert.equal(e.values.divisions.kind,'record');assert(!e.values.b0);
+ assert(isRowRecord(rowRecordFromValue(e.values.bays)));assert(!isRowRecord({row:{value:[1]}}));
+ assert.equal(e.values.facadeGrid.members!.length,24);assert.throws(()=>evaluate({...files,'project.ts':files['project.ts'].replace('b1: {at:0.083333','b1: {at:0')}),/distinct guide positions/);
+ const reordered=files['project.ts'].replace('  b0: {at:0, primary:true},\n  b1: {at:0.083333, primary:false},','  b1: {at:0.083333, primary:false},\n  b0: {at:0, primary:true},');
+ assert.deepEqual(evaluate({...files,'project.ts':reordered}).values.facadeGrid.members!.map(m=>m.id),e.values.facadeGrid.members!.map(m=>m.id));
 });

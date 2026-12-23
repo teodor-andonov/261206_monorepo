@@ -86,13 +86,11 @@ try{
  assert(dragged,'expected the point gizmo to produce live preview before release');
  await page.keyboard.press('Escape');await click('Zoom');await page.waitForTimeout(300);
  const idleA=await page.locator('#viewport canvas').screenshot();await page.waitForTimeout(300);const idleB=await page.locator('#viewport canvas').screenshot();assert(idleA.equals(idleB),'idle canvas should remain pixel-stable');
- // Named guide sets allow add/remove and edit positions directly.
- await select('bays baySet');const guideBase=await source();
- await page.locator('#inspect').getByRole('button',{name:'Add guide',exact:true}).click();await valid();
- assert.match((await source()).split("\n").find(l=>l.includes("const bays=")),/bayGuide\d+/);
- await click('Undo');await valid();assert.equal(await source(),guideBase);
- await select('bays baySet');await page.getByTitle('Remove guide b1',{exact:true}).click();await valid();assert.match((await source()).split("\n").find(l=>l.includes("const bays=")),/bayGuides\(\[b0, b2, b3,/);
- await click('Undo');await valid();assert.equal(await source(),guideBase);
+ // Ordinary named guide records: edit/add/remove in generic source-backed table.
+ await select('bays record');const guideBase=await source();
+ const addName=page.getByLabel('New row name',{exact:true});await addName.fill('bNew');await click('Add row');await page.getByLabel('bNew at',{exact:true}).fill('0.04');await page.getByLabel('bNew at',{exact:true}).press('Tab');await click('Apply table');await valid();
+ assert((await source()).includes('"bNew"'));await click('Undo');await valid();assert.equal(await source(),guideBase);
+ await select('bays record');await click('Remove row b1');await click('Apply table');await valid();assert(!(await source()).split("export const bays=")[1].split("export const divisions=")[0].includes('"b1"'));await click('Undo');await valid();assert.equal(await source(),guideBase);
  // Keyboard confirm, syntax and Lucide icons.
  assert(await page.locator('#choices button svg').count()>20);
  await click('Point');await page.locator('#inspect').getByLabel('X',{exact:true}).fill('123');await page.locator('#inspect').getByLabel('X',{exact:true}).press('Enter');await valid();

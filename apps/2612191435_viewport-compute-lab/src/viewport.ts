@@ -22,7 +22,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
   camera.up.set(0,0,1);
   const orbit=new OrbitControls(camera,renderer.domElement);
-  orbit.enableDamping=true;
+  orbit.enableDamping=false;
   orbit.target.set(0,0,1.4);
   camera.position.set(6.7,-10.4,5);
   orbit.update();
@@ -37,7 +37,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   const targets:T.Object3D[]=[];
   let color={background:0x141820,text:0xe0e9fa,muted:0x8b98ac};
   let labelData:{point:T.Vector3,element:HTMLElement,nearOnly:boolean}[]=[];
-  let dirty=true;
+  let dirty=true;orbit.addEventListener('change',()=>{dirty=true});
   let isDragging=false,swallowUntil=0,active:Gizmo|undefined;
   let down:{x:number,y:number}|undefined;
   let candidates:Set<string>|undefined,lastHit:Pick|undefined;
@@ -155,7 +155,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     renderer.setSize(w,h,false);fitProjection(w,h);dirty=true;
   });size.observe(host);
   renderer.setAnimationLoop(()=>{
-    const changed=orbit.update();if(!dirty&&!changed)return;dirty=false;renderer.render(scene,camera);
+    const changed=orbit.update();if(!dirty&&!changed)return;dirty=false;renderer.render(scene,camera);host.dataset.cameraDirection=camera.position.clone().sub(orbit.target).normalize().toArray().join(',');host.dataset.cameraPosition=camera.position.toArray().join(',');
     for(const a of labelData){const p=a.point.clone().project(camera);
       a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||a.nearOnly&&camera.position.distanceTo(orbit.target)>22;
       if(!a.element.hidden)a.element.style.transform='translate('+
@@ -166,11 +166,17 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   return {drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(picks:Pick[]=[]){
     const box=picks.length?targets.filter(o=>picks.some(p=>o.userData.hit&&pickContains(p,o.userData.hit))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
+    const back=camera.position.clone().sub(orbit.target).normalize();
+    if(back.lengthSq()<1e-10)back.set(.09,-1,.58).normalize();
+    const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion);
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
-    const fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom);
-    const horizontal=2*Math.atan(Math.tan(fov/2)*camera.aspect);
-    const dist=Math.max(size.x/(2*Math.tan(horizontal/2)),size.z/(2*Math.tan(fov/2)),size.y)*1.22+4;
-    orbit.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(.09,-1,.58).normalize(),dist);
+    const vertical=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom),horizontal=2*Math.atan(Math.tan(vertical/2)*camera.aspect);
+    let dist=4;
+    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+     const delta=new T.Vector3(x,y,z).sub(center);
+     dist=Math.max(dist,delta.dot(back)+1.22*Math.max(Math.abs(delta.dot(right))/Math.tan(horizontal/2),Math.abs(delta.dot(up))/Math.tan(vertical/2))+camera.near);
+    }
+    orbit.target.copy(center);camera.position.copy(center).addScaledVector(back,dist);
     grid.scale.setScalar(2);dirty=true;orbit.update();
   },frame(facade:boolean,wide=false){
     dirty=true;grid.scale.setScalar(1);

@@ -13,23 +13,18 @@ export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
 }
 // General subdivision consumes any compatible sampled surface.
 type NamedGuide=Guide&{primary?:boolean};
-type GuideValue=Value&{guide:NamedGuide};
-type GuideSet=Value&{guides:NamedGuide[]};
+type GuideRecord=Record<string,{at:number;primary?:boolean}>;
 type Edge={id:string;a:V;b:V;axis:'vertical'|'cross';primary:boolean;normal:V};
 type GuideGrid=Grid&{edges:Edge[];surface:Loft;bays:NamedGuide[];divisions:NamedGuide[]};
-function guide(kind:string,id:string,at:number,primary=0):GuideValue{
- if(!id||id.includes('/')||!Number.isFinite(at)||at<0||at>1||![0,1].includes(primary))throw Error('Use a unique guide ID, position 0 to 1, and primary 0 or 1.');
- return {kind,guide:{id,at,primary:!!primary},properties:{id,at,primary:!!primary}};
+function sortedGuides(data:GuideRecord):NamedGuide[]{
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Use a named record of guide properties');
+ const guides=Object.entries(data).map(([id,row])=>{
+  if(!id||id.includes('/')||!row||typeof row.at!=='number'||!Number.isFinite(row.at)||row.at<0||row.at>1||row.primary!==undefined&&typeof row.primary!=='boolean')throw Error('Guide '+id+': use a stable name, numeric at in [0,1] and optional boolean primary');
+  return {id,at:row.at,primary:row.primary??false}
+ }).sort((a,b)=>a.at-b.at);
+ if(guides.length<2||guides.some((g,i)=>i>0&&g.at<=guides[i-1].at))throw Error('Use at least two distinct guide positions');
+ return guides
 }
-export const bayGuide=(id:string,at:number,primary=0)=>guide('bayGuide',id,at,primary);
-export const divisionGuide=(id:string,at:number)=>guide('divisionGuide',id,at);
-function guideSet(kind:string,items:GuideValue[]):GuideSet{
- const guides=items.map(g=>g.guide);
- if(guides.length<2||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>i&&g.at<=guides[i-1].at))throw Error('Use at least two distinct guide IDs and positions.');
- return {kind,guides,properties:{count:guides.length,guides}};
-}
-export const bayGuides=(items:GuideValue[])=>guideSet('baySet',items);
-export const divisionGuides=(items:GuideValue[])=>guideSet('divisionSet',items);
 function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGrid{
  const members:Cell[]=[],edges=new Map<string,Edge>();
  function edge(id:string,a:V,b:V,axis:Edge['axis'],primary:boolean,normal:V){if(!edges.has(id))edges.set(id,{id,a,b,axis,primary,normal})}
@@ -46,7 +41,7 @@ function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGr
  }
  return {kind:'collection',members,surface,bays,divisions,edges:[...edges.values()],properties:{count:members.length,edges:edges.size}};
 }
-export function guideGrid(surface:Loft,bays:GuideSet,divisions:GuideSet){return makeGrid(surface,bays.guides,divisions.guides)}
+export function guideGrid(surface:Loft,bays:GuideRecord,divisions:GuideRecord){return makeGrid(surface,sortedGuides(bays),sortedGuides(divisions))}
 export function subdivide(surface:Loft,columns:number,rows:number){
  if(!Number.isInteger(columns)||!Number.isInteger(rows)||columns<1||rows<1||columns>40||rows>24)throw Error('Use 1–40 columns and 1–24 rows.');
  return makeGrid(surface,Array.from({length:columns+1},(_,i)=>({id:'b'+i,at:i/columns})),Array.from({length:rows+1},(_,i)=>({id:'d'+i,at:i/rows})));
@@ -89,11 +84,7 @@ export const extraGeometryCommands:Command[]=[
  {name:'vectorLine',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
  {name:'subdivide',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
  {name:'subdivideSurfaces',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
- {name:'bayGuide',label:'Bay guide',category:'Collections',ports:[str('Guide ID','bay'),num('Position',.5),num('Primary (0 or 1)',0)]},
- {name:'divisionGuide',label:'Division guide',category:'Collections',ports:[str('Guide ID','division'),num('Position',.5)]},
- {name:'bayGuides',label:'Bay guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['bayGuide'],default:[]}]},
- {name:'divisionGuides',label:'Division guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['divisionGuide'],default:[]}]},
- {name:'guideGrid',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay guides','baySet'),ref('Division guides','divisionSet')]},
+ {name:'guideGrid',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay data','record'),ref('Division data','record')]},
  {name:'distanceField',label:'Distance field',category:'Data / Analysis',ports:[ref('Attractor','point'),num('Radius',5),num('Near depth',.08),num('Far depth',.55)]},
  {name:'gradientField',label:'Local U gradient',category:'Data / Analysis',ports:[num('Start depth',.08),num('End depth',.55)]},
  {name:'panelize',label:'Panels from field',category:'Collections',ports:[ref('Cells','collection'),ref('Depth field','field')]}
@@ -182,7 +173,8 @@ export function capping(grid:GuideGrid,width:number):Value{
  size(width);const edges=grid.edges.filter(e=>e.axis==='cross'&&e.id.endsWith('/'+grid.divisions.at(-1)!.id));
  return makeCollection([{id:'cap/top',kind:'cap',properties:{width,material:'metal'},geometry:edges.flatMap(e=>bar(e,width,width*.3,width*.15,0x353c48))}]);
 }
-export function assemble(...parts:Value[]):Value{
+export function assemble(parts:Value[]):Value{
+ if(!Array.isArray(parts)||!parts.length)throw Error('Choose assembly parts');
  const result=new Map<string,Member>();for(const part of parts)for(const member of part.members??[])result.set(member.id,member);
  return makeCollection([...result.values()]);
 }
@@ -222,7 +214,7 @@ export const facadeCommands:Command[]=[
  {name:'framing',label:'Mullions and transoms',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Member width',.075)]},
  {name:'fins',label:'Fins along edges',category:'Project recipes',ports:[recipeRef('Edges','edgeSet'),recipeNum('Fin depth',.35)]},
  {name:'capping',label:'Continuous top capping',category:'Project recipes',ports:[recipeRef('Grid','collection'),recipeNum('Cap width',.22)]},
- {name:'assemble',label:'Collect façade parts',category:'Project recipes',ports:[recipeRef('First parts','collection'),recipeRef('Second parts','collection')]},
+ {name:'assemble',label:'Collect façade parts',category:'Project recipes',ports:[{label:'Parts',kind:'objects',accept:['collection'],default:[]}]},
  {name:'measureFlatness',label:'Measure glazing flatness',category:'Data / Analysis',ports:[recipeRef('Panels','collection')]},
  {name:'assessFlatness',label:'Assess glazing flatness',category:'Data / Analysis',ports:[recipeRef('Measurements','table'),recipeNum('Cutoff (mm)',24)]},
  {name:'studyView',label:'Analysis view',category:'Views / Pages',ports:[recipeStr('Assembly name','assembly'),recipeRef('Assessment','table'),recipeRef('Camera','camera'),recipeStr('Colors','flatness',['material','flatness'])]},

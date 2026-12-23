@@ -1,5 +1,5 @@
 import {memberAt,memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -53,24 +53,26 @@ export const highC=point(16.85,-.45,3.65);
 export const lowRail=rail(lowA,lowB,lowC);
 export const highRail=rail(highA,highB,highC);
 export const guideSurface=loft(lowRail,highRail);
-export const b0=bayGuide("b0",0,1);
-export const b1=bayGuide("b1",0.083333,0);
-export const b2=bayGuide("b2",0.166667,0);
-export const b3=bayGuide("b3",0.25,1);
-export const b4=bayGuide("b4",0.333333,0);
-export const b5=bayGuide("b5",0.416667,0);
-export const b6=bayGuide("b6",0.5,1);
-export const b7=bayGuide("b7",0.583333,0);
-export const b8=bayGuide("b8",0.666667,0);
-export const b9=bayGuide("b9",0.75,1);
-export const b10=bayGuide("b10",0.833333,0);
-export const b11=bayGuide("b11",0.916667,0);
-export const b12=bayGuide("b12",1,1);
-export const d0=divisionGuide("d0",0);
-export const d1=divisionGuide("d1",.5);
-export const d2=divisionGuide("d2",1);
-export const bays=bayGuides([b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12]);
-export const divisions=divisionGuides([d0,d1,d2]);
+export const bays={
+  b0: {at:0, primary:true},
+  b1: {at:0.083333, primary:false},
+  b2: {at:0.166667, primary:false},
+  b3: {at:0.25, primary:true},
+  b4: {at:0.333333, primary:false},
+  b5: {at:0.416667, primary:false},
+  b6: {at:0.5, primary:true},
+  b7: {at:0.583333, primary:false},
+  b8: {at:0.666667, primary:false},
+  b9: {at:0.75, primary:true},
+  b10: {at:0.833333, primary:false},
+  b11: {at:0.916667, primary:false},
+  b12: {at:1, primary:true}
+};
+export const divisions={
+  d0: {at:0},
+  d1: {at:.5},
+  d2: {at:1}
+};
 export const facadeGrid=guideGrid(guideSurface,bays,divisions);
 export const opaque=opaqueFaces(facadeGrid,["F/b1/b2/d0/d1","F/b4/b5/d1/d2","F/b8/b9/d0/d1"]);
 export const picked=pickEdges(facadeGrid,["U/b2/d0/b2/d1","U/b2/d1/b2/d2"]);
@@ -83,7 +85,7 @@ export const framingParts=framing(facadeGrid,.075);
 export const pickedFins=fins(picked,.35);
 export const ruleFins=fins(rule,.35);
 export const cap=capping(facadeGrid,.22);
-export const assembly=assemble(modules,framingParts,pickedFins,ruleFins,cap);
+export const assembly=assemble([modules,framingParts,pickedFins,ruleFins,cap]);
 export const pickedModule=pickMembers(assembly,[["F/b0/b1/d0/d1"]]);
 export const glazedPanels=filterMembers(assembly,"kind","panel");
 export const glazedOnly=filterMembers(glazedPanels,"material","glazed");
@@ -134,7 +136,7 @@ export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
  "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule","movedCurves","movedLoft","division"],
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels","gradientSkin","gradientCells","gradientPanels"],
- "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","b0","b1","b2","b3","b4","b5","b6","b7","b8","b9","b10","b11","b12","d0","d1","d2","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","facadeAttractor","facadeDepth","modules","framingParts","pickedFins","ruleFins","cap","assembly","pickedModule","glazedPanels","glazedOnly","facadeSchedule","moduleOffset","copiedModule","measurements","assessment"],
+ "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","facadeAttractor","facadeDepth","modules","framingParts","pickedFins","ruleFins","cap","assembly","pickedModule","glazedPanels","glazedOnly","facadeSchedule","moduleOffset","copiedModule","measurements","assessment"],
  "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],
  "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","facadeDepthView","facadeSchedulePage","slot1","slot2","facadeSheet"]
 };

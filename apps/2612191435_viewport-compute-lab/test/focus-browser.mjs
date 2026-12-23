@@ -19,7 +19,7 @@ try{
  await option('assembly collection').click();await click('Zoom');await click('Focus');
  assert.equal(await page.locator('#focus-target').innerText(),'Focus: assembly');
  assert.equal(await role('assembly'),'target');assert.equal(await role('guideSurface'),'derived');assert.equal(await role('lowRail'),'handles');assert.equal(await role('facadeAttractor'),'handles');assert.equal(await role('facadeDepth'),'inputs');
- for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','facadeGrid','lowA','b0','d0'])assert(await role(name),name);
+ for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','facadeGrid','lowA','bays','divisions'])assert(await role(name),name);
  assert.equal(await role('copiedModule'),null);
  assert(await page.locator('#entry-list .portable-member').count()===0);
  const focused=await metrics();assert(focused.target>0&&focused.context>0&&focused.handles>0&&focused.derived>0);
