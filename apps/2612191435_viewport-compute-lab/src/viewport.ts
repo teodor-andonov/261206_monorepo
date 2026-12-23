@@ -77,55 +77,103 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
   });
   renderer.domElement.addEventListener('dblclick',()=>{if(lastHit&&!candidates)onDouble?.(lastHit)});
-  function clear(g:T.Group){
-    while(g.children.length){const obj=g.children[0] as T.Mesh;g.remove(obj);
-      obj.geometry?.dispose();const mat=obj.material;if(Array.isArray(mat))mat.forEach(m=>m.dispose());else mat?.dispose();}
-  }
-  function put(obj:T.Object3D,hit?:Hit,priority=0,container=content){
-    container.add(obj);if(hit){obj.userData={hit,priority};targets.push(obj);}return obj;
+  // Retain buffers by source occurrence class, never by the currently chosen hit or color.
+  type Drawable=T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>|T.Line<T.BufferGeometry,T.LineBasicMaterial>|T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>;
+  type Entry={object:Drawable;refs:V[][];radius?:number};
+  const cache=new Map<string,Entry>();
+  let previousRevision:object|undefined;
+  const metrics={allocations:0,disposals:0,updates:0,draws:0,drawMs:0,live:0};
+  function allocate(geometry:T.BufferGeometry){metrics.allocations++;return geometry}
+  function release(entry:Entry){entry.object.removeFromParent();entry.object.geometry.dispose();entry.object.material.dispose();metrics.disposals++}
+  function reportMetrics(){metrics.live=cache.size;host.dataset.geometryMetrics=JSON.stringify(metrics)}
+  function put(obj:Drawable,hit?:Hit,priority=0,container=content){
+    container.add(obj);obj.userData=hit?{hit,priority}:{};if(hit)targets.push(obj);
   }
   function label(text:string,position:V,selected=false,nearOnly=false,focusRole?:string){
     const span=document.createElement('span');span.textContent=text;span.classList.toggle('strong',selected);if(focusRole)span.dataset.focusRole=focusRole;
     labels.append(span);labelData.push({point:v(position),element:span,nearOnly});
   }
-  function dot(p:V,c:number,hit:Hit|undefined,r=0.085,group=content,opacity=1,overlay=false){
-    const mesh=new T.Mesh(new T.SphereGeometry(r,12,8),new T.MeshBasicMaterial({color:c,depthTest:group!==decorations&&!overlay,transparent:opacity<1,opacity,depthWrite:opacity===1&&!overlay}));
-    mesh.position.copy(v(p)); if(group===decorations||overlay)mesh.renderOrder=8;
-    put(mesh,hit,2,group);
+  function buffers(positions:number[],indices?:number[]){const g=allocate(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(indices)g.setIndex(indices);return g}
+  function updateBuffer(entry:Entry,positions:number[],indices?:number[]){
+    const g=entry.object.geometry,a=g.getAttribute('position'),index=g.getIndex();
+    if(a.array.length!==positions.length||(index?.array.length??0)!==(indices?.length??0)){
+      g.dispose();metrics.disposals++;entry.object.geometry=buffers(positions,indices);metrics.updates++;return
+    }
+    let changed=false;for(let i=0;i<positions.length;i++)if(a.array[i]!==Math.fround(positions[i])){a.array[i]=positions[i];changed=true}
+    if(changed){a.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()}
+    if(index&&indices){let dirty=false;for(let i=0;i<indices.length;i++)if(index.array[i]!==indices[i]){index.array[i]=indices[i];dirty=true}if(dirty){index.needsUpdate=true;changed=true}}
+    if(changed)metrics.updates++
   }
-  function stroke(ps:V[],c:number,hit?:Hit,opacity=1,overlay=false){
-    const line=new T.Line(points(ps),new T.LineBasicMaterial({color:c,transparent:opacity<1,opacity,depthWrite:opacity===1&&!overlay,depthTest:!overlay}));if(overlay)line.renderOrder=8;return put(line,hit,1);
+  function sameRefs(a:V[][],b:V[][]){return a.length===b.length&&a.every((p,i)=>p===b[i])}
+  function appearance(object:Drawable,c:number|T.Color,opacity:number,depthTest:boolean,depthWrite:boolean,order=0,transparent=opacity<1){
+    const m=object.material;m.color.set(c);m.opacity=opacity;
+    if(m.transparent!==transparent){m.transparent=transparent;m.needsUpdate=true}
+    m.depthTest=depthTest;m.depthWrite=depthWrite;object.renderOrder=order;
   }
   // Generic primitive adapter used by independently executable projects.
-  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;label?:string;selectable?:boolean;selected?:boolean;focusRole?:'target'|'context'|'handles'|'inputs'|'derived'}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,multi:Pick[]=[] ){
-    dirty=true;candidates=eligible;clear(content);clear(decorations);targets.length=0;labelData=[];labels.replaceChildren();
-    // One mesh and one edge buffer per member/appearance, instead of a mesh and line per face.
-    // Pick identity remains attached to the whole member while geometry batches reduce idle/drag draw calls.
-    const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:Quad[];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean}>();
-    for(const {pick:hit,primitive:p,label:title,focusRole,selectable,selected:markSelected} of marks){
-      const selected=focusRole!=='context'&&selectable!==false&&(markSelected||[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit)));
+  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;sourcePrimitive?:Primitive;provenance?:Pick[];label?:string;selectable?:boolean;selected?:boolean;focusRole?:'target'|'context'|'handles'|'inputs'|'derived'}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,multi:Pick[]=[],revision?:object){
+    const start=performance.now(),revisionChanged=revision!==previousRevision;previousRevision=revision;metrics.draws++;
+    dirty=true;candidates=eligible;content.clear();decorations.clear();targets.length=0;labelData=[];labels.replaceChildren();
+    const used=new Set<string>(),ordinals=new Map<string,number>();
+    function retain(key:string,create:()=>Entry){let entry=cache.get(key);if(!entry){entry=create();cache.set(key,entry)}else{cache.delete(key);cache.set(key,entry)}used.add(key);return entry}
+    function dot(key:string,p:V,c:number,hit?:Hit,r=.085,group=content,opacity=1,overlay=false){
+      const entry=retain(key,()=>({object:new T.Mesh(allocate(new T.SphereGeometry(r,12,8)),new T.MeshBasicMaterial()),refs:[],radius:r}));
+      if(entry.radius!==r){entry.object.geometry.dispose();metrics.disposals++;entry.object.geometry=allocate(new T.SphereGeometry(r,12,8));entry.radius=r}
+      entry.object.position.copy(v(p));appearance(entry.object,c,opacity,group!==decorations&&!overlay,opacity===1&&!overlay,group===decorations||overlay?8:0);
+      put(entry.object,hit,2,group)
+    }
+    function stroke(key:string,ps:V[],c:number,hit?:Hit,opacity=1,overlay=false){
+      const refs=[ps],entry=retain(key,()=>({object:new T.Line(buffers(ps.flat()),new T.LineBasicMaterial()),refs}));
+      if(!sameRefs(entry.refs,refs)){updateBuffer(entry,ps.flat());entry.refs=refs}
+      appearance(entry.object,c,opacity,!overlay,opacity===1&&!overlay,overlay?8:0);put(entry.object,hit,1)
+    }
+    type Batch={hit:Pick;color:number;opacity:number;quads:Quad[];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean};
+    const batches=new Map<string,Batch>(),selectedPicks=[...(pick?[pick]:[]),...multi];
+    for(const {pick:hit,primitive:p,sourcePrimitive,provenance,label:title,focusRole,selectable,selected:markSelected} of marks){
+      const selected=focusRole!=='context'&&selectable!==false&&(markSelected||selectedPicks.some(p=>pickContains(p,hit)));
       const c=selected?(p.type==='quad'?selectionFillBlue:selectionBlue):eligible&&allowed(eligible,hit)&&!focusRole?color.text:p.color??color.text;
       const opacity=selected||focusRole==='target'?1:p.opacity??1;
       const hitTarget=focusRole==='context'||selectable===false?undefined:hit;
-      if(p.type==='point')dot(p.points[0],c,hitTarget,.085,content,opacity,focusRole==='handles');
-      if(p.type==='line')stroke(p.points,c,hitTarget,opacity,focusRole==='handles'||focusRole==='inputs'||focusRole==='derived');
-      if(p.type==='quad'){const key=JSON.stringify([hit.name,hit.member,c,opacity,!!hitTarget]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}batch.quads.push(p.points as Quad);}
-      if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole);
-    }
-    for(const {hit,color,opacity,quads,ghost,upstream,selected,selectable} of batches.values()){
-      const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
-      for(const q of quads){
-        const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2,i,i+2,i+3);
-        for(let j=0;j<4;j++){const a=q[j],b=q[(j+1)%4],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
+      const base=JSON.stringify([p.type,(provenance??[hit]).map(pickKey),sourcePrimitive?.color,sourcePrimitive?.opacity]);
+      if(p.type==='point'||p.type==='line'){
+        const ordinal=ordinals.get(base)??0;ordinals.set(base,ordinal+1);const key=base+':'+ordinal;
+        if(p.type==='point')dot(key,p.points[0],c,hitTarget,.085,content,opacity,focusRole==='handles');
+        else stroke(key,p.points,c,hitTarget,opacity,focusRole==='handles'||focusRole==='inputs'||focusRole==='derived')
       }
-      const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));mesh.setIndex(indices);
-      put(new T.Mesh(mesh,new T.MeshBasicMaterial({color,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),selectable?hit:undefined);
-      const edgeBuffer=new T.BufferGeometry();edgeBuffer.setAttribute('position',new T.Float32BufferAttribute(edges,3));
-      const edgesMesh=new T.LineSegments(edgeBuffer,new T.LineBasicMaterial({color:selected?selectionBlue:new T.Color(color).multiplyScalar(.56),opacity:Math.min(1,opacity+(ghost?.08:.3)),transparent:opacity<.92,depthWrite:opacity===1&&!upstream,depthTest:!upstream}));if(upstream)edgesMesh.renderOrder=3;put(edgesMesh);
+      if(p.type==='quad'){
+        // The usual case is one appearance per occurrence class; preserve separate rendering
+        // for an exceptional mixed projection rather than assigning the wrong hit or color.
+        let key=base,part=0,batch=batches.get(key);
+        while(batch&&(pickKey(batch.hit)!==pickKey(hit)||batch.color!==c||batch.opacity!==opacity||batch.selectable!==!!hitTarget)){
+          key=base+':'+ ++part;batch=batches.get(key)
+        }
+        if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}
+        batch.quads.push(p.points as Quad)
+      }
+      if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole)
     }
-    host.dataset.pickableNames=JSON.stringify([...new Set(targets.map(o=>o.userData.hit?.name).filter(Boolean))]);
+    for(const [key,{hit,color,opacity,quads,ghost,upstream,selected,selectable}] of batches){
+      let mesh=cache.get(key+':faces'),edgesMesh=cache.get(key+':edges');
+      if(!mesh||!edgesMesh||!sameRefs(mesh.refs,quads)){
+        const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
+        for(const q of quads){
+          const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2,i,i+2,i+3);
+          for(let j=0;j<4;j++){const a=q[j],b=q[(j+1)%4],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
+        }
+        if(mesh){updateBuffer(mesh,positions,indices);mesh.refs=quads}else mesh=retain(key+':faces',()=>({object:new T.Mesh(buffers(positions,indices),new T.MeshBasicMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),refs:quads}));
+        if(edgesMesh){updateBuffer(edgesMesh,edges);edgesMesh.refs=quads}else edgesMesh=retain(key+':edges',()=>({object:new T.LineSegments(buffers(edges),new T.LineBasicMaterial()),refs:quads}));
+      }
+      mesh=retain(key+':faces',()=>mesh!);edgesMesh=retain(key+':edges',()=>edgesMesh!);
+      appearance(mesh.object,color,opacity,true,opacity===1);put(mesh.object,selectable?hit:undefined);
+      appearance(edgesMesh.object,selected?selectionBlue:new T.Color(color).multiplyScalar(.56),Math.min(1,opacity+(ghost?.08:.3)),!upstream,opacity===1&&!upstream,upstream?3:0,opacity<.92);put(edgesMesh.object)
+    }
     const handleColor=editableOrange;
-    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot(g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
+    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
+    // Temporary hide/reveal reuses buffers within a revision. On evaluation change, discard
+    // absent resources; cap retained hidden entries so repeated context switches stay bounded.
+    for(const [key,entry] of cache)if(!used.has(key)&&(revisionChanged||cache.size>used.size+2000)){release(entry);cache.delete(key)}
+    host.dataset.pickableNames=JSON.stringify([...new Set(targets.map(o=>o.userData.hit?.name).filter(Boolean))]);
+    metrics.drawMs+=performance.now()-start;reportMetrics();
   }
   function setCamera(preset:string){
     dirty=true;const target=orbit.target.clone(),distance=camera.position.distanceTo(target);
@@ -170,7 +218,10 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     }
   });
   theme();
-  return {drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(picks:Pick[]=[]){
+  return {drawPrimitives,setCamera,useGizmo,theme,cancel,
+    cameraSnapshot(){return {position:camera.position.toArray(),target:orbit.target.toArray(),zoom:camera.zoom,fitWide,gridScale:grid.scale.x}},
+    restoreCamera(snapshot:{position:V;target:V;zoom:number;fitWide:boolean;gridScale:number}){camera.position.fromArray(snapshot.position);orbit.target.fromArray(snapshot.target);camera.zoom=snapshot.zoom;fitWide=snapshot.fitWide;grid.scale.setScalar(snapshot.gridScale);if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);orbit.update();dirty=true},
+    frameAll(picks:Pick[]=[]){
     const box=picks.length?targets.filter(o=>picks.some(p=>o.userData.hit&&pickContains(p,o.userData.hit))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
     const back=camera.position.clone().sub(orbit.target).normalize();

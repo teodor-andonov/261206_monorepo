@@ -112,7 +112,8 @@ try{
  await select('assembly collection');await child('F/b6/b7/d0/d1');await child('frame');await child('left');await child('fixing1');
  assert((await page.locator('#inspect .output-address').innerText()).includes('frame'));
  await click('Parent output');await click('Parent output');await click('Parent output');
- await page.getByRole('button',{name:'Follow modules',exact:true}).click();await field('Depth override (mm)','180');
+ // Aggregate owners have no single primitive alias; navigate the exact producing member through Explorer/Inspector.
+ await select('modules collection');await child('F/b6/b7/d0/d1');await field('Depth override (mm)','180');
  assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await click('Undo');await valid();
  await page.getByLabel('Active representation').selectOption('facadeSchedulePage');await page.locator('#review table').waitFor();assert.equal(await page.locator('#review table tbody tr').count(),21);
  await page.getByLabel('Active representation').selectOption('');

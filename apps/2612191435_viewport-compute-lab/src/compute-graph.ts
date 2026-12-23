@@ -6,7 +6,15 @@ import type {Pick} from './viewport.ts';
 
 export type GraphInput={label:string;text:string;refs:DataReference[];index:number;port?:Port;editable:boolean;partial:boolean};
 export type GraphNode={name:string;callee?:string;kind:string;inputs:GraphInput[];outputs:DataReference[];partial:boolean};
+const graphCache=new WeakMap<Evaluation,{source:string;nodes:GraphNode[]}>();
 export function computeGraph(source:string,evaluation:Evaluation,scope='',selection?:Pick):GraphNode[]{
+ let cached=graphCache.get(evaluation);if(!cached||cached.source!==source){cached={source,nodes:buildGraph(source,evaluation)};graphCache.set(evaluation,cached)}const nodes=cached.nodes;
+ if(!scope)return nodes;
+ const requested=new Set(evaluation.groups[scope]??[]);
+ for(const n of nodes.filter(n=>requested.has(n.name)))for(const input of n.inputs)for(const ref of input.refs)requested.add(ref.pick.name);
+ return nodes.filter(n=>requested.has(n.name))
+}
+function buildGraph(source:string,evaluation:Evaluation):GraphNode[]{
  const defs=definitions(source),index=dataReferences(evaluation.values),nodes:GraphNode[]=[];
  const resolveArg=(arg:Argument,port?:Port)=> {
   const names=arg.ref?[arg.ref]:arg.refs??(port?.kind==='references'&&Array.isArray(arg.literal)?arg.literal.filter((x):x is string=>typeof x==='string'):[]);
@@ -25,10 +33,7 @@ export function computeGraph(source:string,evaluation:Evaluation,scope='',select
   const outputs=[root];
   nodes.push({name,callee:d.callee,kind:root.value.kind,inputs,outputs,partial:inputs.some(p=>p.partial)});
  }
- if(!scope)return nodes;
- const requested=new Set(evaluation.groups[scope]??[]);
- for(const n of nodes.filter(n=>requested.has(n.name)))for(const input of n.inputs)for(const ref of input.refs)requested.add(ref.pick.name);
- return nodes.filter(n=>requested.has(n.name))
+ return nodes
 }
 const WIDTH=250,ROW=25,HEADER=51,GAP=80;
 export type Placed=GraphNode&{x:number;y:number;height:number};

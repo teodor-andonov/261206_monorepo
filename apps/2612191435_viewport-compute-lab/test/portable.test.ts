@@ -220,3 +220,56 @@ test('ordinary guide records replace constructors; generic scalar tables preserv
 });
 
 test('command icon metadata is portable and every built-in descriptor declares an icon',()=>{const e=evaluate(files);assert(e.commands.length>30);assert(e.commands.every(c=>typeof c.icon==='string'&&c.icon.length>0));const changed=evaluate({...files,'commands.ts':files['commands.ts'].replace("name:'point',icon:'CircleDot'","name:'point',icon:'Ruler'")});assert.equal(changed.commands.find(c=>c.name==='point')?.icon,'Ruler')});
+
+import {dataReferences as occurrenceReferences,resolveOccurrence,pickKey as occurrenceKey} from '../src/data-references.ts';
+test('shared geometry retains exact addresses independently of saved view order',()=>{
+ const text=files['project.ts']+'\nexport const occurrenceA=point(40,0,0);\nexport const occurrenceB=occurrenceA;\nexport const occurrenceArray=[occurrenceA];';
+ const e=evaluate({...files,'project.ts':text}),index=occurrenceReferences(e.values);
+ const settings={objects:['occurrenceB','occurrenceA','occurrenceArray'],camera:'axon',colors:{}};
+ const marks=viewMarks(e,settings),reverse=viewMarks(e,{...settings,objects:[...settings.objects].reverse()});
+ assert.deepEqual(marks,reverse);assert.equal(marks.length,1);
+ const m=marks[0],addresses=m.occurrences!;
+ assert.deepEqual(addresses.map(p=>index.pick(p)?.expression),['occurrenceA','occurrenceB','occurrenceArray[0]']);
+ assert.equal(index.occurrences.get(m.sourcePrimitive!)?.length,3);
+ assert.equal(resolveOccurrence(addresses,[])?.name,'occurrenceA');
+ assert.equal(resolveOccurrence(addresses,[{name:'occurrenceB'}])?.name,'occurrenceB');
+ assert.equal(resolveOccurrence(addresses,[{name:'occurrenceB'}],p=>p.name!=='occurrenceB')?.name,'occurrenceA');
+ const nested=addresses[2];assert.equal(occurrenceKey(resolveOccurrence(addresses,[nested])!),occurrenceKey(nested));
+ const hidden=viewMarks(e,{...settings,objects:['occurrenceB']});
+ assert.equal(hidden.length,1);assert.deepEqual(hidden[0].occurrences,[{name:'occurrenceB'}]);assert.equal(hidden[0].provenance?.length,3);
+});
+
+import {memberOverrideScope,writableInput} from '../src/edit-scope.ts';
+test('edit scope only exposes an explicit writable member override; partial dependencies remain unknown',()=>{
+ const e=evaluate(files),source=files['project.ts'],defs=definitions(source),cmd=e.commands.find(c=>c.name==='makePanels');
+ const member=e.values.panels.members![0];
+ assert.equal(memberOverrideScope(cmd,defs.get('panels'),member,[member.id])?.property,'depthMm');
+ assert.equal(memberOverrideScope(cmd,defs.get('panels'),member,['nested',member.id]),undefined);
+ const opaque=definitions(source.replace('makePanels(cells,200,{})','makePanels(cells,200,Object.create(null))'));
+ assert.equal(memberOverrideScope(cmd,opaque.get('panels'),member,[member.id]),undefined);
+ const text=source+'\nexport const conditional = line(true ? A : B, B);\n',evaluated=evaluate({...files,'project.ts':text});
+ const graph=computeGraph(text,evaluated),conditional=graph.find(n=>n.name==='conditional')!;
+ assert(conditional.partial);assert.deepEqual(conditional.inputs.flatMap(i=>i.refs.map(r=>r.expression)),['B']);
+ assert.equal(writableInput(conditional.inputs[0].port!,definitions(text).get('conditional')!.args[0]),false);
+ const focus=upstreamFocus(text,evaluated,{name:'conditional'},()=> 'derived');assert(focus.partial);assert.deepEqual(focus.unresolved,[{name:'conditional',index:0}]);assert(!focus.roles.has('A'));
+ const local=evaluate({...files,'project.ts':source.replace('makePanels(cells,200,{})','makePanels(cells,200,{"middle/right":350})')});
+ assert.deepEqual(local.values.panels.members![0].geometry,e.values.panels.members![0].geometry);assert.notDeepEqual(local.values.panels.members![1].geometry,e.values.panels.members![1].geometry);
+ const shared=evaluate({...files,'project.ts':source.replace('B = point(0,-0.7,0)','B = point(0,-1.9,0)')});
+ for(let i=0;i<2;i++)assert.notDeepEqual(shared.values.panels.members![i].geometry,e.values.panels.members![i].geometry);
+});
+
+test('projection and dependency caches are revision-scoped, bounded and preserve visibility',()=>{
+ const e=evaluate(files),text=files['project.ts'];
+ assert.equal(dataReferences(e.values),dataReferences(e.values));
+ assert.equal(definitions(text),definitions(text));
+ assert.equal(computeGraph(text,e),computeGraph(text,e));
+ const opts={objects:['panels'],camera:'axon',colors:{},temporary:true};
+ const a=viewMarks(e,opts);assert(a.length);assert.equal(viewMarks(e,opts),a);
+ assert.deepEqual(viewMarks(e,{...opts,objects:[]}),[]);
+ const recolored=viewMarks(e,{...opts,colors:{panels:0xff0000}});assert.notEqual(recolored,a);assert.notEqual(recolored[0].primitive.color,a[0].primitive.color);
+ for(let i=0;i<14;i++)viewMarks(e,{...opts,colors:{panels:i}});
+ assert.notEqual(viewMarks(e,opts),a,'visibility cache is bounded');
+ const changed=evaluate({...files,'project.ts':text.replace('makePanels(cells,200,{})','makePanels(cells,350,{})')});
+ assert.notEqual(dataReferences(changed.values),dataReferences(e.values));
+ assert.notEqual(viewMarks(changed,opts),a);assert.notEqual(computeGraph(text,changed),computeGraph(text,e));
+});

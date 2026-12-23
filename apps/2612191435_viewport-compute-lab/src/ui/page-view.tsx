@@ -9,12 +9,12 @@ import {Button} from './shadcn/button';
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from './shadcn/table';
 import {renderRegion} from './mount';
 
-function Projection({model,refName,onPick}:{model:Evaluation;refName:string;onPick:(p:Pick)=>void}){
+function Projection({model,refName,onPick}:{model:Evaluation;refName:string;onPick:(p:Pick,occurrences?:Pick[])=>void}){
  const host=useRef<HTMLDivElement>(null),settings=viewSettings(model.values[refName],refName)!;
  useLayoutEffect(()=>{host.current?.replaceChildren(drawViewSvg(viewMarks(model,settings),settings.camera,onPick))},[model,refName,onPick]);
  return <div ref={host} className="flex min-h-0 flex-1"/>;
 }
-function PagePlacement({model,item,index,onOpen,onPick,controls}:{model:Evaluation;item:PageItem;index:number;onOpen:(name:string)=>void;onPick:(p:Pick)=>void;controls?:PlacementControls}){
+function PagePlacement({model,item,index,onOpen,onPick,controls}:{model:Evaluation;item:PageItem;index:number;onOpen:(name:string)=>void;onPick:(p:Pick,occurrences?:Pick[])=>void;controls?:PlacementControls}){
  const card=useRef<HTMLDivElement>(null),drag=useRef<{pointer:number;mode:'move'|'resize';start:{x:number;y:number};bounds:DOMRect;next:PageItem;moved:boolean}|undefined>(undefined);
  function pointerDown(event:PointerEvent<HTMLButtonElement>,mode:'move'|'resize'){
   event.preventDefault();event.stopPropagation();if(!card.current||!controls)return;
@@ -41,7 +41,7 @@ function PagePlacement({model,item,index,onOpen,onPick,controls}:{model:Evaluati
   {settings?<><Projection model={model} refName={refName} onPick={onPick}/>{missing.length>0&&<p className="text-xs text-destructive">Unresolved: {missing.join(', ')}</p>}</>:item.type==='table'&&v?.kind==='table'?<Table><TableHeader><TableRow>{keys.map(k=><TableHead key={k}>{k}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((r,i)=><TableRow key={i}>{keys.map(k=><TableCell key={k}>{typeof r[k]==='number'?String(Number((r[k] as number).toFixed(4))):String(r[k]??'')}</TableCell>)}</TableRow>)}</TableBody></Table>:<p className="text-sm text-destructive">Unresolved placement: {refName}</p>}</>}
  </Card>
 }
-export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick)=>void,controls?:PlacementControls){
+export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick,occurrences?:Pick[])=>void,controls?:PlacementControls){
  const value=model.values[name];if(value?.kind!=='page'){renderRegion(host,null);return}const p=value.properties??{};
  renderRegion(host,<div className="space-y-3"><h2 className="text-lg font-medium">{String(p.title??name)}</h2><div className="portable-sheet rounded-lg border bg-background">{((p.items??[]) as PageItem[]).map((item,i)=><PagePlacement key={i} model={model} item={item} index={i} onOpen={onOpen} onPick={onPick} controls={controls}/>)}</div></div>);
 }

@@ -45,6 +45,7 @@ try{
  await option('facadeAttractor point').click();assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');
  await click('Zoom');await click('Move point');await page.waitForTimeout(250);
  const original=await source();let live=false;
+ const gpuMetrics=()=>page.locator('#viewport').evaluate(e=>({...JSON.parse(e.dataset.geometryMetrics),workerMs:+e.dataset.workerMs,worker:+e.dataset.workerStarts}));const dragBefore=await gpuMetrics();
  for(const offset of [24,36,48,58]){
   const b=await page.locator('#viewport canvas').boundingBox(),cx=b.x+b.width/2,cy=b.y+b.height/2;
   await page.mouse.move(cx+offset,cy);await page.mouse.down();await page.mouse.move(cx+offset+45,cy,{steps:8});
@@ -53,6 +54,7 @@ try{
   await option('facadeAttractor point').click();await click('Zoom');await click('Move point');await page.waitForTimeout(150)
  }
  assert(live,'expected real handle drag preview');
+ const dragAfter=await gpuMetrics();assert(dragAfter.worker>dragBefore.worker);assert(dragAfter.updates>dragBefore.updates);assert.equal(dragAfter.allocations-dragAfter.disposals,dragAfter.live);console.log('Live drag reconciliation',JSON.stringify({updates:dragAfter.updates-dragBefore.updates,drawMs:dragAfter.drawMs-dragBefore.drawMs,workerMs:dragAfter.workerMs-dragBefore.workerMs,worker:dragAfter.worker-dragBefore.worker,allocations:dragAfter.allocations-dragBefore.allocations,disposals:dragAfter.disposals-dragBefore.disposals}));
  await valid();assert.notEqual(await source(),original);assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');await click('Undo');await valid();assert.equal(await source(),baseline);
  await option('lowRail curve').click();await click('Edit selected');assert.equal(await page.locator('#focus-target').innerText(),'Edit: lowRail');assert.equal(await role('guideSurface'),'context');
  await page.keyboard.press('Escape');assert(!await page.locator('#focus-bar').isVisible());assert.equal(Object.values(await metrics()).reduce((a,b)=>a+b,0),Object.values(normal).reduce((a,b)=>a+b,0));assert.equal(await source(),baseline);
