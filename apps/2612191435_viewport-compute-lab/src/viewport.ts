@@ -170,7 +170,10 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     }
   });
   theme();
-  return {drawPrimitives,setCamera,useGizmo,theme,cancel,frameAll(picks:Pick[]=[]){
+  return {drawPrimitives,setCamera,useGizmo,theme,cancel,
+    cameraSnapshot(){return {position:camera.position.toArray(),target:orbit.target.toArray(),zoom:camera.zoom,fitWide,gridScale:grid.scale.x}},
+    restoreCamera(snapshot:{position:V;target:V;zoom:number;fitWide:boolean;gridScale:number}){camera.position.fromArray(snapshot.position);orbit.target.fromArray(snapshot.target);camera.zoom=snapshot.zoom;fitWide=snapshot.fitWide;grid.scale.setScalar(snapshot.gridScale);if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);orbit.update();dirty=true},
+    frameAll(picks:Pick[]=[]){
     const box=picks.length?targets.filter(o=>picks.some(p=>o.userData.hit&&pickContains(p,o.userData.hit))).reduce((b,o)=>b.expandByObject(o),new T.Box3()):new T.Box3().setFromObject(content);if(box.isEmpty())return;
     const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
     const back=camera.position.clone().sub(orbit.target).normalize();
