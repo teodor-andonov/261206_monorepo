@@ -80,7 +80,7 @@ export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:
  }
  if(item.type==='text'){card.append(el('p',item.text??''));sheet.append(card);continue}
  const ref=item.ref??'',v=model.values[ref],head=el('div','','sheet-head');head.append(el('strong',ref));const b=el('button',item.type==='view'?'Open view':'Inspect table');b.onclick=()=>onOpen(ref);head.append(b);card.append(head);
- if(item.type==='view'&&v?.kind==='view'){const settings=viewSettings(v,ref)!;card.append(drawViewSvg(viewMarks(model,settings),settings.camera,onPick));const missing=settings.objects.filter(n=>!model.values[n]);if(missing.length)card.append(el('p','Unresolved: '+missing.join(', '),'error'))}
+ if(item.type==='view'&&v?.kind==='view'){const settings=viewSettings(v,ref)!;card.append(drawViewSvg(viewMarks(model,settings),settings.camera,onPick));const refs=dataReferences(model.values);const missing=settings.objects.filter(n=>!refs.resolve(n));if(missing.length)card.append(el('p','Unresolved: '+missing.join(', '),'error'))}
  else if(item.type==='table'&&v?.kind==='table'){const rows=(v.properties?.rows??[]) as Record<string,unknown>[];const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];const table=el('table'),thead=el('thead'),tr=el('tr');keys.forEach(k=>tr.append(el('th',k)));thead.append(tr);table.append(thead);const tbody=el('tbody');rows.forEach(r=>{const row=el('tr');keys.forEach(k=>row.append(el('td',typeof r[k]==='number'?String(Number((r[k] as number).toFixed(4))):String(r[k]??''))));tbody.append(row)});table.append(tbody);card.append(table)}
  else card.append(el('p','Unresolved placement: '+ref,'error'));
  sheet.append(card)

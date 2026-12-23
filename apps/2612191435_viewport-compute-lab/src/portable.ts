@@ -13,13 +13,15 @@ import {syntaxHighlighting,HighlightStyle} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
 import {dataReferences,referenceCandidates,pickKey,compatibleValue} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} from './visibility.ts';
+import {computeGraph,graphLayout,renderGraph as drawGraph,type PendingWire} from './compute-graph.ts';
+import type {DataReference} from './data-references.ts';
 import {commandIcon} from './command-icons.ts';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
 root.innerHTML=`<header><h1>Viewport Compute Lab</h1><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
 <div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
-<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="isolation-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div></div></div>
+<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="isolation-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><div class="source-tabs"><button id="script-tab" aria-pressed="true">Script</button><button id="graph-tab" aria-pressed="false">Graph</button></div><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div><div id="graph-panel" hidden><div class="graph-toolbar"><select id="graph-scope" aria-label="Graph scope"></select><button id="graph-minus" aria-label="Zoom graph out">−</button><button id="graph-plus" aria-label="Zoom graph in">+</button><button id="graph-fit">Fit</button><span id="graph-hint"></span><button id="graph-apply" hidden>Apply wire</button><button id="graph-cancel" hidden>Cancel wire</button></div><div id="graph-scroll" aria-label="Computational graph"></div></div></div></div>
 <div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span><span class="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div class="portable-actions"><button value="push">Push app changes</button><button value="pull">Pull folder changes</button><button value="cancel">Cancel</button></div></form></dialog>`;
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
@@ -135,7 +137,7 @@ async function pumpDrag(){
   if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status('Live preview — release to commit')}
  }catch{}finally{dragInFlight=false;if(dragPending)window.setTimeout(()=>void pumpDrag(),16)}
 }
-const viewport=makeViewport($('#viewport'),choose,i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
+const viewport=makeViewport($('#viewport'),(p,additive)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(p,additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
  if(phase==='start'){dragGeneration++;dragPlan=handles()[activeHandle];dragPending=undefined;return}
  if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();return}
  if(!dragPlan||!ready)return;
@@ -331,7 +333,7 @@ function renderInspector(){
 }
 const expanded=new Set<string>(),collapsedGroups=new Set<string>(),childLimits=new Map<string,number>();
  const shapeLabel=(v:Value|Member)=>v.kind==='array'||v.kind==='record'?v.kind+' ['+(v.members?.length??0)+']':v.kind==='collection'?'collection ['+(v.members?.length??0)+']':v.kind;
- function showPath(p:Pick){if(p.member){const path=keyPath(p.member);expanded.add(p.name);for(let i=1;i<path.length;i++)expanded.add(pickKey({name:p.name,member:pathKey(path.slice(0,i))}));for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group)}else if(p.output)expanded.add(p.name)}
+ function showPath(p:Pick){for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group);if(p.member){const path=keyPath(p.member);expanded.add(p.name);for(let i=1;i<path.length;i++)expanded.add(pickKey({name:p.name,member:pathKey(path.slice(0,i))}));for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group)}else if(p.output)expanded.add(p.name)}
  function renderExplorer(){
   const list=$('#entry-list'),oldScroll=list.scrollTop;list.replaceChildren();const query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=$<HTMLInputElement>('#visible-only').checked,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>();
   const searchMatches=(ref:string,v:Value|Member)=>ref.toLowerCase().includes(query)||v.kind.toLowerCase().includes(query);
@@ -363,6 +365,40 @@ const expanded=new Set<string>(),collapsedGroups=new Set<string>(),childLimits=n
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=names.filter(n=>current(n)&&(!only||hasVisible({name:n}))&&(!query||topByQuery.has(n)));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;const header=button((closed?'▸ ':'▾ ')+group,()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()},'explorer-group group-toggle');list.append(header);if(closed)candidates.forEach(n=>grouped.add(n));else candidates.forEach(row)}
   const rest=Object.keys(model.values).filter(n=>!grouped.has(n)&&(!only||hasVisible({name:n}))&&(!query||topByQuery.has(n)));if(rest.length){list.append(el('div','Data and calls','explorer-group'));rest.forEach(row)}list.scrollTop=oldScroll;
  }
+let graphActive=false,graphScope='',graphZoom=.88,graphOutput:DataReference|undefined,graphWire:PendingWire|undefined;
+function focusSource(name:string){
+ const definition=definitions(source()).get(name);if(!definition)return;
+ if(filename!=='project.ts'){filename='project.ts';fileSelect.value=filename;updateEditor(source())}
+ editor.dispatch({selection:{anchor:definition.from,head:definition.to},effects:EditorView.scrollIntoView(definition.from)});
+}
+function renderGraphPanel(){
+ if(!graphActive)return;
+ const scope=$<HTMLSelectElement>('#graph-scope');scope.replaceChildren();const all=el('option','All calls and data');all.value='';scope.append(all);
+ for(const group of Object.keys(model.groups)){const option=el('option',group);option.value=group;scope.append(option)}if(graphScope&&!Object.hasOwn(model.groups,graphScope))graphScope='';scope.value=graphScope;
+ if(graphOutput)graphOutput=references.resolve(graphOutput.expression);
+ const nodes=computeGraph(source(),model,graphScope,selection);
+ const hint=$('#graph-hint');hint.textContent=graphWire?graphWire.from.expression+' → '+graphWire.to+(graphWire.index+1):graphOutput?'Choose a compatible input':'Pick an output port, then an input';
+ $('#graph-apply').hidden=!graphWire;$('#graph-cancel').hidden=!graphOutput&&!graphWire;
+ drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!draft,onNode:name=>{if(draft||pickTarget)return;choose({name});focusSource(name)},onOutput:r=>{if(draft||pickTarget)return;graphOutput=r;graphWire=undefined;choose({...r.pick,output:!r.pick.member});focusSource(r.pick.name)},onInput:(node,input)=>{
+  if(draft||pickTarget)return;
+  if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
+   graphWire={from:graphOutput,to:node.name,index:input.index};renderGraphPanel();
+  }else if(input.refs.length===1&&!graphOutput){followInput(input.refs[0].expression);focusSource(input.refs[0].pick.name)}
+  else {choose({name:node.name});focusSource(node.name);if(graphOutput)status('Choose a compatible, directly editable reference input.',true)}
+ }});
+}
+function setGraph(active:boolean){
+ graphActive=active;$('#code').hidden=active;$('#graph-panel').hidden=!active;fileSelect.hidden=active;$('#download-file').hidden=active;
+ $('#script-tab').setAttribute('aria-pressed',String(!active));$('#graph-tab').setAttribute('aria-pressed',String(active));
+ if(active){if(!graphScope)graphScope=Object.entries(model.groups).find(([,names])=>names.includes(selection.name))?.[0]??'';renderGraphPanel()}else{graphOutput=undefined;graphWire=undefined;}
+}
+$('#script-tab').onclick=()=>setGraph(false);$('#graph-tab').onclick=()=>setGraph(true);
+$<HTMLSelectElement>('#graph-scope').onchange=()=>{graphScope=$<HTMLSelectElement>('#graph-scope').value;renderGraphPanel();$('#graph-scroll').scrollTo(0,0)};
+$('#graph-minus').onclick=()=>{graphZoom=Math.max(.28,graphZoom-.15);renderGraphPanel()};
+$('#graph-plus').onclick=()=>{graphZoom=Math.min(1.6,graphZoom+.15);renderGraphPanel()};
+$('#graph-fit').onclick=()=>{const layout=graphLayout(computeGraph(source(),model,graphScope,selection));const host=$('#graph-scroll');graphZoom=Math.max(.12,Math.min(1,host.clientWidth/layout.width,host.clientHeight/layout.height));renderGraphPanel();host.scrollTo(0,0)};
+$('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
+$('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy)return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=editArgument(source(),w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
 function render(){
  const rep=$<HTMLSelectElement>('#representation');rep.replaceChildren();const free=el('option','Model');free.value='';rep.append(free);
  for(const [name,v] of Object.entries(model.values))if(v.kind==='view'||v.kind==='page'){const o=el('option',v.kind+' · '+name);o.value=name;rep.append(o)}
@@ -379,7 +415,7 @@ function render(){
   }:undefined)
  }
  renderExplorer();
- renderInspector();
+ renderInspector();renderGraphPanel();
  const choice=$('#choices');choice.replaceChildren();const q=$<HTMLInputElement>('#filter').value.toLowerCase();const categories=new Map<string,Command[]>();for(const c of model.commands.filter(c=>(c.label+' '+c.category).toLowerCase().includes(q))){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}for(const [category,commands] of categories){choice.append(el('div',category,'caps'));for(const c of commands){const b=button(c.label,()=>start(c),'portable-command');b.prepend(commandIcon(c.name,c.category));b.disabled=!ready||busy;choice.append(b)}}
  const related=new Set((draft?draft.args.filter((a,i)=>draft!.descriptor.ports[i]?.kind==='reference'&&current(a)):definitions(source()).get(selection.name)?.args.flatMap(a=>a.ref?[a.ref]:a.refs??[])??[]).map(rootForRef));
  const owner=pickTarget?.port.kind==='memberKeys'?(pickTarget.edit?definitions(source()).get(pickTarget.edit)?.args[0]?.ref:draft?.args[0]):undefined;
@@ -430,7 +466,7 @@ function folderPicker(){
 }
 async function applyFiles(next:Files,reset:boolean){
  const validated=validateProject(next);const result=await runFiles(validated);
- if(reset){undoStack=[];redoStack=[];expanded.clear();collapsedGroups.clear();childLimits.clear();representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
+ if(reset){undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';expanded.clear();collapsedGroups.clear();childLimits.clear();representation='';selection={name:''};multi=[];revealed.clear();isolated=false;placementSelection=undefined}
  else{undoStack.push({...files});redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }

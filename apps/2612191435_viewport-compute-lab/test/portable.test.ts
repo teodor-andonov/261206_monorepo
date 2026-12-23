@@ -170,3 +170,20 @@ test('source-owned nested visibility applies to actual referenced data without c
  const only=viewMarks({...e,visibility:{'':{show:[ref]}}},{objects:[],camera:'axon',colors:{}});
  assert(only.length>0&&only.every(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
 });
+
+import {computeGraph,graphLayout} from '../src/compute-graph.ts';
+test('graph derives actual named calls and output ports, not a second model',()=>{
+ const e=evaluate(files),graph=computeGraph(files['project.ts'],e),byName=new Map(graph.map(n=>[n.name,n]));
+ assert.deepEqual(byName.get('movedLoft')!.inputs.map(i=>i.refs.map(r=>r.expression)),[['movedCurves[0]'],['movedCurves[1]']]);
+ assert(byName.get('movedCurves')!.outputs.some(r=>r.expression==='movedCurves[1]'));
+ assert(byName.get('depthView')!.partial);
+ assert(!graph.some(n=>n.name.includes('F/b0/')));
+ const layout=graphLayout(graph);assert(layout.edges.some(e=>e.from==='movedCurves[0]'&&e.to==='movedLoft'));
+ const changed=editArgument(files['project.ts'],'movedLoft',0,'lower'),b=evaluate({...files,'project.ts':changed});
+ assert.equal(computeGraph(changed,b).find(n=>n.name==='movedLoft')!.inputs[0].refs[0].expression,'lower');
+ const scope=computeGraph(files['project.ts'],e,'02 Curves and collections');assert(scope.some(n=>n.name==='trVector')&&scope.some(n=>n.name==='division'));
+ const large=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>i);';
+ const largeGraph=computeGraph(large,evaluate({...files,'project.ts':large}));
+ assert.equal(largeGraph.length,graph.length+1);assert(largeGraph.find(n=>n.name==='big')!.partial);
+ assert(largeGraph.find(n=>n.name==='big')!.outputs.length<=5);
+});

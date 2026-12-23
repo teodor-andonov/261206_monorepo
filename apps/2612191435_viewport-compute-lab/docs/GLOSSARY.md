@@ -1,6 +1,6 @@
 # Glossary
 
-Agreed vocabulary for the next #143 experiment (2026-12-23). The current implementation is v0.6.0; nested ordinary references and the call/output Explorer are planned in #169–171.
+Vocabulary for the #143 v0.7 experiment (2026-12-23).
 
 **Function**: Reusable code that computes data from inputs.
 
