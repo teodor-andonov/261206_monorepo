@@ -113,7 +113,8 @@ it('frame presets change only the export region and preserve artwork',()=>{
   editor.selection=[editor.root.querySelector('view')!];editor.property('frame-preset','Screen 16:9');expect(editor.selection[0].getAttribute('viewBox')).toBe('50 70 1280 720');expect(editor.root.querySelector('rect')!.outerHTML).toBe(art);
 });
 it('renders the actual inspector controls for path editing without relying on the hidden prototype tool',async()=>{
-  editor.load('<svg xmlns="http://www.w3.org/2000/svg"><path id="p" stroke="#333333" d="M0 0C0 50 100 50 100 0"/></svg>');const path=editor.root.querySelector('path')!;editor.selection=[path];
+  // jsdom does not resolve SVG presentation attributes in computed style; use explicit CSS in this Inspector fixture.
+  editor.load('<svg xmlns="http://www.w3.org/2000/svg"><path id="p" stroke="#333333" style="stroke:#333333" d="M0 0C0 50 100 50 100 0"/></svg>');const path=editor.root.querySelector('path')!;editor.selection=[path];
   Object.defineProperty(path,'getBBox',{value:()=>({x:0,y:0,width:100,height:50})});
   vi.mocked(editor.render).mockRestore();vi.spyOn(editor,'renderOverlay').mockImplementation(()=>{});
   const serialize=vi.spyOn(editor,'source');editor.render();expect(serialize).not.toHaveBeenCalled();expect(document.querySelector('[data-action="edit-nodes"]')).not.toBeNull();expect(document.querySelector('[data-action="align-bottom"]')).not.toBeNull();
