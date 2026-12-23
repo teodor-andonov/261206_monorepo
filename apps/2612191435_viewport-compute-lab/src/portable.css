@@ -64,3 +64,12 @@
 #isolation-bar.mode-bar,#focus-bar.mode-bar{position:absolute;left:8px;top:32px;right:auto;bottom:auto;max-width:calc(100% - 16px);padding:6px 8px;background:var(--well);border:1px solid var(--focus);border-radius:5px;z-index:4;box-shadow:0 2px 8px #0002;font-size:11px}
 #isolation-bar.mode-bar[hidden],#focus-bar.mode-bar[hidden]{display:none}.mode-bar button{font-size:11px;padding:3px 6px}
 .record-editor{display:grid;gap:5px;margin:6px 0;min-width:0}.record-scroll{overflow:auto;max-height:270px;border:1px solid var(--border)}.record-table{border-collapse:collapse;width:100%;font-size:11px}.record-table td,.record-table th{border:1px solid var(--border);padding:2px;white-space:nowrap}.record-table input:not([type=checkbox]){width:75px;min-width:45px;padding:3px;font-size:11px}.record-table th{position:sticky;top:0;background:var(--shell);z-index:1}.record-table button{font-size:10px;padding:2px 4px}.record-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.record-actions input{width:100px;min-width:0}.record-actions button,.record-actions input,.record-actions select{font-size:11px;padding:4px}
+
+/* Compact desktop density, using shared registry primitives in the stable React workspace. */
+.explorer-section,.command-group{display:grid;gap:3px;min-width:0}
+#entry-list .data-row [data-slot=checkbox]{margin:0 2px;width:14px;height:14px;padding:0}
+#entry-list .data-row .entry{justify-content:flex-start;min-width:0;width:100%;height:28px;padding:4px 6px}
+#entry-list .data-row .entry .kind{margin-left:auto}
+#entry-list .group-toggle{justify-content:flex-start;height:auto;padding:5px 0}
+#choices .command-group .portable-command{width:100%;min-height:29px}
+header [data-slot=button]{height:30px;padding:4px 9px}

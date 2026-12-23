@@ -1,0 +1,14 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+@source "../portable.tsx";
+@custom-variant dark (&:is([data-theme="dark"] *));
+@theme inline {
+ --color-background:var(--well);--color-foreground:var(--ink);--color-card:var(--well);--color-card-foreground:var(--ink);
+ --color-primary:var(--focus);--color-primary-foreground:white;--color-secondary:var(--hover);--color-secondary-foreground:var(--ink);
+ --color-muted:var(--hover);--color-muted-foreground:var(--muted);--color-accent:var(--hover);--color-accent-foreground:var(--ink);
+ --color-border:var(--border);--color-input:var(--border);--color-ring:var(--focus);--color-destructive:#c53f43;
+ --radius-sm:4px;--radius-md:6px;--radius-lg:6px;
+}
+:root{--radius:.375rem}

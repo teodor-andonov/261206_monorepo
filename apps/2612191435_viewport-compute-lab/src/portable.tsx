@@ -17,14 +17,14 @@ import {computeGraph,graphLayout,renderGraph as drawGraph,type PendingWire} from
 import type {DataReference} from './data-references.ts';
 import {upstreamFocus,focusMarks,type FocusRole,type FocusPlan} from './focus-model.ts';
 import {isRowRecord,rowRecordFromValue,recordTable} from './record-table.ts';
-import {commandIcon} from './command-icons.ts';
+import {mountWorkspace} from './ui/shell.tsx';
+import {renderRegion} from './ui/mount.tsx';
+import {ExplorerView,CommandPalette,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
+import './ui/tokens.css';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<header><h1>Viewport Compute Lab</h1><span class="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><button id="run">Run</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New project</button><button id="open">Open project</button><button id="save">Save project</button><button id="export">Export project</button><button id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</button><button id="focus-mode" aria-pressed="false" title="Inspect upstream construction">Focus</button><button id="isolate-mode" aria-pressed="false">Isolate</button><button id="source-toggle">Source</button><button id="command">Commands</button><button id="inspector-toggle">Inspector</button></header>
-<div id="stage"><section id="palette"><div class="caps">Commands</div><input id="filter" placeholder="Find command" aria-label="Find command"><div id="choices" class="choices"></div></section><div id="left-resize" class="split vertical" role="separator" tabindex="0"></div>
-<div class="scene-column"><div id="viewport"><div class="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="focus-bar" class="mode-bar" hidden><div class="focus-heading"><strong id="focus-target"></strong><span class="spacer"></span><button id="focus-selected">Focus selected</button><button id="focus-exit">Exit focus</button></div><div id="focus-info"></div></div><div id="isolation-bar" class="mode-bar" hidden><strong>Isolation active</strong><button id="exit-isolate">Exit isolation</button></div><div class="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="source"><div class="source-top"><div class="source-tabs"><button id="script-tab" aria-pressed="true">Script</button><button id="graph-tab" aria-pressed="false">Graph</button></div><select id="file-select" aria-label="Source file"></select><button id="download-file">Download file</button></div><div id="code" aria-label="Project source"></div><div id="graph-panel" hidden><div class="graph-toolbar"><select id="graph-scope" aria-label="Graph scope"></select><button id="graph-minus" aria-label="Zoom graph out">−</button><button id="graph-plus" aria-label="Zoom graph in">+</button><button id="graph-fit">Fit</button><span id="graph-hint"></span><button id="graph-apply" hidden>Apply wire</button><button id="graph-cancel" hidden>Cancel wire</button></div><div id="graph-scroll" aria-label="Computational graph"></div></div></div></div>
-<div id="right-resize" class="split vertical" role="separator" tabindex="0"></div><aside id="model-sidebar"><div class="index"><div class="index-head"><div class="caps">Explorer</div><label><input type="checkbox" id="visible-only"> Visible only</label></div><input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" class="split horizontal" role="separator" tabindex="0"></div><div id="inspect" class="inspect"></div></aside></div><footer><span class="caps">Project</span><span id="status" role="status"></span><span class="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div class="portable-actions"><button value="push">Push app changes</button><button value="pull">Pull folder changes</button><button value="cancel">Cancel</button></div></form></dialog>`;
+mountWorkspace(root);
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
 const button=(text:string,run:()=>void,cls='')=>{const b=el('button',text,cls);b.onclick=run;return b};
@@ -363,21 +363,18 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   rangeAnchor=name;choose({name},e.ctrlKey||e.metaKey)
  }
  function renderExplorer(){
-  const list=$('#entry-list'),oldScroll=list.scrollTop;list.replaceChildren();const query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=$<HTMLInputElement>('#visible-only').checked,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>();
-  const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n));
+  const list=$('#entry-list'),oldScroll=list.scrollTop,query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=$<HTMLInputElement>('#visible-only').checked,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>(),groups:ExplorerGroup[]=[];
+  const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n)),focus=currentFocusPlan(),chosen=selectedPicks();
   const hasSavedVisible=(p:Pick)=>visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick));
-  const hasVisible=(p:Pick)=>!!(currentFocusPlan()?.target.name===p.name||currentFocusPlan()?.roles.has(p.name))||hasSavedVisible(p);
+  const hasVisible=(p:Pick)=>!!(focus?.target.name===p.name||focus?.roles.has(p.name))||hasSavedVisible(p);
   const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
-  const row=(name:string)=>{
-   if(grouped.has(name)||!matches(name))return;grouped.add(name);const v=current(name)!,p={name};
-   const wrapper=el('div','','explorer-row data-row');wrapper.dataset.name=name;wrapper.dataset.ref=name;wrapper.dataset.kind=v.kind;
-   const selected=selectedPicks().some(s=>s.name===name);const focus=currentFocusPlan();const role=focus?.target.name===name?'target':focus?.roles.get(name);if(role){wrapper.dataset.focusRole=role;wrapper.title=role==='handles'?'Editable geometry controls':role==='inputs'?'Editable inputs in Inspector':role==='derived'?'Derived dependency':'Focused result'}
-   if(hasGeometry(v)){const eye=el('input');eye.type='checkbox';eye.checked=visibleAt(rules,p);eye.indeterminate=!eye.checked&&hasSavedVisible(p)||eye.checked&&rules.some(r=>!r.shown&&pickContains(p,r.pick));eye.setAttribute('aria-label','Show '+name+' in view');eye.disabled=!ready||busy||current(representation)?.kind==='page';eye.onchange=()=>{try{void (selected?toggleVisibilityMany(selectedPicks().map(q=>({name:q.name})),eye.checked):toggleVisibilityMany([p],eye.checked))}catch(e){status(String(e),true);renderExplorer()}};wrapper.append(eye)}else wrapper.append(el('span','','no-eye'));
-   const b=button('',()=>{},'entry');b.onclick=e=>chooseExplorer(name,e);b.ondblclick=()=>{choose(p);activeHandle=0;movePoint=true;render()};b.role='option';b.setAttribute('aria-label',name+' '+v.kind);b.setAttribute('aria-selected',String(selected));
-   const call=defs.get(name)?.callee;const right=el('span',call??'data','kind');right.title=call?call+'()':shapeLabel(v);b.append(el('span',name,'id'),right);wrapper.append(b);list.append(wrapper)
+  const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=focus?.target.name===name?'target':focus?.roles.get(name),visible=visibleAt(rules,p);
+   return {name,kind:value.kind,callee:defs.get(name)?.callee,shape:shapeLabel(value),selected,role,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!ready||busy||current(representation)?.kind==='page',
+    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>{choose(p);activeHandle=0;movePoint=true;render()},onVisibility:show=>{try{void (selected?toggleVisibilityMany(chosen.map(q=>({name:q.name})),show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
   };
-  for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;const header=button((closed?'▸ ':'▾ ')+group,()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()},'explorer-group group-toggle');list.append(header);if(closed)candidates.forEach(n=>grouped.add(n));else candidates.forEach(row)}
-  const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length){list.append(el('div','Data and calls','explorer-group'));rest.forEach(row)}list.scrollTop=oldScroll;
+  for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
+  const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length)groups.push({name:'Data and calls',rows:rest.map(row)});
+  renderRegion(list,<ExplorerView groups={groups}/>);list.scrollTop=oldScroll;
  }
 let graphActive=false,graphScope='',graphZoom=.88,graphOutput:DataReference|undefined,graphWire:PendingWire|undefined;
 function focusSource(name:string){
@@ -422,9 +419,9 @@ $('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy)return;const w=g
 let commandCursor=0;
  function filteredCommands(){const q=$<HTMLInputElement>('#filter').value.toLowerCase().trim().split(/\s+/).filter(Boolean);return [...model.commands,{name:'__recordTable',label:'New data table',category:'Data / Analysis',ports:[]} as Command].filter(c=>q.every(t=>(c.label+' '+c.name+' '+c.category).toLowerCase().includes(t)))}
  function renderCommands(){
-  const choice=$('#choices');choice.replaceChildren();const categories=new Map<string,Command[]>();for(const c of filteredCommands()){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}
-  const commands=[...categories.values()].flat();commandCursor=Math.max(0,Math.min(commandCursor,commands.length-1));let i=0;
-  for(const [category,items] of categories){choice.append(el('div',category,'caps'));for(const c of items){const b=button(c.label,()=>start(c),'portable-command');b.prepend(commandIcon(c.name,c.category));b.disabled=!ready||busy;const active=i++===commandCursor;b.classList.toggle('command-highlight',active&&document.activeElement===$('#filter'));b.dataset.command=c.name;choice.append(b)}}
+  const categories=new Map<string,Command[]>();for(const c of filteredCommands()){const a=categories.get(c.category)??[];a.push(c);categories.set(c.category,a)}
+  const commands=[...categories.values()].flat();commandCursor=Math.max(0,Math.min(commandCursor,commands.length-1));
+  renderRegion($('#choices'),<CommandPalette categories={[...categories.entries()]} cursor={commandCursor} searching={document.activeElement===$('#filter')} disabled={!ready||busy} onCommand={start}/>);
  }
  const commandSearch=$<HTMLInputElement>('#filter');
  function openCommandSearch(){if(palette.hidden){palette.hidden=false;stage.classList.remove('no-commands')}commandSearch.value='';commandCursor=0;commandSearch.focus();renderCommands();}
