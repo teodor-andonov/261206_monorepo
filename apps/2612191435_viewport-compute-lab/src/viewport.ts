@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
-export type Pick={name:string,cell?:number,member?:string};
+export type Pick={name:string,cell?:number,member?:string,output?:boolean};
 export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
 type Hit=Pick & {handle?:number};
 const pickKey=(p:Pick)=>JSON.stringify([p.name,p.member??'']);
@@ -71,7 +71,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
     const hit=chosen.object.userData.hit as Hit;
     if(hit.handle!==undefined)onHandle(hit.handle);
-    else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
+    else {lastHit={name:hit.name,member:hit.member,output:!hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
   });
   renderer.domElement.addEventListener('dblclick',()=>{if(lastHit&&!candidates)onDouble?.(lastHit)});
   function clear(g:T.Group){

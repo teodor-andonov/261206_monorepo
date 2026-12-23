@@ -24,3 +24,12 @@
 .selected-member-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;font-size:11px}
 .selected-member-row span{overflow-wrap:anywhere}
 
+
+#explorer-filter{margin:4px 6px;width:calc(100% - 12px);font-size:11px}
+#entry-list .data-row{grid-template-columns:14px 16px minmax(0,1fr);padding-left:calc(var(--tree-depth)*12px);margin-left:0;gap:2px}
+.data-row .tree-toggle{border:0;background:transparent;color:var(--muted);padding:0;width:14px;height:24px;font-size:12px}
+.data-row .entry .kind{white-space:nowrap;font-size:10px;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.data-row .entry .id{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-toggle{text-align:left;width:100%;border:0;background:transparent}
+.tree-more{font-size:11px;margin:4px}
+.output-address{display:block;overflow-wrap:anywhere;margin:5px 0;color:var(--muted);font-size:11px}

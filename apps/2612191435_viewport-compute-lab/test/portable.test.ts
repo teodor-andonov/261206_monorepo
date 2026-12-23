@@ -159,3 +159,14 @@ test('ordinary structured outputs expose exact nested typed source expressions',
  const lit=evaluate({...files,'project.ts':files['project.ts']+'\nexport const literal={a:[1,2],b:4};'});
  assert.equal(dataReferences(lit.values).resolve('literal.a[1]')?.value.properties?.value,2);
 });
+
+test('source-owned nested visibility applies to actual referenced data without changing geometry',()=>{
+ const e=evaluate(files),root=memberAt(e.values.assembly,['F/b0/b1/d0/d1','panel'])!;
+ const ref='memberAt(assembly, ["F/b0/b1/d0/d1","panel"])!';
+ const marks=viewMarks(e,{objects:['assembly'],camera:'axon',colors:{}}),hidden=viewMarks({...e,visibility:{'':{hide:[ref]}}},{objects:['assembly'],camera:'axon',colors:{}});
+ assert(marks.some(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
+ assert(!hidden.some(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
+ assert.deepEqual(root,memberAt(e.values.assembly,['F/b0/b1/d0/d1','panel']));
+ const only=viewMarks({...e,visibility:{'':{show:[ref]}}},{objects:[],camera:'axon',colors:{}});
+ assert(only.length>0&&only.every(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
+});

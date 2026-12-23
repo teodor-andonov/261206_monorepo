@@ -127,7 +127,7 @@ export function dataValue(v:unknown,ancestors:ReadonlySet<object>=new Set()):Val
  return {kind:Array.isArray(v)?'array':'record',members,properties:{count:members.length}};
 }
 export function collectValues(exports:Record<string,unknown>):Record<string,Value>{
- const reserved=new Set(['display','groups','commands']);
+ const reserved=new Set(['display','groups','commands','visibility']);
  return Object.fromEntries(Object.entries(exports).flatMap(([name,v]):[string,Value][]=>{
   if(reserved.has(name))return [];const value=dataValue(v);return value?[[name,value]]:[];
  }));

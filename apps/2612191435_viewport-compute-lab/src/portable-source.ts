@@ -1,7 +1,7 @@
 import ts from 'typescript';
 type Span={from:number;to:number;text:string};
 export type Argument=Span & {ref?:string;refs?:string[];literal?:unknown;editable:boolean};
-export type Definition=Span & {name:string;command?:string;args:Argument[];value:Argument};
+export type Definition=Span & {name:string;command?:string;callee?:string;args:Argument[];value:Argument};
 function readLiteral(e:ts.Expression):{ok:true;value:unknown}|{ok:false}{
  if(ts.isNumericLiteral(e))return {ok:true,value:Number(e.text)};
  if(ts.isStringLiteral(e))return {ok:true,value:e.text};
@@ -29,7 +29,7 @@ export function definitions(source:string):Map<string,Definition>{
  const f=ts.createSourceFile('project.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS),out=new Map<string,Definition>();
  const span=(node:ts.Node)=>({from:node.getStart(f),to:node.getEnd(),text:node.getText(f)});
  const arg=(e:ts.Expression):Argument=>{const l=readLiteral(e),ref=referenceExpression(e);const arr=ts.isArrayLiteralExpression(e)?e.elements.map(referenceExpression):undefined,refs=arr?.every(x=>x!==undefined)?arr as string[]:undefined;return {...span(e),refs,ref,literal:l.ok?l.value:undefined,editable:l.ok||!!ref||!!refs}};
- for(const st of f.statements){if(!ts.isVariableStatement(st)||!st.modifiers?.some(x=>x.kind===ts.SyntaxKind.ExportKeyword))continue;for(const d of st.declarationList.declarations){if(!ts.isIdentifier(d.name)||!d.initializer)continue;const e=d.initializer,call=ts.isCallExpression(e)&&ts.isIdentifier(e.expression)?e:undefined;out.set(d.name.text,{...span(st),name:d.name.text,command:call?call.expression.getText(f):undefined,args:call?.arguments.map(arg)??[],value:arg(e)})}}
+ for(const st of f.statements){if(!ts.isVariableStatement(st)||!st.modifiers?.some(x=>x.kind===ts.SyntaxKind.ExportKeyword))continue;for(const d of st.declarationList.declarations){if(!ts.isIdentifier(d.name)||!d.initializer)continue;const e=d.initializer,call=ts.isCallExpression(e)?e:undefined;out.set(d.name.text,{...span(st),name:d.name.text,command:call&&ts.isIdentifier(call.expression)?call.expression.text:undefined,callee:call?.expression.getText(f),args:call?.arguments.map(arg)??[],value:arg(e)})}}
  return out
 }
 export function replaceSpan(source:string,span:Span,value:string){if(source.slice(span.from,span.to)!==span.text)throw Error('Source changed; run it before editing');return source.slice(0,span.from)+value+source.slice(span.to)}
@@ -50,4 +50,11 @@ function ensureMemberImport(source:string,text:string){
  const f=ts.createSourceFile('project.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  const imported=f.statements.some(st=>ts.isImportDeclaration(st)&&st.importClause?.namedBindings&&ts.isNamedImports(st.importClause.namedBindings)&&st.importClause.namedBindings.elements.some(e=>e.name.text==='memberAt'));
  return imported?source:"import {memberAt} from './core.ts';\n"+source;
+}
+
+export function editVisibility(source:string,value:Record<string,unknown>){
+ const d=definitions(source).get('visibility');
+ if(!d)return source.trimEnd()+'\nexport const visibility = '+JSON.stringify(value)+';\n';
+ if(!d.value.editable||typeof d.value.literal!=='object')throw Error('Visibility settings are not directly editable in source');
+ return replaceSpan(source,d.value,JSON.stringify(value));
 }

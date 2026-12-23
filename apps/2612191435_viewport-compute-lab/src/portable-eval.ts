@@ -1,7 +1,8 @@
 import ts from 'typescript';
 import {collectValues,memberEntries,type Command,type Value} from '../portable-project/core.ts';
+import type {Visibility} from './visibility.ts';
 export type Files=Record<string,string>;
-export type Evaluation={values:Record<string,Value>;commands:Command[];display:string[];groups:Record<string,string[]>};
+export type Evaluation={values:Record<string,Value>;commands:Command[];display:string[];groups:Record<string,string[]>;visibility?:Visibility};
 export type CompileCache=Map<string,{source:string;code:string}>;
 export function evaluate(files:Files,compiledCache?:CompileCache):Evaluation{
  const cache=new Map<string,{exports:Record<string,unknown>}>();
@@ -26,6 +27,6 @@ export function evaluate(files:Files,compiledCache?:CompileCache):Evaluation{
  if(Object.values(files).reduce((s,t)=>s+t.length,0)>500000)throw Error('Project source exceeds 500 KB');
  const p=load('project.ts');
  const values=collectValues(p);for(const v of Object.values(values))memberEntries(v);
- return {values,commands:Array.isArray(p.commands)?(p.commands as Command[]).filter(c=>c&&typeof c.name==="string"&&Array.isArray(c.ports)):[],display:Array.isArray(p.display)?p.display as string[]:Object.keys(values),groups:p.groups&&typeof p.groups==='object'?p.groups as Record<string,string[]>:{}};
+ return {values,commands:Array.isArray(p.commands)?(p.commands as Command[]).filter(c=>c&&typeof c.name==="string"&&Array.isArray(c.ports)):[],display:Array.isArray(p.display)?p.display as string[]:Object.keys(values),groups:p.groups&&typeof p.groups==='object'?p.groups as Record<string,string[]>:{},visibility:p.visibility&&typeof p.visibility==='object'?p.visibility as Visibility:{}};
 }
 

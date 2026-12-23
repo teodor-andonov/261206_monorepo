@@ -98,7 +98,7 @@ try{
  await click('Point');await page.locator('#inspect').getByLabel('X',{exact:true}).fill('123');await page.locator('#inspect').getByLabel('X',{exact:true}).press('Enter');await valid();
  assert.match(await source(),/point\(123, 0, 0\)/);await click('Undo');await valid();
  // Compact definition Explorer; traverse real containment, then create a source-backed reference.
- await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member').count(),0);
+ await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member[data-ref^="memberAt(nestedPanels"]').count(),0);
  await child('Module A');await child('middle/right');await click('Isolate');await click('Zoom');await page.waitForTimeout(150);
  const memberBox=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);
  assert.equal(await page.locator('#inspect h2').innerText(),'middle/right');
