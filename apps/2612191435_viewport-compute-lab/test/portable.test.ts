@@ -257,3 +257,19 @@ test('edit scope only exposes an explicit writable member override; partial depe
  const shared=evaluate({...files,'project.ts':source.replace('B = point(0,-0.7,0)','B = point(0,-1.9,0)')});
  for(let i=0;i<2;i++)assert.notDeepEqual(shared.values.panels.members![i].geometry,e.values.panels.members![i].geometry);
 });
+
+test('projection and dependency caches are revision-scoped, bounded and preserve visibility',()=>{
+ const e=evaluate(files),text=files['project.ts'];
+ assert.equal(dataReferences(e.values),dataReferences(e.values));
+ assert.equal(definitions(text),definitions(text));
+ assert.equal(computeGraph(text,e),computeGraph(text,e));
+ const opts={objects:['panels'],camera:'axon',colors:{},temporary:true};
+ const a=viewMarks(e,opts);assert(a.length);assert.equal(viewMarks(e,opts),a);
+ assert.deepEqual(viewMarks(e,{...opts,objects:[]}),[]);
+ const recolored=viewMarks(e,{...opts,colors:{panels:0xff0000}});assert.notEqual(recolored,a);assert.notEqual(recolored[0].primitive.color,a[0].primitive.color);
+ for(let i=0;i<14;i++)viewMarks(e,{...opts,colors:{panels:i}});
+ assert.notEqual(viewMarks(e,opts),a,'visibility cache is bounded');
+ const changed=evaluate({...files,'project.ts':text.replace('makePanels(cells,200,{})','makePanels(cells,350,{})')});
+ assert.notEqual(dataReferences(changed.values),dataReferences(e.values));
+ assert.notEqual(viewMarks(changed,opts),a);assert.notEqual(computeGraph(text,changed),computeGraph(text,e));
+});

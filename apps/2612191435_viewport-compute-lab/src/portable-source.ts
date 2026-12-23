@@ -25,7 +25,12 @@ export function canonicalReference(text:string):string|undefined {
  const st=f.statements[0];if(!st||!ts.isVariableStatement(st))return;
  const e=st.declarationList.declarations[0]?.initializer;return e?referenceExpression(e):undefined;
 }
+const definitionCache=new Map<string,Map<string,Definition>>();
 export function definitions(source:string):Map<string,Definition>{
+ const cached=definitionCache.get(source);if(cached){definitionCache.delete(source);definitionCache.set(source,cached);return cached}
+ const result=parseDefinitions(source);definitionCache.set(source,result);if(definitionCache.size>3)definitionCache.delete(definitionCache.keys().next().value!);return result
+}
+function parseDefinitions(source:string):Map<string,Definition>{
  const f=ts.createSourceFile('project.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS),out=new Map<string,Definition>();
  const span=(node:ts.Node)=>({from:node.getStart(f),to:node.getEnd(),text:node.getText(f)});
  const arg=(e:ts.Expression):Argument=>{const l=readLiteral(e),ref=referenceExpression(e);const arr=ts.isArrayLiteralExpression(e)?e.elements.map(referenceExpression):undefined,refs=arr?.every(x=>x!==undefined)?arr as string[]:undefined;return {...span(e),refs,ref,literal:l.ok?l.value:undefined,editable:l.ok||!!ref||!!refs}};

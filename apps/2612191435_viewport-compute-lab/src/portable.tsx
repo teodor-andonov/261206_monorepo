@@ -3,7 +3,7 @@ import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,type Fold
 import {starterFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
-import {viewMarks,viewSettings,markOccurrences,mergeMarks,type Mark} from './portable-page.ts';
+import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
 import {renderPage} from './ui/page-view';
 import {length,sub,unit,mul,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
@@ -160,7 +160,7 @@ function expandedPick(p:Pick){
 }
 function expandedPicks(){return selectedPicks().flatMap(expandedPick)}
 function sceneSettings(e:Evaluation){return viewSettings(e.values[representation],representation)??{objects:e.display,camera:'axon',colors:{},name:representation}}
-function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const settings=sceneSettings(e);return mergeMarks([...viewMarks(e,settings),...viewMarks(e,{...settings,objects:[...extra],temporary:true})],dataReferences(e.values).order)}
+function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const settings=sceneSettings(e),base=viewMarks(e,settings),additional=[...extra];return additional.length?mergeMarks([...base,...viewMarks(e,{...settings,objects:additional,temporary:true})],dataReferences(e.values).order):base.slice()}
 function isolateScene(e:Evaluation,picks:Pick[]=isolatedPicks){const settings=sceneSettings(e),index=dataReferences(e.values);return viewMarks(e,{...settings,objects:picks.flatMap(p=>{const ref=index.pick(p);return ref?[ref.expression]:[]}),temporary:true}).flatMap(m=>{const occurrences=markOccurrences(m).filter(q=>picks.some(p=>pickContains(p,q)));return occurrences.length?[{...m,pick:occurrences[0],occurrences}]:[]})}
 function scopedMarks(draw:Mark[],candidates?:Set<string>){
  const selected=selectedPicks(),scope=activeMode()!=='normal';
@@ -231,18 +231,19 @@ function renderFocusBar(plan:FocusPlan|undefined){
 }
 let dragWorker:Worker|undefined,dragInFlight=false,dragPending:{text:string;session:number}|undefined;
 function dragEvaluate(next:Files):Promise<Evaluation>{
+ const finishWorker=noteWorker();
  return new Promise((resolve,reject)=>{
   const w=dragWorker??=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});
-  const timeout=window.setTimeout(()=>{w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error('Preview timed out'))},12000);
-  w.onmessage=e=>{clearTimeout(timeout);if(e.data.error)reject(Error(e.data.error));else resolve(e.data.result)};
-  w.onerror=e=>{clearTimeout(timeout);w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error(e.message))};
+  const timeout=window.setTimeout(()=>{finishWorker();w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error('Preview timed out'))},12000);
+  w.onmessage=e=>{finishWorker();clearTimeout(timeout);if(e.data.error)reject(Error(e.data.error));else resolve(e.data.result)};
+  w.onerror=e=>{finishWorker();clearTimeout(timeout);w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error(e.message))};
   w.postMessage(next);
  });
 }
 function paintDrag(result:Evaluation){
  const selected=expandedPicks();let draw=isolated?isolateScene(result):normalScene(result);
  const focus=currentFocusPlan();if(focus){draw=focusDraw(result,focus).map(m=>m.focusRole==='context'?{...m,primitive:{...m.primitive,opacity:.32}}:m);reportFocusMarks(draw)}else{const plan=normalPlan();if(plan)draw=normalMarks(draw,plan.roles)}
- viewport.drawPrimitives(selectedLabels(selectionMarks(scopedMarks(draw),result),selected),selected[0],undefined,[],undefined,selected.slice(1));
+ viewport.drawPrimitives(selectedLabels(selectionMarks(scopedMarks(draw),result),selected),selected[0],undefined,[],undefined,selected.slice(1),result);$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics);
 }
 async function pumpDrag(){
  if(dragInFlight||!dragPending)return;
@@ -499,7 +500,7 @@ function render(){
  const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(draft.pending))draw.push({pick:{name},primitive:{type:'point',points:[p],color:editableOrange},label:name})}else {const plan=activeMode()==='normal'&&!activity?.expanded?normalPlan():undefined;if(plan)draw=normalMarks(draw,plan.roles)}
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
  renderExplorer();renderInspector();renderGraphPanel();renderCommands();
- if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1));viewport.useGizmo(gizmo)}
+ if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}
  renderFocusBar(focus);$('#viewport').dataset.focusTarget=focus?refForPick(focus.target)??focus.target.name:'';reportFocusMarks(draw);
  $('#isolation-bar').hidden=activeMode()!=='isolate';$<HTMLButtonElement>('#exit-isolate').disabled=!!activity;
  $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':activity?.expanded?'Full model temporarily available for this command':focus?'Gray context locked · Esc exits Edit':isolated?'Fixed isolated set · Esc restores view':revealed.size?'Temporary preview · clear selection to hide':'Click geometry to inspect · double-click for handles';
@@ -508,9 +509,11 @@ function render(){
  for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;
  $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
 }
+let workerStarts=0,workerMs=0;function noteWorker(){$('#viewport').dataset.workerStarts=String(++workerStarts);const start=performance.now();let ended=false;return ()=>{if(ended)return;ended=true;workerMs+=performance.now()-start;$('#viewport').dataset.workerMs=String(workerMs)}}
 function runFiles(next:Files):Promise<Evaluation>{
+ const finishWorker=noteWorker();
  return new Promise((resolve,reject)=>{const w=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});worker=w;
- const end=()=>{clearTimeout(timeout);w.terminate();if(worker===w)worker=undefined};
+ const end=()=>{finishWorker();clearTimeout(timeout);w.terminate();if(worker===w)worker=undefined};
  const fail=(message:string)=>{end();reject(Error(message))};
  const timeout=window.setTimeout(()=>fail('Project evaluation timed out; last result retained'),12000);
  w.onerror=e=>fail(e.message||'Worker evaluation failed');

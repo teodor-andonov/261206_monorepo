@@ -9,10 +9,17 @@ export type ViewSettings={objects:string[];camera:string;colors:Record<string,nu
 export function viewSettings(v:Value|undefined,name=''):ViewSettings|undefined{
  if(v?.kind!=='view')return;const p=v.properties;return {name,objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};
 }
+const projections=new WeakMap<Evaluation,Map<string,Mark[]>>();
+export const projectionMetrics={misses:0,hits:0,empty:0,computeMs:0};
 export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
+ if(!settings.objects.length&&!(!settings.temporary&&e.visibility?.[settings.name??'']?.show?.length)){projectionMetrics.empty++;return []}
+ const key=JSON.stringify([settings.name,settings.temporary,settings.objects,settings.colors]);let cache=projections.get(e);if(!cache){cache=new Map();projections.set(e,cache)}const previous=cache.get(key);if(previous){cache.delete(key);cache.set(key,previous);projectionMetrics.hits++;return previous}
+ const start=performance.now(),result=projectMarks(e,settings);projectionMetrics.computeMs+=performance.now()-start;projectionMetrics.misses++;cache.set(key,result);if(cache.size>12)cache.delete(cache.keys().next().value!);return result
+}
+function projectMarks(e:Evaluation,settings:ViewSettings):Mark[]{
  const result:Mark[]=[];
  const index=dataReferences(e.values),rules=visibilityRules(index,settings.objects,settings.temporary?{}:e.visibility?.[settings.name??'']);
- const roots=rootsForVisibility(rules);
+ const roots=new Set(rootsForVisibility(rules));
  const put=(pick:Pick,p:Primitive,label?:string,legacyColor?:string,alias?:string)=>{
   if(!visibleAt(rules,alias?{name:alias}:pick))return;
   result.push({pick,occurrences:[pick],provenance:index.occurrences.get(p)??[pick],sourcePrimitive:p,primitive:{...p,color:settings.colors[pick.name+'/'+(pick.member??'')]??(legacyColor?settings.colors[legacyColor]:undefined)??settings.colors[pick.name]??p.color},label});
@@ -30,8 +37,8 @@ export function viewMarks(e:Evaluation,settings:ViewSettings):Mark[]{
   for(const {path,member} of memberEntries(v))for(const p of member.geometry)put({name,member:pathKey(path)},p,undefined,name+'/'+path.join('/'));
  };
  // Draw actual named occurrences before alias selections, so picking preserves physical provenance.
- for(const name of Object.keys(e.values)){const v=e.values[name];if(roots.includes(name)&&!isMemberSelection(v))walk(name,v)}
- for(const name of Object.keys(e.values)){const v=e.values[name];if(roots.includes(name)&&isMemberSelection(v))walk(name,v)}
+ for(const name of Object.keys(e.values)){const v=e.values[name];if(roots.has(name)&&!isMemberSelection(v))walk(name,v)}
+ for(const name of Object.keys(e.values)){const v=e.values[name];if(roots.has(name)&&isMemberSelection(v))walk(name,v)}
  return mergeMarks(result,index.order);
 }
 const svgEl=(tag:string,attrs:Record<string,string|number>={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));return e};

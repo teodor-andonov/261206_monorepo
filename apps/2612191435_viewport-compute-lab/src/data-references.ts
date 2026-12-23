@@ -4,7 +4,9 @@ import {canonicalReference} from './portable-source.ts';
 const access=(key:string|number)=>typeof key==='number'?'['+key+']':/^[A-Za-z_$][\w$]*$/.test(key)?'.'+key:'['+JSON.stringify(key)+']';
 export const pickKey=(pick:Pick)=>JSON.stringify([pick.name,pick.member??'']);
 export type DataReference={pick:Pick;expression:string;value:Value|Member};
-export function dataReferences(values:Record<string,Value>){
+const addressCache=new WeakMap<Record<string,Value>,ReturnType<typeof buildDataReferences>>();
+export function dataReferences(values:Record<string,Value>){let index=addressCache.get(values);if(!index){index=buildDataReferences(values);addressCache.set(values,index)}return index}
+function buildDataReferences(values:Record<string,Value>){
  const refs=new Map<string,DataReference>(),byPick=new Map<string,DataReference>();
  const add=(pick:Pick,expression:string,value:Value|Member)=>{const ref={pick,expression,value};refs.set(expression,ref);byPick.set(pickKey(pick),ref)};
  for(const [name,root] of Object.entries(values)){
