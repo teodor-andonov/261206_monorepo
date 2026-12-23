@@ -6,6 +6,8 @@ Independent browser projects with a shared npm install. [Apps](apps/) contains t
 
 Use Node.js 26 with npm to match the Pages workflow. Run these commands from the repository root.
 
+With npm 12, review dependency lifecycle scripts using `npm install-scripts ls`. The root package explicitly denies esbuild, @parcel/watcher and core-js scripts: locked platform binaries cover supported Windows/Linux installations, and the core-js postinstall message is not required. This avoids running unnecessary scripts while keeping npm audit enabled. If a platform lacks a prebuilt binary, review only the required package before approving its installation script; do not use blanket approvals. Run `npm audit` to check advisories.
+
 | Command | Purpose |
 | --- | --- |
 | `npm install` | Install workspace dependencies and update the root lockfile. |
