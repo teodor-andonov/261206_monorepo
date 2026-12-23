@@ -36,4 +36,3 @@ try{
  assert.equal(await page.evaluate(()=>window.getSelection()?.toString()),'true ? A : B');
  assert.deepEqual(errors,[]);console.log('Exact output, explicit override, shared controls and Undo, pinned Edit, partial conditional and precise Script navigation passed');
 }finally{await browser.close()}
-

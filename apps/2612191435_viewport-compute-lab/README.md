@@ -20,6 +20,7 @@ node test/portable-browser.mjs http://127.0.0.1:4383/
 node test/nested-browser.mjs
 node test/occurrences-browser.mjs
 node test/mode-transition-browser.mjs
+node test/cold-start-browser.mjs
 node test/tree-browser.mjs
 node test/graph-browser.mjs
 node test/keyboard-browser.mjs
@@ -28,6 +29,8 @@ node test/polish-browser.mjs
 ```
 
 New project initializes a blank executable project. Open project chooses a source folder (Chrome/Edge with File System Access). Save project attaches a folder or synchronizes an attached folder: app-only edits push; disk-only edits pull; concurrent edits require an explicit choice. Export project copies runnable source into a separate folder without switching the attached folder. Other files are preserved. Browser folder access is needed for these file commands. Run node run.ts with Node 26 inside a saved folder to print the computed result; no installation or browser is required. This JSON is an evaluation report, not a source document.
+
+For a blank-project authoring walkthrough, repeatable desktop acceptance and known gaps, see [Cold-start acceptance](docs/COLD_START.md).
 
 ## Interaction contract
 
