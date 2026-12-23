@@ -7,7 +7,7 @@ The project contains core.ts (types and geometry helpers), commands.ts (public r
 Open only trusted project source. Local TypeScript is evaluated in a worker, which is not a security sandbox. The current demo is synthetic, not an exact CAD kernel.
 
 ## Interface implementation
-React and the checked-in shadcn/Base UI registry components own the workspace shell, command palette, Explorer, Inspector and data-table controls. Shared compact theme tokens preserve the layout. The controller owns the source and selection, and passes view data and edit callbacks into components. Three.js, CodeMirror, graph layout and page rendering remain independent imperative adapters. No extra project serialization or geometry dependency.
+The UI uses the stock shadcn Base Nova neutral theme, Geist, and checked-in registry components (Button, Input, Checkbox, Label, NativeSelect, Tabs, Accordion, Badge, Card, Table, Dialog, Separator and Resizable). React composes every workspace control, including the graph and page controls. Use the standard component variants and simple Tailwind layout utilities; do not override the registry or add global form-control styling. The app's components.json and @ alias allow adding further registry components directly. Custom CSS is reserved for geometry surfaces, graph coordinates, semantic selection highlights, responsive layout order and syntax colors. Three.js, CodeMirror and the SVG projection function remain independent rendering adapters; the controller owns the executable project, selection and edit history. No extra project serialization or geometry dependency.
 
 ## Run and check
 From the monorepo root install dependencies, then in this app workspace:

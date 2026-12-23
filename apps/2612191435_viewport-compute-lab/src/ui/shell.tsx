@@ -1,8 +1,98 @@
 import {Button} from './shadcn/button';
 import {Input} from './shadcn/input';
+import {NativeSelect,NativeSelectOption} from './shadcn/native-select';
+import {Checkbox} from './shadcn/checkbox';
+import {Label} from './shadcn/label';
+import {Badge} from './shadcn/badge';
+import {Tabs,TabsList,TabsTrigger} from './shadcn/tabs';
+import {Separator} from './shadcn/separator';
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter} from './shadcn/dialog';
 import {renderRegion} from './mount';
-export function WorkspaceShell(){return <><header><h1>Viewport Compute Lab</h1><span className="spacer"></span><select id="representation" aria-label="Active representation"><option value="">Model</option></select><Button variant="outline" size="sm" id="run">Run</Button><Button variant="outline" size="sm" id="undo">Undo</Button><Button variant="outline" size="sm" id="redo">Redo</Button><Button variant="outline" size="sm" id="new">New project</Button><Button variant="outline" size="sm" id="open">Open project</Button><Button variant="outline" size="sm" id="save">Save project</Button><Button variant="outline" size="sm" id="export">Export project</Button><Button variant="outline" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button><Button variant="outline" size="sm" id="focus-mode" aria-pressed="false" title="Inspect upstream construction">Focus</Button><Button variant="outline" size="sm" id="isolate-mode" aria-pressed="false">Isolate</Button><Button variant="outline" size="sm" id="source-toggle">Source</Button><Button variant="outline" size="sm" id="command">Commands</Button><Button variant="outline" size="sm" id="inspector-toggle">Inspector</Button></header>
-<div id="stage"><section id="palette"><div className="caps">Commands</div><Input id="filter" placeholder="Find command" aria-label="Find command" /><div id="choices" className="choices"></div></section><div id="left-resize" className="split vertical" role="separator" tabIndex={0}></div>
-<div className="scene-column"><div id="viewport"><div className="viewport-caption caps">Perspective</div><div id="pickbar" hidden></div><div id="focus-bar" className="mode-bar" hidden><div className="focus-heading"><strong id="focus-target"></strong><span className="spacer"></span><Button variant="outline" size="sm" id="focus-selected">Focus selected</Button><Button variant="outline" size="sm" id="focus-exit">Exit focus</Button></div><div id="focus-info"></div></div><div id="isolation-bar" className="mode-bar" hidden><strong>Isolation active</strong><Button variant="outline" size="sm" id="exit-isolate">Exit isolation</Button></div><div className="viewport-hint">Click a result to inspect it. Orbit with drag.</div></div><section id="review" hidden></section><div id="source-resize" className="split horizontal" role="separator" tabIndex={0}></div><div id="source"><div className="source-top"><div className="source-tabs"><Button variant="outline" size="sm" id="script-tab" aria-pressed="true">Script</Button><Button variant="outline" size="sm" id="graph-tab" aria-pressed="false">Graph</Button></div><select id="file-select" aria-label="Source file"></select><Button variant="outline" size="sm" id="download-file">Download file</Button></div><div id="code" aria-label="Project source"></div><div id="graph-panel" hidden><div className="graph-toolbar"><select id="graph-scope" aria-label="Graph scope"></select><Button variant="outline" size="sm" id="graph-minus" aria-label="Zoom graph out">−</Button><Button variant="outline" size="sm" id="graph-plus" aria-label="Zoom graph in">+</Button><Button variant="outline" size="sm" id="graph-fit">Fit</Button><span id="graph-hint"></span><Button variant="outline" size="sm" id="graph-apply" hidden>Apply wire</Button><Button variant="outline" size="sm" id="graph-cancel" hidden>Cancel wire</Button></div><div id="graph-scroll" aria-label="Computational graph"></div></div></div></div>
-<div id="right-resize" className="split vertical" role="separator" tabIndex={0}></div><aside id="model-sidebar"><div className="index"><div className="index-head"><div className="caps">Explorer</div><label><input type="checkbox" id="visible-only" /> Visible only</label></div><Input id="explorer-filter" placeholder="Find data or address" aria-label="Find data" /><div id="entry-list" role="listbox"></div></div><div id="explorer-resize" className="split horizontal" role="separator" tabIndex={0}></div><div id="inspect" className="inspect"></div></aside></div><footer><span className="caps">Project</span><span id="status" role="status"></span><span className="spacer"></span><span id="attached-folder" aria-label="Project folder">No folder</span></footer><dialog id="sync-choice"><form method="dialog"><h2>Both sources changed</h2><p>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</p><div className="portable-actions"><Button variant="outline" size="sm" type="submit" value="push">Push app changes</Button><Button variant="outline" size="sm" type="submit" value="pull">Pull folder changes</Button><Button variant="outline" size="sm" type="submit" value="cancel">Cancel</Button></div></form></dialog></>}
-export function mountWorkspace(root:HTMLElement){renderRegion(root,<WorkspaceShell/>)}
+import {ResizablePanelGroup,ResizablePanel,ResizableHandle} from './shadcn/resizable';
+import {createRef,useEffect,useState,type RefObject} from 'react';
+import type {PanelImperativeHandle} from 'react-resizable-panels';
+type Panels={commands:RefObject<PanelImperativeHandle|null>;inspector:RefObject<PanelImperativeHandle|null>;source:RefObject<PanelImperativeHandle|null>};
+const toggle=(ref:RefObject<PanelImperativeHandle|null>)=>{const p=ref.current;if(p)p.isCollapsed()?p.expand():p.collapse()};
+
+export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly:(visible:boolean)=>void;onSourceTab:(graph:boolean)=>void;panels:Panels}){
+ const [mobile,setMobile]=useState(()=>matchMedia('(max-width:720px)').matches);
+ useEffect(()=>{const m=matchMedia('(max-width:720px)');const change=()=>setMobile(m.matches);m.addEventListener('change',change);return()=>m.removeEventListener('change',change)},[]);
+ return <>
+  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1.5 border-b bg-background px-3 py-2">
+   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Viewport Compute Lab</h1>
+   <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
+   <Button id="run" size="sm">Run</Button>
+   <Button variant="ghost" size="sm" id="undo">Undo</Button><Button variant="ghost" size="sm" id="redo">Redo</Button>
+   <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden"/>
+   <Button variant="outline" size="sm" id="new">New project</Button><Button variant="outline" size="sm" id="open">Open project</Button><Button variant="outline" size="sm" id="save">Save project</Button><Button variant="outline" size="sm" id="export">Export project</Button>
+   <span className="grow max-sm:hidden"/>
+   <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
+   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Inspect upstream construction" className="aria-pressed:bg-accent">Focus</Button>
+   <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" className="aria-pressed:bg-accent">Isolate</Button>
+   <Button variant="outline" size="sm" id="source-toggle" onClick={()=>toggle(panels.source)}>Source</Button><Button variant="outline" size="sm" id="command" onClick={()=>toggle(panels.commands)}>Commands</Button><Button variant="outline" size="sm" id="inspector-toggle" onClick={()=>toggle(panels.inspector)}>Inspector</Button>
+  </header>
+  <ResizablePanelGroup id="stage" orientation={mobile?'vertical':'horizontal'}>
+   <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'18%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
+   <section id="palette" className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto border-r bg-sidebar p-3">
+    <h2 className="text-sm font-medium">Commands</h2>
+    <Input id="filter" placeholder="Find command" aria-label="Find command"/>
+    <div id="choices" className="grid gap-3"/>
+   </section>
+   </ResizablePanel>
+   <ResizableHandle id="left-resize"/>
+   <ResizablePanel id="scene-panel" defaultSize={mobile?'55%':'60%'} minSize={mobile?'150px':'200px'} className="min-h-0 min-w-0">
+    <ResizablePanelGroup orientation="vertical" className="scene-column">
+     <ResizablePanel id="view-panel" minSize="75px" defaultSize="65%" className="flex h-full min-h-0 flex-col">
+    <div id="viewport">
+     <Badge variant="secondary" className="pointer-events-none absolute top-2 left-2 z-2">Perspective</Badge>
+     <div id="pickbar" className="flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden/>
+     <div id="focus-bar" className="mode-bar rounded-lg border bg-popover p-2 shadow-sm" hidden>
+      <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="outline" size="sm" id="focus-selected">Focus selected</Button><Button variant="ghost" size="sm" id="focus-exit">Exit focus</Button></div>
+      <div id="focus-info" className="mt-1 text-xs text-muted-foreground"/>
+     </div>
+     <div id="isolation-bar" className="mode-bar flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden><Badge variant="secondary">Isolation active</Badge><Button variant="ghost" size="sm" id="exit-isolate">Exit isolation</Button></div>
+     <Badge variant="secondary" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
+    </div>
+    <section id="review" className="bg-muted p-4" hidden/>
+    </ResizablePanel><ResizableHandle id="source-resize"/>
+    <ResizablePanel id="source-panel" panelRef={panels.source} defaultSize="35%" minSize="85px" collapsible className="min-w-0 min-h-0">
+    <div id="source" className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+     <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b p-2">
+      <Tabs defaultValue="script" onValueChange={v=>onSourceTab(v==='graph')}><TabsList><TabsTrigger id="script-tab" value="script">Script</TabsTrigger><TabsTrigger id="graph-tab" value="graph">Graph</TabsTrigger></TabsList></Tabs>
+      <NativeSelect id="file-select" aria-label="Source file" className="min-w-0 flex-1"/>
+      <Button variant="outline" size="sm" id="download-file">Download file</Button>
+     </div>
+     <div id="code" aria-label="Project source"/>
+     <div id="graph-panel" hidden>
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b p-2">
+       <NativeSelect id="graph-scope" aria-label="Graph scope" size="sm" className="max-w-52"/>
+       <Button variant="outline" size="icon-sm" id="graph-minus" aria-label="Zoom graph out">−</Button><Button variant="outline" size="icon-sm" id="graph-plus" aria-label="Zoom graph in">+</Button><Button variant="outline" size="sm" id="graph-fit">Fit</Button>
+       <span id="graph-hint" className="min-w-0 flex-1 truncate text-xs text-muted-foreground"/>
+       <Button size="sm" id="graph-apply" hidden>Apply wire</Button><Button variant="ghost" size="sm" id="graph-cancel" hidden>Cancel wire</Button>
+      </div>
+      <div id="graph-scroll" aria-label="Computational graph"/>
+     </div>
+    </div></ResizablePanel>
+   </ResizablePanelGroup></ResizablePanel>
+   <ResizableHandle id="right-resize"/>
+   <ResizablePanel id="inspector-panel" panelRef={panels.inspector} defaultSize={mobile?'27%':'310px'} minSize={mobile?'95px':'200px'} collapsible className="min-h-0 min-w-0">
+   <aside id="model-sidebar" className="h-full min-h-0 min-w-0 border-l bg-sidebar"><ResizablePanelGroup orientation="vertical">
+    <ResizablePanel id="explorer-panel" defaultSize="36%" minSize="75px" className="min-h-0"><div className="index h-full space-y-3 overflow-auto p-3">
+     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">Explorer</h2><span className="flex items-center gap-2"><Checkbox id="visible-only" aria-label="Visible only" onCheckedChange={onVisibleOnly}/><Label htmlFor="visible-only">Visible only</Label></span></div>
+     <Input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"/>
+     <div id="entry-list" role="listbox" className="grid gap-3"/>
+    </div></ResizablePanel><ResizableHandle id="explorer-resize"/>
+    <ResizablePanel id="properties-panel" defaultSize="64%" minSize="100px" className="min-h-0"><div id="inspect" className="h-full space-y-3 overflow-auto p-3"/></ResizablePanel>
+   </ResizablePanelGroup></aside></ResizablePanel>
+  </ResizablePanelGroup>
+  <footer className="flex min-w-0 items-center gap-2 border-t bg-background px-3 text-xs text-muted-foreground"><span className="font-medium">Project</span><span id="status" role="status" className="truncate"/><span className="grow"/><span id="attached-folder" className="truncate" aria-label="Project folder">No folder</span></footer>
+  <div id="sync-host" hidden/>
+ </>
+}
+export function mountWorkspace(root:HTMLElement,onVisibleOnly:(visible:boolean)=>void,onSourceTab:(graph:boolean)=>void){const panels:Panels={commands:createRef(),inspector:createRef(),source:createRef()};renderRegion(root,<WorkspaceShell panels={panels} onVisibleOnly={onVisibleOnly} onSourceTab={onSourceTab}/>);return panels}
+export function showSyncDialog(host:HTMLElement):Promise<string>{
+ return new Promise(resolve=>{
+  let done=false;const finish=(value:string)=>{if(done)return;done=true;renderRegion(host,null);resolve(value)};
+  renderRegion(host,<Dialog open onOpenChange={open=>{if(!open)finish('cancel')}}><DialogContent showCloseButton={false}><DialogHeader><DialogTitle>Both sources changed</DialogTitle><DialogDescription>Choose which version to keep. App changes overwrite matching project files only; unrelated folder files are preserved.</DialogDescription></DialogHeader><DialogFooter><Button variant="ghost" onClick={()=>finish('cancel')}>Cancel</Button><Button variant="outline" onClick={()=>finish('pull')}>Pull folder changes</Button><Button onClick={()=>finish('push')}>Push app changes</Button></DialogFooter></DialogContent></Dialog>)
+ })
+}

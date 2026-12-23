@@ -3,7 +3,8 @@ import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,type Fold
 import {starterFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
-import {renderPage,viewMarks,viewSettings} from './portable-page.ts';
+import {viewMarks,viewSettings} from './portable-page.ts';
+import {renderPage} from './ui/page-view';
 import {length,sub,unit,mul,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
 import {EditorState} from '@codemirror/state';
@@ -13,24 +14,29 @@ import {syntaxHighlighting,HighlightStyle} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
 import {dataReferences,referenceCandidates,pickKey,compatibleValue} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} from './visibility.ts';
-import {computeGraph,graphLayout,renderGraph as drawGraph,type PendingWire} from './compute-graph.ts';
+import {computeGraph,graphLayout,type PendingWire} from './compute-graph.ts';
 import type {DataReference} from './data-references.ts';
+import {renderGraph as drawGraph} from './ui/graph-view';
 import {upstreamFocus,focusMarks,type FocusRole,type FocusPlan} from './focus-model.ts';
 import {isRowRecord,rowRecordFromValue} from './record-table.ts';
-import {mountWorkspace} from './ui/shell.tsx';
+import {mountWorkspace,showSyncDialog} from './ui/shell.tsx';
 import {renderRegion} from './ui/mount.tsx';
 import {ExplorerView,CommandPalette,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
 import {Fragment,type ReactNode} from 'react';
 import {Action,Field,Choice,ChildList} from './ui/fields';
+import {NativeSelect,NativeSelectOption} from './ui/shadcn/native-select';
+import {Label} from './ui/shadcn/label';
+import {Accordion,AccordionItem,AccordionTrigger,AccordionContent} from './ui/shadcn/accordion';
+import {Separator} from './ui/shadcn/separator';
 import {RecordTableEditor} from './ui/record-table-editor';
 import './ui/tokens.css';
 import './style.css';
 import './portable.css';
 const root=document.querySelector<HTMLElement>('#app')!;
-mountWorkspace(root);
+let visibleOnly=false;
+const workspacePanels=mountWorkspace(root,v=>{visibleOnly=v;renderExplorer()},active=>setGraph(active));
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
-const button=(text:string,run:()=>void,cls='')=>{const b=el('button',text,cls);b.onclick=run;return b};
 type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,V>};
 type PickTarget={port:Port;index:number;edit?:string};
 let representation='';
@@ -48,13 +54,13 @@ const projectHighlight=HighlightStyle.define([
  {tag:[tags.comment,tags.lineComment,tags.blockComment],color:'var(--syntax-comment)',fontStyle:'italic'},
  {tag:[tags.function(tags.variableName),tags.function(tags.propertyName),tags.definition(tags.variableName)],color:'var(--syntax-function)'},
  {tag:[tags.typeName,tags.className,tags.namespace],color:'var(--syntax-type)'},
- {tag:[tags.variableName,tags.propertyName,tags.name],color:'var(--ink)'},
- {tag:[tags.operator,tags.punctuation,tags.bracket],color:'var(--muted)'}
+ {tag:[tags.variableName,tags.propertyName,tags.name],color:'var(--foreground)'},
+ {tag:[tags.operator,tags.punctuation,tags.bracket],color:'var(--muted-foreground)'}
 ]);
-const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename],extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--well)',color:'var(--ink)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--shell)',color:'var(--muted)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--hover)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();ready=false;draft=undefined;pickTarget=undefined;preview=undefined;status('Source changed – Run to evaluate');render()}})]})});
+const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename],extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();ready=false;draft=undefined;pickTarget=undefined;preview=undefined;status('Source changed – Run to evaluate');render()}})]})});
 function updateEditor(value:string){syncingEditor=true;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value}});syncingEditor=false}
 const source=()=>files['project.ts'];
-function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'error':'ok'}
+function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'truncate text-destructive':'truncate text-muted-foreground'}
 function setFiles(next:Files,focus=filename){files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename]??'');}
 let references=dataReferences(model.values);
 function current(name:string){return model.values[name]??references.resolve(name)?.value}
@@ -227,11 +233,11 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  let body:ReactNode;
  if(port.kind==='reference'){
   const names=[...new Set([...compatibleRefs(port).slice(0,180).map(r=>r.expression),...(opts.pending??[])])];
-  body=<><select aria-label={label} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><option value="">Choose.</option>{names.map(n=><option key={n} value={n}>{n}</option>)}{value&&!names.includes(value)&&<option value={value}>{value} (expression)</option>}</select><div className="portable-actions">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action onClick={opts.follow}>Follow {label}</Action>}</div></>;
+  body=<><NativeSelect className="w-full" aria-label={label} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><NativeSelectOption value="">Choose.</NativeSelectOption>{names.map(n=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}{value&&!names.includes(value)&&<NativeSelectOption value={value}>{value} (expression)</NativeSelectOption>}</NativeSelect><div className="flex flex-wrap gap-1.5">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action onClick={opts.follow}>Follow {label}</Action>}</div></>;
  }else if(port.kind==='memberKeys'){
   let paths:string[][]=[];try{paths=JSON.parse(value)||[]}catch{}if(!Array.isArray(paths))paths=[];
   const owner=opts.memberRoot?current(opts.memberRoot):undefined;
-  body=<>{paths.map((path,i)=><div key={JSON.stringify(path)} className="selected-member-row"><span className={owner&&!memberAt(owner,path)?'error':undefined}>{path.join(' / ')}</span><Action disabled={disabled} onClick={()=>update(JSON.stringify(paths.filter((_,j)=>i!==j)))}>Remove</Action></div>)}<Action disabled={disabled||!owner} onClick={opts.pick}>Pick member</Action>{!paths.length&&<small className="quiet">Pick generated members in the viewport.</small>}</>;
+  body=<>{paths.map((path,i)=><div key={JSON.stringify(path)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs"><span className={owner&&!memberAt(owner,path)?'text-destructive break-all':'break-all'}>{path.join(' / ')}</span><Action disabled={disabled} onClick={()=>update(JSON.stringify(paths.filter((_,j)=>i!==j)))}>Remove</Action></div>)}<Action disabled={disabled||!owner} onClick={opts.pick}>Pick member</Action>{!paths.length&&<small className="text-sm text-muted-foreground">Pick generated members in the viewport.</small>}</>;
  }else if(port.kind==='objects'||port.kind==='references'){
   const objects=port.kind==='objects';let refs:string[]=[];let single=false;
   if(objects){const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];refs=parsed?.refs??(parsed?.ref?[parsed.ref]:[]);single=!!parsed?.ref}
@@ -242,19 +248,19 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
   let guides:{id:string;at:number}[]=[];try{guides=JSON.parse(value)}catch{}if(!Array.isArray(guides))guides=[];
   const emit=()=>update(JSON.stringify(guides));
   const swap=(i:number,j:number)=>{const a=guides[i],b=guides[j];guides[i]={...b,at:a.at};guides[j]={...a,at:b.at};emit()};
-  body=<>{guides.map((g,i)=><div className="guide-row" key={g.id}><Field value={g.id} aria-label={'Guide '+(i+1)+' ID'} disabled={disabled} commit={s=>{g.id=s;emit()}}/><Field value={String(g.at)} type="number" min="0" max="1" step=".01" aria-label={'Guide '+g.id+' position'} disabled={disabled} commit={s=>{g.at=Number(s);emit()}}/><Action title={'Move '+g.id+' earlier'} disabled={disabled||i===0} onClick={()=>swap(i,i-1)}>↑</Action><Action title={'Move '+g.id+' later'} disabled={disabled||i===guides.length-1} onClick={()=>swap(i,i+1)}>↓</Action><Action title={'Remove guide '+g.id} disabled={disabled||guides.length<=2} onClick={()=>{guides.splice(i,1);emit()}}>×</Action></div>)}<Action disabled={disabled||guides.length<2} onClick={()=>{let i=1;for(let j=2;j<guides.length;j++)if(guides[j].at-guides[j-1].at>guides[i].at-guides[i-1].at)i=j;const at=(guides[i].at+guides[i-1].at)/2;let n=1;while(guides.some(g=>g.id==='guide'+n))n++;guides.splice(i,0,{id:'guide'+n,at});emit()}}>Add guide</Action></>;
+  body=<>{guides.map((g,i)=><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto_auto] items-center gap-1" key={g.id}><Field value={g.id} aria-label={'Guide '+(i+1)+' ID'} disabled={disabled} commit={s=>{g.id=s;emit()}}/><Field value={String(g.at)} type="number" min="0" max="1" step=".01" aria-label={'Guide '+g.id+' position'} disabled={disabled} commit={s=>{g.at=Number(s);emit()}}/><Action title={'Move '+g.id+' earlier'} disabled={disabled||i===0} onClick={()=>swap(i,i-1)}>↑</Action><Action title={'Move '+g.id+' later'} disabled={disabled||i===guides.length-1} onClick={()=>swap(i,i+1)}>↓</Action><Action title={'Remove guide '+g.id} disabled={disabled||guides.length<=2} onClick={()=>{guides.splice(i,1);emit()}}>×</Action></div>)}<Action disabled={disabled||guides.length<2} onClick={()=>{let i=1;for(let j=2;j<guides.length;j++)if(guides[j].at-guides[j-1].at>guides[i].at-guides[i-1].at)i=j;const at=(guides[i].at+guides[i-1].at)/2;let n=1;while(guides.some(g=>g.id==='guide'+n))n++;guides.splice(i,0,{id:'guide'+n,at});emit()}}>Add guide</Action></>;
  }else if(port.kind==='placements'){
   let items:PageItem[]=[];try{items=JSON.parse(value)}catch{}if(!Array.isArray(items))items=[];
   const emit=()=>update(JSON.stringify(items));
-  body=<>{items.map((item,i)=><div key={i} className={'placement-editor'+(placementSelection===i?' placement-selected':'')}><strong>{item.type+' '+(item.ref??'')}</strong>{item.type==='text'?<Field aria-label={'Placement '+(i+1)+' text'} value={item.text??''} disabled={disabled} commit={s=>{item.text=s;emit()}}/>:<select aria-label={'Placement '+(i+1)+' reference'} value={item.ref??''} disabled={disabled} onChange={e=>{item.ref=e.target.value;emit()}}>{Object.entries(model.values).filter(([,v])=>v.kind===item.type).map(([n])=><option key={n} value={n}>{n}</option>)}</select>}<div className="placement-coords">{(['x','y','w','h'] as const).map(k=><label key={k}>{k}<Field type="number" step=".01" aria-label={'Placement '+(i+1)+' '+k} value={String(item[k])} disabled={disabled} commit={s=>{item[k]=Number(s);emit()}}/></label>)}</div><Action disabled={disabled} onClick={()=>{items.splice(i,1);emit()}}>Remove placement {i+1}</Action></div>)}<div className="portable-actions">{(['view','table','text'] as const).map(kind=>{const ref=Object.entries(model.values).find(([,v])=>v.kind===kind)?.[0];return <Action key={kind} disabled={disabled||kind!=='text'&&!ref} onClick={()=>{items.push({type:kind,...(kind==='text'?{text:'Text'}:{ref}),x:.05,y:.05,w:.4,h:.3});emit()}}>Add {kind} placement</Action>})}</div></>;
+  body=<>{items.map((item,i)=><div key={i} className={'placement-editor grid gap-2 rounded-lg border p-2'+(placementSelection===i?' placement-selected':'')}><strong>{item.type+' '+(item.ref??'')}</strong>{item.type==='text'?<Field aria-label={'Placement '+(i+1)+' text'} value={item.text??''} disabled={disabled} commit={s=>{item.text=s;emit()}}/>:<NativeSelect className="w-full" aria-label={'Placement '+(i+1)+' reference'} value={item.ref??''} disabled={disabled} onChange={e=>{item.ref=e.target.value;emit()}}>{Object.entries(model.values).filter(([,v])=>v.kind===item.type).map(([n])=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}</NativeSelect>}<div className="grid grid-cols-2 gap-2">{(['x','y','w','h'] as const).map(k=><Label key={k}>{k}<Field type="number" step=".01" aria-label={'Placement '+(i+1)+' '+k} value={String(item[k])} disabled={disabled} commit={s=>{item[k]=Number(s);emit()}}/></Label>)}</div><Action disabled={disabled} onClick={()=>{items.splice(i,1);emit()}}>Remove placement {i+1}</Action></div>)}<div className="flex flex-wrap gap-1.5">{(['view','table','text'] as const).map(kind=>{const ref=Object.entries(model.values).find(([,v])=>v.kind===kind)?.[0];return <Action key={kind} disabled={disabled||kind!=='text'&&!ref} onClick={()=>{items.push({type:kind,...(kind==='text'?{text:'Text'}:{ref}),x:.05,y:.05,w:.4,h:.3});emit()}}>Add {kind} placement</Action>})}</div></>;
  }else if(port.options){
   let selected=value;try{selected=JSON.parse(value)}catch{}
-  body=<select aria-label={label} value={selected} disabled={disabled} onChange={e=>update(JSON.stringify(e.target.value))}>{port.options.map(o=><option key={o} value={o}>{o}</option>)}</select>;
+  body=<NativeSelect className="w-full" aria-label={label} value={selected} disabled={disabled} onChange={e=>update(JSON.stringify(e.target.value))}>{port.options.map(o=><NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}</NativeSelect>;
  }else{
   let shown=value;try{if(port.kind==='string')shown=JSON.parse(value)}catch{}
   body=<Field aria-label={label} type={port.kind==='number'?'number':'text'} step="any" value={opts.mixed?'':shown} placeholder={opts.mixed?'Mixed':undefined} disabled={disabled} commit={s=>{try{update(rawInput(port,s))}catch(e){status(String(e),true)}}}/>;
  }
- return <div className="portable-edit"><label>{port.label}</label>{body}</div>;
+ return <div className="grid min-w-0 gap-2"><Label>{port.label}</Label>{body}</div>;
 }
 function followInput(name:string){const pick=pickForRef(name);choose(pick);if(!visibleRoots().includes(pick.name)){revealed.add(pick.name);render()}}
 function batchInspector(){
@@ -263,7 +269,7 @@ function batchInspector(){
   const target=sources[0].cmd!.memberOverride!;
   if(sources.every(x=>x.cmd!.memberOverride!.property===target.property&&x.def?.args[x.cmd!.memberOverride!.argument]?.literal&&typeof x.def.args[x.cmd!.memberOverride!.argument].literal==='object')){
    const values=sources.map(x=>x.member!.properties[target.property]);
-   fields.push(<div key="override"><label>{target.label}</label><Field type="number" step="any" aria-label={target.label} value={values.every(v=>v===values[0])?String(values[0]):''} placeholder="Mixed" disabled={!ready||busy} commit={s=>{try{if(!s.trim())return;let next=source();for(const x of sources)next=overrideMember(next,x.p.name,x.cmd!.memberOverride!.argument,x.member!.id,Number(s));void commit(next,selection)}catch(e){status(String(e),true)}}}/></div>);
+   fields.push(<div key="override"><Label>{target.label}</Label><Field type="number" step="any" aria-label={target.label} value={values.every(v=>v===values[0])?String(values[0]):''} placeholder="Mixed" disabled={!ready||busy} commit={s=>{try{if(!s.trim())return;let next=source();for(const x of sources)next=overrideMember(next,x.p.name,x.cmd!.memberOverride!.argument,x.member!.id,Number(s));void commit(next,selection)}catch(e){status(String(e),true)}}}/></div>);
   }
  }
  if(!fields.length&&!sources.some(x=>x.p.member||!x.cmd||!x.def)){
@@ -274,12 +280,12 @@ function batchInspector(){
    fields.push(<Fragment key={p.label}>{inputControl(p,matched[0].arg.text,text=>{try{let next=source();for(const x of matched)next=editArgument(next,x.name,x.index,text);void commit(next,selection)}catch(e){status(String(e),true)}},{editable:ready&&!busy,pick:()=>{},mixed:matched.some(x=>x.arg.text!==matched[0].arg.text),batch:true})}</Fragment>);
   }
  }
- return <><h2>{picks.length} selected</h2><p className="quiet">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="portable-edit"><div className="caps">Common editable inputs</div>{fields.length?fields:<p className="quiet">No common supported inputs.</p>}</div></>
+ return <><h2 className="text-base font-medium break-words">{picks.length} selected</h2><p className="text-sm text-muted-foreground">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="grid min-w-0 gap-2"><div className="text-sm font-medium">Common editable inputs</div>{fields.length?fields:<p className="text-sm text-muted-foreground">No common supported inputs.</p>}</div></>
 }
 function inspectorContent(){
- if(draft){const d=draft;return <div id="command-form" key={d.descriptor.name}><h2>{d.descriptor.label}</h2><label>Name</label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render();queuePreview()},{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="portable-actions"><Action className="primary" onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2><Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>{d.args[i]=v;preview=undefined;nextPick();render();queuePreview()},{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>{pickTarget={port:p,index:i};render()},pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5"><Action variant="default" onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
- const v=current(selection.name);if(!v)return <p className="quiet">Select geometry or a definition to inspect its inputs.</p>;
+ const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[],children=(member??v).members??[],showOutput=!!member||!!selection.output;
  const address=refForPick(selection)??selection.name;
  const producer=member?Object.entries(model.values).find(([n,val])=>n!==selection.name&&memberEntries(val).some(e=>e.member===member)):undefined;
@@ -291,23 +297,23 @@ function inspectorContent(){
  const override=cmd?.memberOverride;
  const disabled=!ready||busy;
  return <Fragment key={pickKey(selection)+':'+String(selection.output)}>
- <h2>{member?member.id:selection.name}</h2><p className="quiet">{shapeLabel(member??v)}</p>
- {showOutput?<><code className="output-address">{address}</code><Action onClick={()=>choose({name:selection.name})}>{def?.callee?'Inputs: '+selection.name+' = '+def.callee+'()':'Inspect '+selection.name}</Action>{path.length>1&&<Action onClick={()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})}>Parent output</Action>}{graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}{member&&hasGeometry(member)&&<div className="output-visible"><Choice name={'Show '+address+' in view'} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==='page'} onChange={show=>toggleVisibility(selection,show)}> Visible in view</Choice></div>}</>:def?.callee&&<code className="output-address">{selection.name+' = '+def.callee+'(…) '}</code>}
+ <h2 className="text-base font-medium break-words">{member?member.id:selection.name}</h2><p className="text-sm text-muted-foreground">{shapeLabel(member??v)}</p>
+ {showOutput?<><code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><Action onClick={()=>choose({name:selection.name})}>{def?.callee?'Inputs: '+selection.name+' = '+def.callee+'()':'Inspect '+selection.name}</Action>{path.length>1&&<Action onClick={()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})}>Parent output</Action>}{graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}{member&&hasGeometry(member)&&<div className="flex items-center gap-2"><Choice name={'Show '+address+' in view'} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==='page'} onChange={show=>toggleVisibility(selection,show)}> Visible in view</Choice></div>}</>:def?.callee&&<code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{selection.name+' = '+def.callee+'(…) '}</code>}
  {producer&&producerEntry&&<Action onClick={()=>choose({name:producer[0],member:pathKey(producerEntry.path)})}>Follow {producer[0]}</Action>}
  {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
- {table&&<><div className="caps">Data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
- {def&&cmd&&<>{!member&&<><div className="caps">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="quiet">Displayed objects: use Explorer visibility checkboxes.</p>;const editable=!disabled&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!editable&&<><small className="quiet">Computed or unsupported expression · read-only</small>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
- {member&&path.length===1&&override&&<div className="portable-edit"><label>{override.label}</label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled||!def.args[override.argument]?.literal||typeof def.args[override.argument].literal!=='object'||Array.isArray(def.args[override.argument].literal)} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
+ {table&&<><div className="text-sm font-medium">Data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
+ {def&&cmd&&<>{!member&&<><div className="text-sm font-medium">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const editable=!disabled&&a.editable&&(p.kind==='reference'?!!a.ref:p.kind==='objects'?!!a.refs||!!a.ref:a.literal!==undefined);return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>{pickTarget={port:p,index:i,edit:selection.name};render()},follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!editable&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
+ {member&&path.length===1&&override&&<div className="grid min-w-0 gap-2"><Label>{override.label}</Label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled||!def.args[override.argument]?.literal||typeof def.args[override.argument].literal!=='object'||Array.isArray(def.args[override.argument].literal)} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
  {handles().map((h,i)=><Action key={i} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}</>}
- {!member&&consumers.length>0&&<><div className="caps">Used by</div>{consumers.map(n=><Action key={n} onClick={()=>choose({name:n})}>{n}</Action>)}</>}
- {member?.source&&<p className="quiet">Source member: {member.source}</p>}
- <details className="results" open={showOutput||children.length>0}><summary>Output · {shapeLabel(member??v)}</summary>
- {Object.entries(properties).filter(([k,val])=>!cmd?.ports.some((p,i)=>normalized(p.label)===normalized(k)&&def?.args[i]?.literal===val)).map(([k,val])=><div key={k} className="readout"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
+ {!member&&consumers.length>0&&<><div className="text-sm font-medium">Used by</div>{consumers.map(n=><Action key={n} onClick={()=>choose({name:n})}>{n}</Action>)}</>}
+ {member?.source&&<p className="text-sm text-muted-foreground">Source member: {member.source}</p>}
+ <Accordion defaultValue={showOutput||children.length>0||v.kind==='table'?['output']:[]}><AccordionItem value="output"><AccordionTrigger>Output · {shapeLabel(member??v)}</AccordionTrigger><AccordionContent keepMounted className="grid gap-2">
+ {Object.entries(properties).filter(([k,val])=>!cmd?.ports.some((p,i)=>normalized(p.label)===normalized(k)&&def?.args[i]?.literal===val)).map(([k,val])=><div key={k} className="flex flex-wrap gap-1 break-all text-xs"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
  {children.length?<ChildList items={children.map(c=>({id:c.id,label:typeof c.access==='number'?'['+c.access+']':c.id,kind:shapeLabel(c),ref:refForPick({name:selection.name,member:pathKey([...path,c.id])})}))} onChoose={id=>choose({name:selection.name,member:pathKey([...path,id])})}/>:!showOutput&&def?.callee&&<Action onClick={()=>choose({name:selection.name,output:true})}>Inspect output</Action>}
- </details><div className="portable-actions">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div></Fragment>
+ </AccordionContent></AccordionItem></Accordion><div className="flex flex-wrap gap-1.5">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div></Fragment>
 }
 function renderInspector(){
- renderRegion($('#inspect'),<><div className="caps">{draft?'Creating':'Inspector'}</div><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)}>{inspectorContent()}</Fragment></>);
+ renderRegion($('#inspect'),<><div className="text-sm font-medium">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)}>{inspectorContent()}</Fragment></>);
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
@@ -318,7 +324,7 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   rangeAnchor=name;choose({name},e.ctrlKey||e.metaKey)
  }
  function renderExplorer(){
-  const list=$('#entry-list'),oldScroll=list.scrollTop,query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=$<HTMLInputElement>('#visible-only').checked,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>(),groups:ExplorerGroup[]=[];
+  const list=$('#entry-list'),oldScroll=list.scrollTop,query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=visibleOnly,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>(),groups:ExplorerGroup[]=[];
   const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n)),focus=currentFocusPlan(),chosen=selectedPicks();
   const hasSavedVisible=(p:Pick)=>visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick));
   const hasVisible=(p:Pick)=>!!(focus?.target.name===p.name||focus?.roles.has(p.name))||hasSavedVisible(p);
@@ -355,10 +361,8 @@ function renderGraphPanel(){
 }
 function setGraph(active:boolean){
  graphActive=active;$('#code').hidden=active;$('#graph-panel').hidden=!active;fileSelect.hidden=active;$('#download-file').hidden=active;
- $('#script-tab').setAttribute('aria-pressed',String(!active));$('#graph-tab').setAttribute('aria-pressed',String(active));
  if(active){if(!graphScope)graphScope=Object.entries(model.groups).find(([,names])=>names.includes(selection.name))?.[0]??'';renderGraphPanel()}else{graphOutput=undefined;graphWire=undefined;}
 }
-$('#script-tab').onclick=()=>setGraph(false);$('#graph-tab').onclick=()=>setGraph(true);
 $<HTMLSelectElement>('#graph-scope').onchange=()=>{graphScope=$<HTMLSelectElement>('#graph-scope').value;renderGraphPanel();$('#graph-scroll').scrollTo(0,0)};
 $('#graph-minus').onclick=()=>{graphZoom=Math.max(.28,graphZoom-.15);renderGraphPanel()};
 $('#graph-plus').onclick=()=>{graphZoom=Math.min(1.6,graphZoom+.15);renderGraphPanel()};
@@ -379,7 +383,7 @@ let commandCursor=0;
   renderRegion($('#choices'),<CommandPalette categories={[...categories.entries()]} cursor={commandCursor} searching={document.activeElement===$('#filter')} disabled={!ready||busy} onCommand={start}/>);
  }
  const commandSearch=$<HTMLInputElement>('#filter');
- function openCommandSearch(){if(palette.hidden){palette.hidden=false;stage.classList.remove('no-commands')}commandSearch.value='';commandCursor=0;commandSearch.focus();renderCommands();}
+ function openCommandSearch(){workspacePanels.commands.current?.expand();commandSearch.value='';commandCursor=0;commandSearch.focus();renderCommands();}
  commandSearch.onfocus=()=>renderCommands();commandSearch.onblur=()=>renderCommands();
  commandSearch.onkeydown=e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();commandCursor+=e.key==='ArrowDown'?1:-1;renderCommands();$('#choices').querySelector('.command-highlight')?.scrollIntoView({block:'nearest'});return}
@@ -420,7 +424,7 @@ function render(){
  renderFocusBar(focus);$('#viewport').dataset.focusTarget=focus?refForPick(focus.target)??focus.target.name:'';reportFocusMarks(draw);
  $('#isolation-bar').hidden=!isolated||!!focus;
  $<HTMLButtonElement>('#isolate-mode').disabled=!!focus;$('#isolate-mode').setAttribute('aria-pressed',String(isolated));
- const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;bar.replaceChildren();if(!bar.hidden){bar.append(el('span',pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required inputs entered · Apply to commit'),el('span','','spacer'),button('Cancel',cancel))}
+ const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':'All required inputs entered · Apply to commit'}</span><span className="grow"/><Action onClick={cancel}>Cancel</Action></>);
  for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;
  $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
 }
@@ -485,7 +489,7 @@ async function copyProject(attach:boolean){
   else status('Exported runnable project source to '+dir.name+' · current folder unchanged');
  }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
 }
-function chooseSync():Promise<string>{const dialog=$<HTMLDialogElement>('#sync-choice');return new Promise(resolve=>{dialog.returnValue='cancel';dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true});dialog.showModal()})}
+function chooseSync():Promise<string>{return showSyncDialog($('#sync-host'))}
 async function syncProject(){
  if(!folder||!baseline||busy)return;const dir=folder;busy=true;status('Checking project folder…');
  try{const disk=await readFolder(dir),app={...files};let direction:string=syncDirection(app,disk,baseline);
@@ -500,21 +504,12 @@ $('#save').onclick=()=>void(folder?syncProject():copyProject(true));
 $('#export').onclick=()=>void copyProject(false);
 window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
 fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename])};
-$<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=()=>{commandCursor=0;renderCommands()};$('#visible-only').onchange=render;$('#explorer-filter').oninput=renderExplorer;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
-window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;const editing=!!target?.closest('.cm-editor,textarea,select,dialog,input,[contenteditable=true],button');
- if((e.key===' '||e.key==='Enter')&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!target?.closest('.cm-editor,textarea,select,dialog,button')&&(e.key==='Enter'||!editing)){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}
- if(e.key===' '&&!editing&&!draft&&!pickTarget&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openCommandSearch();return}if(e.key==='Escape'){if(draft||pickTarget)cancel();else if(dragPlan){viewport.cancel()}else if(focusTarget)exitFocus();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(expandedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
+$<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=()=>{commandCursor=0;renderCommands()};$('#explorer-filter').oninput=renderExplorer;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
+window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;const editing=!!target?.closest('.cm-editor,textarea,select,[role=dialog],input,[contenteditable=true],button');
+ if((e.key===' '||e.key==='Enter')&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!target?.closest('.cm-editor,textarea,select,[role=dialog],button')&&(e.key==='Enter'||!editing)){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}
+ if(e.key===' '&&!editing&&!draft&&!pickTarget&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openCommandSearch();return}if(e.key==='Escape'){if(target?.closest('[role=dialog]'))return;if(draft||pickTarget)cancel();else if(dragPlan){viewport.cancel()}else if(focusTarget)exitFocus();else{viewport.cancel();clearSelection()}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();viewport.frameAll(expandedPicks())}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
 $('#focus-mode').onclick=()=>focusTarget?exitFocus():beginFocus();$('#focus-selected').onclick=()=>beginFocus(selection);$('#focus-exit').onclick=exitFocus;
  $('#zoom').onclick=()=>viewport.frameAll(expandedPicks());$('#isolate-mode').onclick=()=>{if(!isolated&&!selection.name)return;isolated=!isolated;render()};$('#exit-isolate').onclick=()=>{isolated=false;render()};
-const stage=$('#stage'),palette=$('#palette'),sidebar=$('#model-sidebar'),sourceHost=$('#source');
-$('#source-toggle').onclick=()=>{sourceHost.hidden=!sourceHost.hidden;$('#source-resize').hidden=sourceHost.hidden};
-$('#command').onclick=()=>{palette.hidden=!palette.hidden;stage.classList.toggle('no-commands',palette.hidden)};
-$('#inspector-toggle').onclick=()=>{sidebar.hidden=!sidebar.hidden;stage.classList.toggle('no-inspector',sidebar.hidden)};
-function splitter(id:string,axis:'x'|'y',size:()=>number,apply:(v:number)=>void,sign=1){const bar=$(id);let start=0,old=0;bar.onpointerdown=e=>{start=axis==='x'?e.clientX:e.clientY;old=size();bar.setPointerCapture(e.pointerId)};bar.onpointermove=e=>{if(bar.hasPointerCapture(e.pointerId))apply(old+sign*((axis==='x'?e.clientX:e.clientY)-start))};bar.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))apply(size()+sign*(['ArrowLeft','ArrowUp'].includes(e.key)?-20:20))}}
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-splitter('#left-resize','x',()=>palette.clientWidth,n=>stage.style.setProperty('--left-size',clamp(n,155,stage.clientWidth*.42)+'px'));
-splitter('#right-resize','x',()=>sidebar.clientWidth,n=>stage.style.setProperty('--right-size',clamp(n,200,stage.clientWidth*.48)+'px'),-1);
-splitter('#source-resize','y',()=>sourceHost.clientHeight,n=>$('.scene-column').style.setProperty('--source-size',clamp(n,85,Math.max(85,$('.scene-column').clientHeight-85))+'px'),-1);
-splitter('#explorer-resize','y',()=>$('.index').clientHeight,n=>sidebar.style.setProperty('--explorer-size',clamp(n,75,sidebar.clientHeight-100)+'px'));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
 window.addEventListener('testlab:themechange',theme);theme();setFiles(starterFiles);void evaluate(true);
