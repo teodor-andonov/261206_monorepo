@@ -1,0 +1,2 @@
+{"name":"portable-compute-example","private":true,"type":"module","scripts":{"run":"node run.ts"},"engines":{"node":">=26"},"dependencies":{}}
+

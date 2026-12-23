@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync,cpSync,mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+import {evaluate,type Files} from '../src/portable-eval.ts';
+const root=new URL('../portable-project/',import.meta.url);
+const files=Object.fromEntries(['core.ts','commands.ts','project.ts','run.ts','package.json','README.md'].map(n=>[n,readFileSync(new URL(n,root),'utf8')])) as Files;
+test('ordinary module evaluates the same way outside the Lab and in its evaluator',()=>{
+ const directory=mkdtempSync(join(tmpdir(),'compute-project-'));
+ try{cpSync(root,directory,{recursive:true});const child=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(child.status,0,child.stderr);
+ const external=JSON.parse(child.stdout),internal=evaluate(files).values;assert.deepEqual(external,JSON.parse(JSON.stringify(internal)));
+ assert.deepEqual(internal.panels.members!.map(m=>[m.id,m.properties.depthMm]),[['left/middle',200],['middle/right',200]]);
+ assert.equal(internal.upper.kind,'curve');assert.equal(internal.lower.kind,'curve');assert.equal(internal.skin.kind,'surface');
+ assert.equal(internal.analysis.properties!.totalDepthMm,400);
+ }finally{rmSync(directory,{recursive:true,force:true})}
+});
+test('recipe and descriptors are independent and project code can add functions',()=>{
+ const edited={...files,'project.ts':files['project.ts'].replace('...panelCommands','').replace('makePanels(cells,200,{})','makePanels(cells,200,{"middle/right":350})')+'\nfunction double(n:number){return n*2}\nexport const extra=point(double(2),0,0);'};
+ const r=evaluate(edited);assert(!r.commands.some(c=>c.name==='makePanels'));assert.deepEqual(r.values.panels.members!.map(m=>m.properties.depthMm),[200,350]);assert.equal(r.values.analysis.properties!.totalDepthMm,550);assert.equal(r.values.extra.properties!.x,4);
+});
+
+
+import {definitions,editArgument,appendCommand} from '../src/portable-source.ts';
+test('every declared command has an executable spatial example; no hardcoded operation table',()=>{
+ const model=evaluate(files),defs=[...definitions(files['project.ts']).values()];
+ for(const c of model.commands){const example=defs.find(d=>d.command===c.name);assert(example,c.name);assert(model.values[example!.name],c.name)}
+ assert(model.values.assembly.members!.some(m=>m.kind==='fin'&&m.geometry.length));
+ assert(model.values.assembly.members!.some(m=>m.kind==='mullion'));
+ assert(model.values.assembly.members!.some(m=>m.kind==='transom'));
+ assert(model.values.assembly.members!.some(m=>m.kind==='cap'));
+ const moved=evaluate({...files,'project.ts':editArgument(files['project.ts'],'B',1,'-1.5')});
+ assert.notDeepEqual(moved.values.panels.members![1].geometry,model.values.panels.members![1].geometry);
+ assert.notDeepEqual(moved.values.analysis.properties!.rows,model.values.analysis.properties!.rows);
+});
+test('every command can append a fresh invocation with example inputs',()=>{
+ const model=evaluate(files),defs=[...definitions(files['project.ts']).values()];
+ for(const c of model.commands){
+  const d=defs.find(d=>d.command===c.name)!;
+  const code=appendCommand(files['project.ts'],'testCommand',c.name,d.args.map(a=>a.text));
+  assert(evaluate({...files,'project.ts':code}).values.testCommand,c.name)
+ }
+});
+
+test('named camera and computed view colors stay independent of generated geometry',()=>{
+ const a=evaluate(files),b=evaluate({...files,'project.ts':editArgument(files['project.ts'],'frontCamera',0,'"axon"')});
+ assert.deepEqual(a.values.panels,b.values.panels);
+ for(const name of ['depthView','facadeAnalysis']){
+  assert.equal((a.values[name].properties!.camera as any).properties.preset,'front');
+  assert.equal((b.values[name].properties!.camera as any).properties.preset,'axon');
+ }
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'analysis',1,'100')});
+ assert.deepEqual(changed.values.panels,a.values.panels);
+ assert.notDeepEqual(changed.values.depthView.properties!.colors,a.values.depthView.properties!.colors);
+});
+
+import {syncDirection,validateProject,safeProjectPath} from '../src/project-folder.ts';
+test('folder sync chooses a direction from two explicit baselines; paths remain local',()=>{
+ const base={app:{'project.ts':'a'},disk:{'project.ts':'a','other.md':'keep'}};
+ assert.equal(syncDirection(base.app,base.disk,base),'none');
+ assert.equal(syncDirection({'project.ts':'b'},base.disk,base),'push');
+ assert.equal(syncDirection(base.app,{'project.ts':'c','other.md':'keep'},base),'pull');
+ assert.equal(syncDirection({'project.ts':'b'},{'project.ts':'c','other.md':'keep'},base),'choose');
+ assert(!safeProjectPath('../other.ts'));assert(!safeProjectPath('node_modules/x.ts'));assert(safeProjectPath('lib/extra.ts'));
+ assert.throws(()=>validateProject({'project.ts':'x','../other.ts':'y'}));
+ const nested={...files,'project.ts':"import {more} from './lib/extra.ts';\n"+files['project.ts']+"\nexport const extraPoint=more();",'lib/extra.ts':"import {point} from '../core.ts';export const more=()=>point(1,2,3);"};
+ assert.equal(evaluate(nested).values.extraPoint.properties!.z,3);
+ assert.throws(()=>evaluate({'project.ts':"import {point} from '../core.ts';export const p=point(0,0,0);"}),/escapes project/);
+});
+
+import {point,line,plane,planeFromPoints,intersection,loft} from '../portable-project/core.ts';
+import {move,rotate,scale,orient,transform,vector} from '../portable-project/commands.ts';
+test('right handed frames and additive transforms preserve computational coordinates',()=>{
+ const origin=point(0,0,0),P=point(2,0,0),f=plane(origin,'XY',10,10);
+ const rotated=rotate([P],f,90)[0];
+ const near=(a:number[],b:number[])=>a.forEach((n,i)=>assert(Math.abs(n-b[i])<1e-8));
+ near(rotated.p,[0,2,0]);near(P.p,[2,0,0]);near((scale(P,origin,2) as typeof P).p,[4,0,0]);
+ near(move([P],vector(0,0,3))[0].p,[2,0,3]);
+ const q=planeFromPoints(point(0,0,5),point(0,1,5),point(0,0,6),10,10);
+ near((orient(P,f,q) as typeof P).p,[0,2,5]);
+ near((transform(P,f,[1,2,3],[0,0,90],2) as typeof P).p,[1,6,3]);
+ const rail=line(origin,P);const moved=move(rail,vector(0,0,3)) as typeof rail;
+ near(moved.points[0],[0,0,3]);near(loft(rail,moved).upper.points[1],[2,0,3]);
+ const vertical=plane(origin,'XZ',10,10);const tilted=rotate(vertical,f,45) as typeof vertical;
+ const cut=intersection(f,tilted);assert(Math.abs(cut.points[0][0]-cut.points[0][1])<1e-8);
+ assert.equal(move([origin,P],vector(1,0,0)).length,2);
+});
+
+
+test('field colors and depth change with the attractor input and guide keys stay stable',()=>{
+ const a=evaluate(files),b=evaluate({...files,'project.ts':editArgument(files['project.ts'],'attractor',0,'2')});
+ assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.color),b.values.fieldPanels.members!.map(m=>m.properties.color));
+ assert.notDeepEqual(a.values.fieldPanels.members!.map(m=>m.properties.depthMm),b.values.fieldPanels.members!.map(m=>m.properties.depthMm));
+ assert(new Set(a.values.gradientPanels.members!.map(m=>m.properties.color)).size>1);
+ assert.deepEqual(a.values.facadeGrid.members!.map(m=>m.id),evaluate({...files,'project.ts':files['project.ts'].replace('b1: {at:0.083333','b1: {at:0.09')}).values.facadeGrid.members!.map(m=>m.id));
+});
+
+
+import {memberAt,memberEntries,isMemberSelection,selectionEntries,pathKey} from '../portable-project/core.ts';
+import {pickMembers,filterMembers,memberSchedule} from '../portable-project/commands.ts';
+import {viewMarks} from '../src/portable-page.ts';
+test('nested members are addressed by explicit paths and queries share existing occurrences',()=>{
+ const e=evaluate(files),root=e.values.nestedPanels;
+ assert.equal(memberEntries(root).length,3);
+ const sel=pickMembers(root,[['Module A','middle/right']]);
+ const member=memberAt(root,['Module A','middle/right'])!;
+ assert.equal(selectionEntries(sel)[0].member,member);
+ assert.equal(selectionEntries(filterMembers(root,'kind','panel')).length,2);
+ assert.equal(memberSchedule(sel).properties!.count,1);
+ const missing=pickMembers(root,[['Module A','deleted']]);assert.deepEqual(missing.properties!.unresolved,[['Module A','deleted']]);
+ const moved=move(sel,vector(0,0,2));
+ assert.notEqual(moved.members![0].geometry,member.geometry);
+ assert.equal(moved.members![0].source,pathKey(['Module A','middle/right']));
+ const v=viewMarks(e,{objects:['nestedPanels'],camera:'axon',colors:{}});
+ const aliases=viewMarks(e,{objects:['nestedPanels','chosenPanel','panelSelection'],camera:'axon',colors:{}});
+ assert.deepEqual(aliases,v);assert(v.some(m=>m.pick.member===pathKey(['Module A','middle/right'])));
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'cells',1,'[{"id":"left","at":0},{"id":"right","at":1}]')});
+ assert(isMemberSelection(changed.values.chosenPanel));assert.deepEqual(changed.values.chosenPanel.properties!.unresolved,[['Module A','middle/right']]);
+});
+
+
+test('24 adaptive modules contain panels frames and fixing occurrences, and update their downstream views and schedules',()=>{
+ const a=evaluate(files),assembly=a.values.assembly,modules=a.values.modules;
+ assert.equal(modules.members!.length,24);
+ assert.equal(a.values.facadeSchedule.properties!.count,21);
+ const module=memberAt(assembly,['F/b6/b7/d0/d1'])!,panel=memberAt(assembly,['F/b6/b7/d0/d1','panel'])!;
+ assert.equal(module.properties.depthMm,150);assert.equal(panel.properties.depthMm,150);
+ assert(memberAt(assembly,['F/b6/b7/d0/d1','frame','left','fixing1'])?.geometry.length);
+ assert.equal(memberAt(modules,['F/b6/b7/d0/d1','panel']),panel);
+ assert.equal(a.values.copiedModule.members!.length,1);
+ const original=memberAt(assembly,['F/b0/b1/d0/d1','panel'])!,copy=a.values.copiedModule.members![0].members!.find(m=>m.id==='panel')!;
+ assert(Math.abs(copy.geometry[0].points[0][0]-original.geometry[0].points[0][0]-11)<1e-8);
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'facadeAttractor',0,'15')});
+ assert.deepEqual(changed.values.modules.members!.map(m=>m.id),modules.members!.map(m=>m.id));
+ assert.notDeepEqual(changed.values.facadeSchedule.properties!.rows,a.values.facadeSchedule.properties!.rows);
+ assert.notDeepEqual(changed.values.facadeDepthView.properties!.colors,a.values.facadeDepthView.properties!.colors);
+ const removed=evaluate({...files,'project.ts':files['project.ts'].replace('  b1: {at:0.083333, primary:false},\n','')});
+ assert.equal(removed.values.modules.members!.length,22);
+ assert.deepEqual(removed.values.pickedModule.properties!.unresolved,[['F/b0/b1/d0/d1']]);
+ assert.equal(removed.values.copiedModule.members!.length,0);
+});
+
+
+import {dataReferences} from '../src/data-references.ts';
+test('ordinary structured outputs expose exact nested typed source expressions',()=>{
+ const e=evaluate(files),refs=dataReferences(e.values);
+ assert.equal(refs.resolve('movedCurves[0]')?.value.kind,'curve');
+ assert.equal(refs.resolve('division.surface1.edges["U/b0/d0/b0/d1"]')?.value.kind,'curve');
+ assert.equal(refs.resolve('division.surface1.cells["F/b0/b1/d0/d1"]')?.value.kind,'cell');
+ assert.equal(refs.resolve('memberAt(assembly, ["F/b6/b7/d0/d1","frame","left","fixing1"])!')?.value.kind,'fixing');
+ const original=e.values.movedLoft.geometry;
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'trVector',0,'3')});
+ assert.notDeepEqual(changed.values.movedLoft.geometry,original);
+ const a=definitions('export const x=loft(movedCurves[0], division.surface1.edges["U/b0/d0/b0/d1"]);').get('x')!;
+ assert(a.args.every(x=>x.editable&&x.ref));
+ assert.equal(move([point(0,0,0)],vector(0,0,1)).length,1);
+ assert.equal(refs.resolve('division.surface1.edges["removed"]'),undefined);
+ const lit=evaluate({...files,'project.ts':files['project.ts']+'\nexport const literal={a:[1,2],b:4};'});
+ assert.equal(dataReferences(lit.values).resolve('literal.a[1]')?.value.properties?.value,2);
+});
+
+test('source-owned nested visibility applies to actual referenced data without changing geometry',()=>{
+ const e=evaluate(files),root=memberAt(e.values.assembly,['F/b0/b1/d0/d1','panel'])!;
+ const ref='memberAt(assembly, ["F/b0/b1/d0/d1","panel"])!';
+ const marks=viewMarks(e,{objects:['assembly'],camera:'axon',colors:{}}),hidden=viewMarks({...e,visibility:{'':{hide:[ref]}}},{objects:['assembly'],camera:'axon',colors:{}});
+ assert(marks.some(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
+ assert(!hidden.some(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
+ assert.deepEqual(root,memberAt(e.values.assembly,['F/b0/b1/d0/d1','panel']));
+ const only=viewMarks({...e,visibility:{'':{show:[ref]}}},{objects:[],camera:'axon',colors:{}});
+ assert(only.length>0&&only.every(m=>m.pick.member===pathKey(['F/b0/b1/d0/d1','panel'])));
+});
+
+import {computeGraph,graphLayout} from '../src/compute-graph.ts';
+test('graph derives actual named calls and output ports, not a second model',()=>{
+ const e=evaluate(files),graph=computeGraph(files['project.ts'],e),byName=new Map(graph.map(n=>[n.name,n]));
+ assert.deepEqual(byName.get('movedLoft')!.inputs.map(i=>i.refs.map(r=>r.expression)),[['movedCurves[0]'],['movedCurves[1]']]);
+ assert.deepEqual(byName.get('movedCurves')!.outputs.map(r=>r.expression),['movedCurves']);
+ assert(byName.get('depthView')!.partial);
+ assert(!graph.some(n=>n.name.includes('F/b0/')));
+ const layout=graphLayout(graph);assert(layout.edges.some(e=>e.from==='movedCurves[0]'&&e.to==='movedLoft'));
+ const changed=editArgument(files['project.ts'],'movedLoft',0,'lower'),b=evaluate({...files,'project.ts':changed});
+ assert.equal(computeGraph(changed,b).find(n=>n.name==='movedLoft')!.inputs[0].refs[0].expression,'lower');
+ const scope=computeGraph(files['project.ts'],e,'02 Curves and collections');assert(scope.some(n=>n.name==='trVector')&&scope.some(n=>n.name==='division'));
+ const large=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>i);';
+ const largeGraph=computeGraph(large,evaluate({...files,'project.ts':large}));
+ assert.equal(largeGraph.length,graph.length+1);assert(largeGraph.find(n=>n.name==='big')!.partial);
+ assert(largeGraph.find(n=>n.name==='big')!.outputs.length===1);
+});
+
+import {upstreamFocus,focusMarks,focusBlue,focusGray} from '../src/focus-model.ts';
+test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
+ const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
+ const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
+ for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
+ assert(!plan.roles.has('copiedModule'));
+ const marks=focusMarks(e,normal,settings,plan);
+ assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1));
+ assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===focusBlue&&m.primitive.opacity===1));
+ assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.opacity===.28));
+ assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===focusGray&&m.primitive.opacity===.14));
+ assert.equal(new Set(marks.map(m=>m.sourcePrimitive)).size,marks.length);
+ assert.deepEqual(normal,viewMarks(e,settings));
+ const nested=upstreamFocus(files['project.ts'],e,{name:'assembly',member:pathKey(['F/b6/b7/d0/d1','panel'])},()=> 'derived');
+ assert(focusMarks(e,normal,settings,nested).filter(m=>m.focusRole==='target').every(m=>m.pick.member===nested.target.member));
+ const raw=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));',more=evaluate({...files,'project.ts':raw});
+ const p=upstreamFocus(raw,more,{name:'big',member:pathKey(['5999'])},()=> 'derived');assert(p.partial);
+ assert.equal(focusMarks(more,normal,settings,p).filter(m=>m.focusRole==='target').length,1);
+});
+
+import {isRowRecord,rowRecordFromValue} from '../src/record-table.ts';
+test('ordinary guide records replace constructors; generic scalar tables preserve stable keys',()=>{
+ const e=evaluate(files);assert.equal(e.values.bays.kind,'record');assert.equal(e.values.divisions.kind,'record');assert(!e.values.b0);
+ assert(isRowRecord(rowRecordFromValue(e.values.bays)));assert(!isRowRecord({row:{value:[1]}}));
+ assert.equal(e.values.facadeGrid.members!.length,24);assert.throws(()=>evaluate({...files,'project.ts':files['project.ts'].replace('b1: {at:0.083333','b1: {at:0')}),/distinct guide positions/);
+ const reordered=files['project.ts'].replace('  b0: {at:0, primary:true},\n  b1: {at:0.083333, primary:false},','  b1: {at:0.083333, primary:false},\n  b0: {at:0, primary:true},');
+ assert.deepEqual(evaluate({...files,'project.ts':reordered}).values.facadeGrid.members!.map(m=>m.id),e.values.facadeGrid.members!.map(m=>m.id));
+});
