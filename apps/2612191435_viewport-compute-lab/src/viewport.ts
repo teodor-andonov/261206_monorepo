@@ -6,6 +6,8 @@ export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direct
 export type Pick={name:string,cell?:number,member?:string};
 export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
 type Hit=Pick & {handle?:number};
+const pickKey=(p:Pick)=>JSON.stringify([p.name,p.member??'']);
+const allowed=(candidates:Set<string>|undefined,p:Pick)=>!candidates||candidates.has(p.name)||candidates.has(pickKey(p));
 const blue=0x408af5, teal=0x16a894, amber=0xf0a02b;
 const v=(p:V)=>new T.Vector3(...p);
 function points(ps:V[]){return new T.BufferGeometry().setFromPoints(ps.map(v));}
@@ -61,7 +63,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     pointer.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
     ray.setFromCamera(pointer,camera);
     ray.params.Line!.threshold=0.058*camera.position.distanceTo(orbit.target)/11;
-    const hits=ray.intersectObjects(targets,false).filter(h=>h.object.visible&&(!candidates||candidates.has(h.object.userData.hit.name)));
+    const hits=ray.intersectObjects(targets,false).filter(h=>h.object.visible&&allowed(candidates,h.object.userData.hit));
     const chosen=hits.find(h=>h.object.userData.hit.handle!==undefined)
       ??hits.find(h=>h.object.userData.priority===2)
       ??hits.find(h=>h.object.userData.priority===1)
@@ -99,7 +101,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     const batches=new Map<string,{hit:Pick;color:number;opacity:number;quads:Quad[]}>();
     for(const {pick:hit,primitive:p,label:title} of marks){
       const selected=[...(pick?[pick]:[]),...multi].some(p=>pickContains(p,hit));
-      const c=selected?blue:eligible?.has(hit.name)?amber:related.has(hit.name)?teal:p.color??color.text;
+      const c=selected?blue:eligible&&allowed(eligible,hit)?amber:related.has(hit.name)?teal:p.color??color.text;
       if(p.type==='point')dot(p.points[0],c,hit,.085);
       if(p.type==='line')stroke(p.points,c,hit,p.opacity??1);
       if(p.type==='quad'){const opacity=p.opacity??1,key=JSON.stringify([hit.name,hit.member,c,opacity]);let batch=batches.get(key);if(!batch){batch={hit,color:c,opacity,quads:[]};batches.set(key,batch)}batch.quads.push(p.points as Quad);}

@@ -51,6 +51,15 @@ export function subdivide(surface:Loft,columns:number,rows:number){
  if(!Number.isInteger(columns)||!Number.isInteger(rows)||columns<1||rows<1||columns>40||rows>24)throw Error('Use 1–40 columns and 1–24 rows.');
  return makeGrid(surface,Array.from({length:columns+1},(_,i)=>({id:'b'+i,at:i/columns})),Array.from({length:rows+1},(_,i)=>({id:'d'+i,at:i/rows})));
 }
+export function subdivideSurfaces(surfaces:Loft[],columns:number,rows:number){
+ return Object.fromEntries(surfaces.map((surface,index)=>{
+  const grid=subdivide(surface,columns,rows);
+  return ['surface'+(index+1),{
+    cells:Object.fromEntries(grid.members.map(cell=>[cell.id,cell])),
+    edges:Object.fromEntries(grid.edges.map(edge=>[edge.id,{...line(point(...edge.a),point(...edge.b)),properties:{axis:edge.axis,primary:edge.primary}}]))
+  }];
+ }));
+}
 type Field=Value&{kind:'field';attractor?:V;radius?:number;near:number;far:number};
 export function gradientField(near:number,far:number):Field{
  if(![near,far].every(x=>Number.isFinite(x)&&x>=0))throw Error('Depth must be nonnegative');
@@ -79,6 +88,7 @@ export const extraGeometryCommands:Command[]=[
  {name:'vector',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
  {name:'vectorLine',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
  {name:'subdivide',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
+ {name:'subdivideSurfaces',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
  {name:'bayGuide',label:'Bay guide',category:'Collections',ports:[str('Guide ID','bay'),num('Position',.5),num('Primary (0 or 1)',0)]},
  {name:'divisionGuide',label:'Division guide',category:'Collections',ports:[str('Guide ID','division'),num('Position',.5)]},
  {name:'bayGuides',label:'Bay guide set',category:'Collections',ports:[{label:'Guides',kind:'guideRefs',accept:['bayGuide'],default:[]}]},
@@ -249,7 +259,7 @@ export function cornerFlatness(q:Quad):number|null{
 // Additive rigid/uniform transformations. Source objects remain unchanged.
 type Mapping={point:(p:V)=>V;direction:(p:V)=>V;scale:number};
 const finiteV=(v:V)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
-const geometryKinds=['point','curve','plane','surface','collection','selection'];
+const geometryKinds=['point','curve','plane','surface','collection','selection','cell','panel','module','frame','profile','fixing','mullion','transom','fin','cap','vector'];
 function scaledProperties(p:Record<string,unknown>|undefined,s:number){
  if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;return out;
 }
@@ -261,22 +271,20 @@ function mapMember(v:Member,m:Mapping):Member{
 }
 function mapValue(v:Value,m:Mapping):Value{
  if(isMemberSelection(v))return {kind:'collection',properties:{count:v.paths.length,unresolved:v.properties?.unresolved??[]},members:selectionEntries(v).map(({member,path})=>({...mapMember(member,m),id:pathKey(path),source:pathKey(path)}))};
- if(!geometryKinds.includes(v.kind))throw Error('Choose geometric results.');
- if(v.kind==='point'){const p=v as Point;return point(...m.point(p.p))}
+ if(!geometryKinds.includes(v.kind)&&!v.geometry?.length&&!v.members?.length)throw Error('Choose geometric results.');
+ if(v.kind==='point'){const p=v as Point;return {...v,...point(...m.point(p.p))}}
+ if(v.kind==='vector'){const p=v as Vector;return vector(...m.direction(p.p))}
  if(v.kind==='curve'){const c=v as Curve;return {...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
  if(v.kind==='plane'){const p=v as Plane;return framedPlane(frame(m.point(p.p),m.direction(p.frame.x),m.direction(p.frame.y)),p.width*m.scale,p.height*m.scale)}
  if(v.kind==='surface'){const s=v as Loft;return loft(mapValue(s.lower,m) as Curve,mapValue(s.upper,m) as Curve)}
  const mapped:Value={...v,geometry:mapPrimitives(v.geometry,m),members:v.members?.map(x=>mapMember(x,m)),properties:scaledProperties(v.properties,m.scale)};
+ if('corners' in v&&'normal' in v){const c=v as Cell;return {...mapped,corners:c.corners.map(m.point) as Quad,normal:unit(m.direction(c.normal))} as Cell}
  if('surface' in v&&'edges' in v){const g=v as GuideGrid;return {...mapped,surface:mapValue(g.surface,m) as Loft,edges:g.edges.map(e=>({...e,a:m.point(e.a),b:m.point(e.b),normal:unit(m.direction(e.normal))}))} as GuideGrid}
  return mapped;
 }
-function applyMapping(objects:Value|Value[],m:Mapping):Value{
- const list=Array.isArray(objects)?objects:[objects];if(!list.length)throw Error('Choose at least one geometric result.');
- if(list.length===1)return mapValue(list[0],m);
- return {kind:'collection',properties:{count:list.length},members:list.flatMap((v,i)=>{
-  const result=mapValue(v,m);
-  return [{...result,id:'item'+(i+1),kind:result.kind,geometry:result.geometry??[],properties:result.properties??{},source:'item'+(i+1)}];
- })};
+function applyMapping<T extends Value|Value[]>(objects:T,m:Mapping):T{
+ if(Array.isArray(objects))return objects.map(v=>mapValue(v,m)) as T;
+ return mapValue(objects,m) as T;
 }
 const worldFrame=frame([0,0,0],[1,0,0],[0,1,0]);
 function components(f:Frame,p:V):V{return [dot(p,f.x),dot(p,f.y),dot(p,f.z)]}
@@ -288,11 +296,11 @@ function mapping(f:Frame,translation:V,angles:V,factor:number):Mapping{
  const direction=(p:V)=>inFrame(f,rot(components(f,p)));
  return {direction,scale:factor,point:p=>add(add(f.origin,mul(direction(sub(p,f.origin)),factor)),inFrame(f,translation))};
 }
-export function move(objects:Value|Value[],direction:Vector){return applyMapping(objects,mapping(worldFrame,direction.p,[0,0,0],1))}
-export function rotate(objects:Value|Value[],about:Plane,angle:number){return applyMapping(objects,mapping(about.frame,[0,0,0],[0,0,angle],1))}
-export function scale(objects:Value|Value[],center:Point,factor:number){return applyMapping(objects,mapping({...worldFrame,origin:center.p},[0,0,0],[0,0,0],factor))}
-export function orient(objects:Value|Value[],from:Plane,to:Plane){const direction=(p:V)=>inFrame(to.frame,components(from.frame,p));return applyMapping(objects,{direction,scale:1,point:p=>add(to.p,direction(sub(p,from.p)))})}
-export function transform(objects:Value|Value[],about:Plane,translation:V,rotation:V,factor:number){return applyMapping(objects,mapping(about.frame,translation,rotation,factor))}
+export function move<T extends Value|Value[]>(objects:T,direction:Vector){return applyMapping(objects,mapping(worldFrame,direction.p,[0,0,0],1))}
+export function rotate<T extends Value|Value[]>(objects:T,about:Plane,angle:number){return applyMapping(objects,mapping(about.frame,[0,0,0],[0,0,angle],1))}
+export function scale<T extends Value|Value[]>(objects:T,center:Point,factor:number){return applyMapping(objects,mapping({...worldFrame,origin:center.p},[0,0,0],[0,0,0],factor))}
+export function orient<T extends Value|Value[]>(objects:T,from:Plane,to:Plane){const direction=(p:V)=>inFrame(to.frame,components(from.frame,p));return applyMapping(objects,{direction,scale:1,point:p=>add(to.p,direction(sub(p,from.p)))})}
+export function transform<T extends Value|Value[]>(objects:T,about:Plane,translation:V,rotation:V,factor:number){return applyMapping(objects,mapping(about.frame,translation,rotation,factor))}
 const objectPort:Port={label:'Objects',kind:'objects',accept:geometryKinds,default:[]};
 export const transformCommands:Command[]=[
  {name:'move',label:'Move',category:'Transform',ports:[objectPort,ref('Vector','vector')]},

@@ -73,10 +73,10 @@ import {point,line,plane,planeFromPoints,intersection,loft} from '../portable-pr
 import {move,rotate,scale,orient,transform,vector} from '../portable-project/commands.ts';
 test('right handed frames and additive transforms preserve computational coordinates',()=>{
  const origin=point(0,0,0),P=point(2,0,0),f=plane(origin,'XY',10,10);
- const rotated=rotate([P],f,90) as typeof P;
+ const rotated=rotate([P],f,90)[0];
  const near=(a:number[],b:number[])=>a.forEach((n,i)=>assert(Math.abs(n-b[i])<1e-8));
  near(rotated.p,[0,2,0]);near(P.p,[2,0,0]);near((scale(P,origin,2) as typeof P).p,[4,0,0]);
- near((move([P],vector(0,0,3)) as typeof P).p,[2,0,3]);
+ near(move([P],vector(0,0,3))[0].p,[2,0,3]);
  const q=planeFromPoints(point(0,0,5),point(0,1,5),point(0,0,6),10,10);
  near((orient(P,f,q) as typeof P).p,[0,2,5]);
  near((transform(P,f,[1,2,3],[0,0,90],2) as typeof P).p,[1,6,3]);
@@ -84,7 +84,7 @@ test('right handed frames and additive transforms preserve computational coordin
  near(moved.points[0],[0,0,3]);near(loft(rail,moved).upper.points[1],[2,0,3]);
  const vertical=plane(origin,'XZ',10,10);const tilted=rotate(vertical,f,45) as typeof vertical;
  const cut=intersection(f,tilted);assert(Math.abs(cut.points[0][0]-cut.points[0][1])<1e-8);
- assert.equal(move([origin,P],vector(1,0,0)).members!.length,2);
+ assert.equal(move([origin,P],vector(1,0,0)).length,2);
 });
 
 
@@ -141,3 +141,21 @@ test('24 adaptive modules contain panels frames and fixing occurrences, and upda
  assert.equal(removed.values.copiedModule.members!.length,0);
 });
 
+
+import {dataReferences} from '../src/data-references.ts';
+test('ordinary structured outputs expose exact nested typed source expressions',()=>{
+ const e=evaluate(files),refs=dataReferences(e.values);
+ assert.equal(refs.resolve('movedCurves[0]')?.value.kind,'curve');
+ assert.equal(refs.resolve('division.surface1.edges["U/b0/d0/b0/d1"]')?.value.kind,'curve');
+ assert.equal(refs.resolve('division.surface1.cells["F/b0/b1/d0/d1"]')?.value.kind,'cell');
+ assert.equal(refs.resolve('memberAt(assembly, ["F/b6/b7/d0/d1","frame","left","fixing1"])!')?.value.kind,'fixing');
+ const original=e.values.movedLoft.geometry;
+ const changed=evaluate({...files,'project.ts':editArgument(files['project.ts'],'trVector',0,'3')});
+ assert.notDeepEqual(changed.values.movedLoft.geometry,original);
+ const a=definitions('export const x=loft(movedCurves[0], division.surface1.edges["U/b0/d0/b0/d1"]);').get('x')!;
+ assert(a.args.every(x=>x.editable&&x.ref));
+ assert.equal(move([point(0,0,0)],vector(0,0,1)).length,1);
+ assert.equal(refs.resolve('division.surface1.edges["removed"]'),undefined);
+ const lit=evaluate({...files,'project.ts':files['project.ts']+'\nexport const literal={a:[1,2],b:4};'});
+ assert.equal(dataReferences(lit.values).resolve('literal.a[1]')?.value.properties?.value,2);
+});

@@ -1,5 +1,5 @@
-import {memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
+import {memberAt,memberEntries} from './core.ts';
+import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,bayGuide,divisionGuide,bayGuides,divisionGuides,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -89,7 +89,7 @@ export const glazedPanels=filterMembers(assembly,"kind","panel");
 export const glazedOnly=filterMembers(glazedPanels,"material","glazed");
 export const facadeSchedule=memberSchedule(glazedOnly);
 export const moduleOffset=vector(11,-5,0);
-export const copiedModule=move([pickedModule],moduleOffset);
+export const copiedModule=move(pickedModule,moduleOffset);
 export const measurements=measureFlatness(modules);
 export const assessment=assessFlatness(measurements,24);
 // 05 - additive transformations with explicit frames.
@@ -101,11 +101,14 @@ export const trTargetOrigin=point(-7,8,1);
 export const trTarget=plane(trTargetOrigin,"XZ",2,2);
 export const trVector=vector(2,0,0);
 export const trLine=line(trOrigin,trY);
-export const moved=move([trLine],trVector);
-export const rotated=rotate([trLine],trPlane,45);
-export const scaled=scale([moved],trOrigin,1.5);
-export const oriented=orient([trLine],trPlane,trTarget);
-export const transformed=transform([trLine],trPlane,[0,3,0],[0,0,45],1.5);
+export const moved=move(trLine,trVector);
+export const movedCurves=move([lower,upper],trVector);
+export const movedLoft=loft(movedCurves[0],movedCurves[1]);
+export const division=subdivideSurfaces([skin,movedLoft],3,2);
+export const rotated=rotate(trLine,trPlane,45);
+export const scaled=scale(moved,trOrigin,1.5);
+export const oriented=orient(trLine,trPlane,trTarget);
+export const transformed=transform(trLine,trPlane,[0,3,0],[0,0,45],1.5);
 // Views and Pages are ordinary reusable named values.
 export const axonCamera=camera("axon");
 export const frontCamera=camera("front");
@@ -126,7 +129,7 @@ export const facadeSchedulePage=page("Façade glazing schedule",[
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
 export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
-export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","rotated","scaled","oriented","transformed"];
+export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
  "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule"],

@@ -2,7 +2,7 @@
 export type V = [number, number, number];
 export type Quad = [V,V,V,V];
 export type Primitive = {type:'point'|'line'|'quad';points:V[];color?:number;opacity?:number};
-export type Member = {id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
+export type Member = {access?:string|number;id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
 export type Value = {kind:string;geometry?:Primitive[];properties?:Record<string,unknown>;members?:Member[]};
 // Keys are arrays of explicit local identifiers; a slash inside an ID is not a hierarchy separator.
 export type MemberPath=string[];
@@ -113,14 +113,23 @@ export function extrudeQuad(corners:Quad,normal:V,depth:number,color:number):Pri
 }
 export function isValue(value:unknown):value is Value{return !!value&&typeof value==='object'&&typeof (value as Value).kind==='string'}
 
+// Adapt ordinary returned data for the editor/render adapter only. Project code keeps its real arrays and records.
+export function dataValue(v:unknown,ancestors:ReadonlySet<object>=new Set()):Value|undefined{
+ if(isValue(v))return v;
+ if(v===null||['number','string','boolean','undefined'].includes(typeof v))return {kind:v===null?'null':typeof v,properties:{value:v}};
+ if(typeof v==='function')return {kind:'function',properties:{name:v.name}};
+ if(typeof v!=='object'||!v)return;
+ if(ancestors.has(v))throw Error('Cyclic returned data cannot be inspected');
+ if(!Array.isArray(v)&&Object.getPrototypeOf(v)!==Object.prototype&&Object.getPrototypeOf(v)!==null)return;
+ const next=new Set(ancestors);next.add(v);
+ const members:Member[]=[];
+ for(const [key,value] of Object.entries(v)){const adapted=dataValue(value,next);if(adapted)members.push({...adapted,id:key,access:Array.isArray(v)?Number(key):key,geometry:adapted.geometry??[],properties:adapted.properties??{}})}
+ return {kind:Array.isArray(v)?'array':'record',members,properties:{count:members.length}};
+}
 export function collectValues(exports:Record<string,unknown>):Record<string,Value>{
  const reserved=new Set(['display','groups','commands']);
  return Object.fromEntries(Object.entries(exports).flatMap(([name,v]):[string,Value][]=>{
-  if(reserved.has(name))return [];
-  if(isValue(v))return [[name,v]];
-  if(typeof v==='number'||typeof v==='string'||typeof v==='boolean')return [[name,{kind:typeof v,properties:{value:v}}]];
-  if(typeof v==='function')return [[name,{kind:'function',properties:{name:v.name}}]];
-  return [];
+  if(reserved.has(name))return [];const value=dataValue(v);return value?[[name,value]]:[];
  }));
 }
 
