@@ -31,7 +31,11 @@ export function hasGeometry(v:Value|Member):boolean{
  return !!v.geometry?.length||!!v.members?.some(hasGeometry);
 }
 export type Point = Value & {kind:'point';p:V};
-export type Curve = Value & {kind:'curve';points:V[]};
+export type CurveDefinition =
+ | {readonly type:'line';readonly start:V;readonly end:V}
+ | {readonly type:'polyline';readonly vertices:readonly V[];readonly closed:boolean};
+export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition};
+export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
 export type Loft = Value & {kind:'surface';lower:Curve;upper:Curve};
@@ -57,7 +61,39 @@ function curve(points:V[],method:string):Curve{
  if(length(sub(points[0],points.at(-1)!))<1e-8)throw Error('Curve endpoints coincide');
  return {kind:'curve',points,geometry:[{type:'line',points}],properties:{method,length:points.slice(1).reduce((s,p,i)=>s+length(sub(p,points[i])),0)}};
 }
-export const line=(a:Point,b:Point):Curve=>curve([a.p,b.p],'line');
+const copyPoint=(p:V):V=>{if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))throw Error('Expected finite XYZ point');return [...p]};
+function pathVertices(def:CurveDefinition):V[]{return def.type==='line'?[def.start,def.end]:[...def.vertices,...(def.closed?[def.vertices[0]]:[])]}
+function pathLength(points:V[]){return points.slice(1).reduce((sum,p,i)=>sum+length(sub(p,points[i])),0)}
+export function normalizedParameter(t:number){if(!Number.isFinite(t)||t< -1e-9||t>1+1e-9)throw Error('Curve parameter must lie in [0, 1]');return Math.max(0,Math.min(1,t))}
+export function curveDefinition(c:Curve):CurveDefinition{
+ if(c.definition)return c.definition;
+ // Old project-authored sampled curves remain consumable as explicit polylines.
+ return {type:'polyline',vertices:c.points,closed:false}
+}
+export function evaluateCurve(def:CurveDefinition,t:number):V{
+ t=normalizedParameter(t);const points=pathVertices(def);
+ if(def.type==='line')return mix(def.start,def.end,t);
+ let remaining=pathLength(points)*t;
+ for(let i=1;i<points.length;i++){const distance=length(sub(points[i],points[i-1]));if(remaining<=distance||i===points.length-1)return mix(points[i-1],points[i],distance>curveTolerance?Math.min(1,remaining/distance):0);remaining-=distance}
+ return copyPoint(points[0])
+}
+export function tessellateCurve(def:CurveDefinition):V[]{return pathVertices(def).map(copyPoint)}
+export function definedCurve(def:CurveDefinition,method:string=def.type):Curve{
+ const points=tessellateCurve(def);
+ if(points.length<2||points.slice(1).some((p,i)=>length(sub(p,points[i]))<=curveTolerance))throw Error('Curve contains a zero-length segment');
+ return {kind:'curve',definition:def,points,geometry:[{type:'line',points}],properties:{method,length:pathLength(points)}}
+}
+export const line=(a:Point,b:Point):Curve=>definedCurve({type:'line',start:copyPoint(a.p),end:copyPoint(b.p)});
+export function polyline(points:Point[],closure:'open'|'closed'='open'):Curve{
+ if(!Array.isArray(points)||!['open','closed'].includes(closure)||points.length<(closure==='closed'?3:2))throw Error('Provide at least two ordered points (three for a closed polyline)');
+ const vertices=points.map(p=>copyPoint(p.p));
+ if(closure==='closed'&&length(sub(vertices[0],vertices.at(-1)!))<=curveTolerance)throw Error('Closed polyline closes automatically; do not repeat its first point');
+ return definedCurve({type:'polyline',vertices,closed:closure==='closed'},'polyline '+closure)
+}
+export function chord(c:Curve):Curve{return line(point(...sample(c,0)),point(...sample(c,1)))}
+export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):CurveDefinition{
+ return def.type==='line'?{type:'line',start:transform(def.start),end:transform(def.end)}:{type:'polyline',vertices:def.vertices.map(transform),closed:def.closed}
+}
 export function rail(a:Point,b:Point,c:Point):Curve{
  return curve(Array.from({length:33},(_,i)=>{const t=i/32;return mix(mix(a.p,b.p,t),mix(b.p,c.p,t),t)}),'quadratic control points');
 }
@@ -87,10 +123,11 @@ export function intersection(a:Plane,b:Plane):Curve{
   if(Math.abs(s)<1e-10){if(Math.abs(b0)>bound+1e-9)throw Error('No segment in bounded planes');continue}
   const t1=(-bound-b0)/s,t2=(bound-b0)/s;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));
  }
- if(!(hi-lo>1e-8))throw Error('No segment in bounded planes');return curve([add(p,mul(dir,lo)),add(p,mul(dir,hi))],'intersection');
+ if(!(hi-lo>1e-8))throw Error('No segment in bounded planes');return definedCurve({type:'line',start:add(p,mul(dir,lo)),end:add(p,mul(dir,hi))},'intersection');
 }
 export function sample(c:Curve,t:number):V{
- const at=Math.max(0,Math.min(1,t))*(c.points.length-1),i=Math.min(c.points.length-2,Math.floor(at));
+ if(c.definition)return evaluateCurve(c.definition,t);
+ const at=normalizedParameter(t)*(c.points.length-1),i=Math.min(c.points.length-2,Math.floor(at));
  return mix(c.points[i],c.points[i+1],at-i);
 }
 export const onLoft=(s:Loft,u:number,v:number):V=>mix(sample(s.lower,u),sample(s.upper,u),v);

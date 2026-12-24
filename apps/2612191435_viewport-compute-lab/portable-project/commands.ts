@@ -1,10 +1,15 @@
-import {point,line,rail,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
-export {point,line,rail,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
+import {point,line,rail,polyline,chord,mapCurveDefinition,definedCurve,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+export {point,line,rail,polyline,chord,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
-type Vector=Value&{kind:'vector';p:V};
+export type Vector=Value&{kind:'vector';p:V};
 export function vector(x:number,y:number,z:number):Vector{
  const p:V=[x,y,z];if(!p.every(Number.isFinite)||length(p)<1e-8)throw Error('Direction must be nonzero');
  return {kind:'vector',p,geometry:[{type:'line',points:[[0,0,0],p]}],properties:{x,y,z}};
+}
+export function lineToVector(c:Curve):Vector{
+ const def=c.definition;
+ if(def?.type!=='line')throw Error('Choose an exact straight segment; use Chord explicitly for a bent curve');
+ return vector(...sub(def.end,def.start))
 }
 export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
  if(!Number.isFinite(distance)||distance<=0)throw Error('Positive length required');
@@ -81,6 +86,7 @@ const num=(label:string,value=0):Port=>({label,kind:'number',default:value});
 const str=(label:string,value:string,options?:string[]):Port=>({label,kind:'string',default:value,options});
 export const extraGeometryCommands:Command[]=[
  {name:'vector',icon:'ArrowUpRight',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
+ {name:'lineToVector',icon:'ArrowUpRight',label:'Line to vector',category:'Geometry',ports:[ref('Line','curve')]},
  {name:'vectorLine',icon:'ArrowRight',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
  {name:'subdivide',icon:'Grid2X2',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
  {name:'subdivideSurfaces',icon:'LayoutGrid',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
@@ -94,6 +100,8 @@ export type {GuideGrid,Edge};
 export const geometryCommands:Command[]=[
  {name:'point',icon:'CircleDot',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
  {name:'line',icon:'Minus',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
+ {name:'polyline',icon:'Spline',label:'Polyline',category:'Geometry',ports:[{label:'Ordered points',kind:'objects',accept:['point'],default:[]},str('Closure','open',['open','closed'])]},
+ {name:'chord',icon:'Minus',label:'Chord of curve',category:'Geometry',ports:[ref('Curve','curve')]},
  {name:'rail',icon:'Spline',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control',mode:'point',argument:1},{label:'Move end',mode:'point',argument:2}]},
  {name:'planeFromPoints',icon:'Frame',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
  {name:'plane',icon:'Square',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
@@ -257,6 +265,7 @@ function scaledProperties(p:Record<string,unknown>|undefined,s:number){
 }
 function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
 function mapMember(v:Member,m:Mapping):Member{
+ if(v.kind==='curve')return {...v,...mapValue(v,m)} as Member;
  const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
  if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,corners:cell.corners.map(m.point) as Quad,normal:unit(m.direction(cell.normal))} as Cell}
  return result;
@@ -266,7 +275,7 @@ function mapValue(v:Value,m:Mapping):Value{
  if(!geometryKinds.includes(v.kind)&&!v.geometry?.length&&!v.members?.length)throw Error('Choose geometric results.');
  if(v.kind==='point'){const p=v as Point;return {...v,...point(...m.point(p.p))}}
  if(v.kind==='vector'){const p=v as Vector;return vector(...m.direction(p.p))}
- if(v.kind==='curve'){const c=v as Curve;return {...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
+ if(v.kind==='curve'){const c=v as Curve;return c.definition?{...c,...definedCurve(mapCurveDefinition(c.definition,m.point)),properties:scaledProperties(c.properties,m.scale)} as Curve:{...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
  if(v.kind==='plane'){const p=v as Plane;return framedPlane(frame(m.point(p.p),m.direction(p.frame.x),m.direction(p.frame.y)),p.width*m.scale,p.height*m.scale)}
  if(v.kind==='surface'){const s=v as Loft;return loft(mapValue(s.lower,m) as Curve,mapValue(s.upper,m) as Curve)}
  const mapped:Value={...v,geometry:mapPrimitives(v.geometry,m),members:v.members?.map(x=>mapMember(x,m)),properties:scaledProperties(v.properties,m.scale)};
