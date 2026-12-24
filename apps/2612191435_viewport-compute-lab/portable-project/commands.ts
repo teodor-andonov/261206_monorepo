@@ -441,3 +441,45 @@ export function adaptiveModules(assignments:Selection,field:Field,width:number,o
 export const adaptiveCommands:Command[]=[
  {name:'adaptiveModules',icon:'Blocks',label:'Adaptive façade modules',category:'Project recipes',ports:[ref('Assignments','faceSet'),ref('Depth field','field'),num('Frame width',.045),{label:'Depth overrides (mm)',kind:'json',default:{}}],memberOverride:{argument:3,property:'depthMm',label:'Depth override (mm)'}}
 ];
+// Architectural examples are ordinary project recipes. No global registry or mutation.
+type Level=Value&{kind:'level';name:string;elevation:number};
+type WallType=Value&{kind:'wallType';name:string;thickness:number};
+type WallHost=Value&{kind:'wallHost';name:string;baseline:Curve;base:Level;top:Level;wallType:WallType;frame:Frame;length:number;height:number};
+const named=(value:string,label:string)=>{if(typeof value!=='string'||!value.trim())throw Error(label+' must have a name');return value.trim()};
+const dimension=(value:number,label:string)=>{if(!Number.isFinite(value)||value<=curveTolerance)throw Error(label+' must be positive');return value};
+export function level(name:string,elevation:number):Level{
+ if(!Number.isFinite(elevation))throw Error('Use a finite level elevation in metres');
+ const label=named(name,'Level');return {kind:'level',name:label,elevation,properties:{name:label,elevationM:elevation}};
+}
+export function wallType(name:string,thickness:number):WallType{
+ const label=named(name,'Wall type');dimension(thickness,'Wall thickness');
+ return {kind:'wallType',name:label,thickness,properties:{name:label,thicknessM:thickness}};
+}
+export function wallHost(name:string,baseline:Curve,base:Level,top:Level,type:WallType):WallHost{
+ const label=named(name,'Host'),def=curveDefinition(baseline);
+ if(def.type!=='line')throw Error('Wall host requires an exact straight baseline');
+ const delta=sub(def.end,def.start);
+ if(Math.abs(delta[2])>curveTolerance)throw Error('Wall baseline must be horizontal');
+ const lengthM=dimension(Math.hypot(delta[0],delta[1]),'Wall axis length');
+ const height=dimension(top.elevation-base.elevation,'Wall height (top minus base)');
+ dimension(type.thickness,'Wall thickness');
+ const x:V=[delta[0]/lengthM,delta[1]/lengthM,0],z:V=[0,0,1],y=cross(z,x),origin:V=[def.start[0],def.start[1],base.elevation];
+ return {kind:'wallHost',name:label,baseline,base,top,wallType:type,frame:{origin,x,y,z},length:lengthM,height,
+  properties:{name:label,type:type.name,base:base.name,top:top.name,baseM:base.elevation,topM:top.elevation,lengthM,heightM:height,thicknessM:type.thickness,station:'metres from baseline start',axisX:x,normalY:y,origin,units:'m'}};
+}
+const wallPoint=(host:WallHost,station:number,lateral:number,height:number):V=>add(host.frame.origin,add(mul(host.frame.x,station),add(mul(host.frame.y,lateral),mul(host.frame.z,height))));
+function wallPrism(host:WallHost,s0:number,s1:number,h0:number,h1:number,l0:number,l1:number):{geometry:Primitive[];volumeM3:number}{
+ const profile=polyline([wallPoint(host,s0,l0,h0),wallPoint(host,s1,l0,h0),wallPoint(host,s1,l1,h0),wallPoint(host,s0,l1,h0)].map(p=>point(...p)),'closed');
+ const solid=closedExtrusion(profile,mul(host.frame.z,h1-h0));
+ return {geometry:[...solid.side.geometry??[],...solid.startCap.geometry??[],...solid.endCap.geometry??[]],volumeM3:solid.volumeM3};
+}
+export function wallBody(host:WallHost):Value{
+ const thickness=host.wallType.thickness,body=wallPrism(host,0,host.length,0,host.height,-thickness/2,thickness/2);
+ return {kind:'wall',geometry:body.geometry,properties:{host:host.name,type:host.wallType.name,lengthM:host.length,heightM:host.height,thicknessM:thickness,grossVolumeM3:host.length*host.height*thickness,openingVolumeM3:0,netVolumeM3:host.length*host.height*thickness,method:'closed planar extrusion'}};
+}
+export const architecturalCommands:Command[]=[
+ {name:'level',label:'Level',category:'Architecture',icon:'Minus',ports:[str('Name','Level'),num('Elevation (m)',0)]},
+ {name:'wallType',label:'Wall type',category:'Architecture',icon:'Box',ports:[str('Name','Wall 200'),num('Thickness (m)',.2)]},
+ {name:'wallHost',label:'Straight wall host',category:'Architecture',icon:'PanelTop',ports:[str('Name','Bay'),ref('Baseline','curve'),ref('Base level','level'),ref('Top level','level'),ref('Type','wallType')]},
+ {name:'wallBody',label:'Wall body',category:'Architecture',icon:'Box',ports:[ref('Host','wallHost')]}
+];
