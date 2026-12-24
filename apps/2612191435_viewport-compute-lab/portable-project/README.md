@@ -25,3 +25,26 @@ Node: npm install --no-save typescript@6.0.3 (optional for publication only), th
 
 ## SVG and PNG drawings
 Publish named Views and Pages through the same physical millimetre drawing list used for saved-view projections. A4 landscape is the default sheet, views default to 160 × 100 mm; change size in the source page/view constructor. The example façade sheets use A3. Source-defined cameras, visibility, colors, analysis legend, normalized placements and actual schedule rows are used; model editing/selection overlays are excluded. Table numeric display rounds to three decimals; CSV retains full values; unresolved and overflowing placements fail with a named diagnostic. SVG embeds the bundled Noto Sans font (SIL OFL; upstream https://github.com/notofonts/noto-fonts, SHA-256 B85C38ECEA8A7CFB39C24E395A4007474FA5A4FC864F6EE33309EB4948D232D5). PNG uses the same drawing list, resvg WASM 2.6.2, font and explicit DPI (36–600, maximum 8192px / 32M pixels) with PNG physical-resolution metadata. Ordinary runner still requires no installation; Node publish SVG/PNG uses npm install --no-save typescript@6.0.3 @resvg/resvg-wasm@2.6.2. Request example: {"name":"facade","occurrences":[],"tables":[],"views":["facadeAnalysis"],"pages":["facadeSheet"],"formats":["svg","png"],"dpi":150}. Sampled/depth-sorted geometry is not exact hidden-line output.
+
+## Publish a complete output set (v0.14.0)
+The Publish dialog can write JSON geometry/provenance, named schedule CSVs, chosen SVG/PNG views/sheets, a single multipage vector PDF, selected Rhino 3DM and a report in one operation. The PDF honors each source-owned physical sheet size, uses vector paths and embedded Noto Sans text (no raster images for supported drawing marks), and fails explicitly on unsupported font glyphs. The report contains the source revision, request, per-drawing dimensions/diagnostics, PDF text/vector/raster counts and Rhino fidelity/native GUID mappings. Use 3DM native-only or explicitly allow faceted/polyline fallback; original project and reference files are not output destinations. Rhino native GUIDs are assigned by the codec; logical occurrence IDs remain stable.
+
+For all formats, in the exported ordinary project folder:
+```sh
+npm install --no-save typescript@6.0.3 @resvg/resvg-wasm@2.6.2 pdf-lib@1.17.1 @pdf-lib/fontkit@1.1.1 rhino3dm@8.35.0
+node publish.ts request.json exports
+```
+Only TypeScript is needed for JSON/CSV/SVG, add resvg for PNG, pdf-lib + fontkit for PDF, rhino3dm for 3DM or Rhino-reference source. Example request.json:
+```json
+{
+  "name": "architecture",
+  "occurrences": [{"binding":"bay","path":["wall"]},{"binding":"returnWall","path":[]},{"binding":"lower","path":[]}],
+  "tables": ["baySchedule","assessment"],
+  "views": [],
+  "pages": ["buildingSheet","facadeSheet"],
+  "formats": ["json","csv","svg","png","pdf","3dm"],
+  "dpi": 150,
+  "rhinoFidelity": "native-or-tessellated"
+}
+```
+Choose a new output name or destination for each publication; collisions are refused before writing. The source SHA-256 digest covers TypeScript and binary assets, not generated outputs. Model numeric data is full precision and may differ in the last floating-point digits between JS engines; acceptance compares it at 1e-10 relative tolerance. Saved drawing coordinates and displayed values are deterministic; SVG, PNG and vector PDF bytes matched browser/Node in the representative tested workflow. Native Rhino GUIDs vary, but the report and User Text preserve logical identity. Project-defined commands, actual typed results and named views/pages are the source of truth; publishing is not a second document model.

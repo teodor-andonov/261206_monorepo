@@ -51,3 +51,5 @@ Create a folder with **Save project**; **Export project** copies the current exe
 ## Automated verification
 
 In the app workspace, run `npm test`, `npm run build`, start Vite on port 4383, and execute `node test/cold-start-browser.mjs`. The browser test builds the geometry and guide tables via the UI; source edits are limited to the explicit custom function/descriptor exercise. It uses real File System Access handles in Chromium's origin-private storage to exercise save/export/open, copies the exported files into a temporary folder and independently runs Node. Screenshots are written to the OS temp folder as `bobi-191-*.png`.
+
+Rechecked at v0.14.0 after Rhino exchange and publication integration: full cold-start browser workflow passed with 24 cells, 24 field panels, 24 schedule rows and total depth 4800 mm, real folder save/export and independent Node run. Additional integrated building, ordered command session, point-placement, handle/navigation, source-revision, Rhino and named-publication browser workflows passed.

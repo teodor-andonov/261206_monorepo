@@ -1,3 +1,5 @@
+import publish_pdf from '../portable-project/publish-pdf.ts?raw';
+import publish_set from '../portable-project/publish-set.ts?raw';
 import publish_drawings from '../portable-project/publish-drawings.ts?raw';
 import drawing from '../portable-project/drawing.ts?raw';
 import portable_page from '../portable-project/portable-page.ts?raw';
@@ -23,7 +25,7 @@ import run from '../portable-project/run.ts?raw';
 import pkg from '../portable-project/package.json?raw';
 import readme from '../portable-project/README.md?raw';
 import type {Files,ProjectFiles} from './portable-eval.ts';
-export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec,'load-project.ts':loadProject,'rhino-export.ts':rhinoExport,'portable-source.ts':portable_source,'data-references.ts':data_references,'compute-graph.ts':compute_graph,'visibility.ts':visibility,'occurrence.ts':occurrence,'publication-model.ts':publication_model,'publish-data.ts':publish_data,'publish.ts':publish,'assets/NotoSans-LICENSE.md':fontLicense,'portable-page.ts':portable_page,'drawing.ts':drawing,'publish-drawings.ts':publish_drawings,'export-3dm.ts':export3dm}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
+export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec,'load-project.ts':loadProject,'rhino-export.ts':rhinoExport,'portable-source.ts':portable_source,'data-references.ts':data_references,'compute-graph.ts':compute_graph,'visibility.ts':visibility,'occurrence.ts':occurrence,'publication-model.ts':publication_model,'publish-data.ts':publish_data,'publish.ts':publish,'assets/NotoSans-LICENSE.md':fontLicense,'portable-page.ts':portable_page,'drawing.ts':drawing,'publish-drawings.ts':publish_drawings,'publish-set.ts':publish_set,'publish-pdf.ts':publish_pdf,'export-3dm.ts':export3dm}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
 
 
 export const starterProjectFiles:ProjectFiles={...starterFiles,'assets/NotoSans-Regular.ttf':new Uint8Array(await (await fetch(fontURL)).arrayBuffer())};

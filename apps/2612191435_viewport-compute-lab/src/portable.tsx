@@ -1,6 +1,5 @@
-import {publishDrawings} from '../portable-project/publish-drawings.ts';
+import {publishSet} from '../portable-project/publish-set.ts';
 import {browserPng} from './publication-raster.ts';
-import {publishData} from '../portable-project/publish-data.ts';
 import {showPublishDialog} from './ui/publish-dialog.tsx';
 import {importPayload,type RhinoMember} from '../portable-project/rhino-reference.ts';
 import {decodeAssets,browserRhino} from './rhino-browser.ts';
@@ -766,7 +765,7 @@ async function publishSelected(){
  const choose=folderPicker();if(!choose)return;
  busy=true;try{
   const destination=await choose({mode:'readwrite'});requireCurrent(submitted);
-  const artifacts=[...await publishData(model,submitted.files,request),...await publishDrawings(model,submitted.files,request,browserPng)];requireCurrent(submitted);if(!artifacts.length)throw Error('No requested artifacts');
+  const artifacts=await publishSet(model,submitted.files,request,{png:browserPng,rhino:browserRhino});requireCurrent(submitted);if(!artifacts.length)throw Error('No requested artifacts');
   const dir=await destination.getDirectoryHandle('exports',{create:true});
   for(const artifact of artifacts){try{await dir.getFileHandle(artifact.name);throw Error('Output already exists: '+artifact.name)}catch(e){if(!(e instanceof DOMException&&e.name==='NotFoundError'))throw e}}
   requireCurrent(submitted);
