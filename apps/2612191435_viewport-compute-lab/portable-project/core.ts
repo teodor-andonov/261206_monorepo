@@ -1,7 +1,7 @@
 // Small, browser-independent computational runtime. No DOM or app imports.
 export type V = [number, number, number];
 export type Quad = [V,V,V,V];
-export type Primitive = {type:'point'|'line'|'quad';points:V[];color?:number;opacity?:number};
+export type Primitive = {type:'point'|'line'|'triangle'|'quad';points:V[];color?:number;opacity?:number};
 export type Member = {access?:string|number;id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
 export type Value = {kind:string;geometry?:Primitive[];properties?:Record<string,unknown>;members?:Member[]};
 // Keys are arrays of explicit local identifiers; a slash inside an ID is not a hierarchy separator.
@@ -31,15 +31,30 @@ export function hasGeometry(v:Value|Member):boolean{
  return !!v.geometry?.length||!!v.members?.some(hasGeometry);
 }
 export type Point = Value & {kind:'point';p:V};
-export type Curve = Value & {kind:'curve';points:V[]};
+export type CurveDefinition =
+ | {readonly type:'line';readonly start:V;readonly end:V}
+ | {readonly type:'polyline';readonly vertices:readonly V[];readonly closed:boolean}
+ | {readonly type:'bezier';readonly controls:readonly V[]}
+ | {readonly type:'spline';readonly fit:readonly V[]}
+ | {readonly type:'arc';readonly origin:V;readonly x:V;readonly y:V;readonly radius:number;readonly start:number;readonly sweep:number};
+export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition};
+export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
-export type Loft = Value & {kind:'surface';lower:Curve;upper:Curve};
+export type SurfaceDefinition=
+ | {readonly type:'plane';readonly frame:Frame;readonly width:number;readonly height:number}
+ | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]}
+ | {readonly type:'coons';readonly bottom:CurveDefinition;readonly right:CurveDefinition;readonly top:CurveDefinition;readonly left:CurveDefinition}
+ | {readonly type:'extrusion';readonly profile:CurveDefinition;readonly displacement:V};
+export type Surface=Value&{kind:'surface';definition?:SurfaceDefinition};
+export type Loft=Surface&{lower:Curve;upper:Curve;sections?:Curve[]};
+export type SurfaceInput=Surface|Plane;
 export type Guide={id:string;at:number};
-export type Cell=Member&{corners:Quad;normal:V};
+export type Cell=Member&{corners:Quad;normal:V;faceNormal?:V;surfacePoint?:V;surfaceFrame?:Frame;uv?:{u0:number;u1:number;v0:number;v1:number}};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
-export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object};
-export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:'point'|'vector'|'length';argument:number}[]};
+export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object;ordered?:boolean;repeat?:boolean;minItems?:number};
+export type HandleMode='point'|'vector'|'length'|'radius'|'planeWidth'|'planeHeight'|'frameOffsetX'|'frameOffsetY';
+export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:HandleMode;argument:number}[];inputHandles?:{argument:number;value:string;modes?:HandleMode[]};replaceDisplayArgument?:number;orderedHandles?:{argument:number;label:string}};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
 export const mul=(a:V,s:number):V=>a.map(n=>n*s) as V;
@@ -53,14 +68,128 @@ export function point(x:number,y:number,z:number):Point{
  if(![x,y,z].every(Number.isFinite))throw Error('Invalid point');
  const p:V=[x,y,z];return {kind:'point',p,geometry:[{type:'point',points:[p]}],properties:{x,y,z}};
 }
-function curve(points:V[],method:string):Curve{
- if(length(sub(points[0],points.at(-1)!))<1e-8)throw Error('Curve endpoints coincide');
- return {kind:'curve',points,geometry:[{type:'line',points}],properties:{method,length:points.slice(1).reduce((s,p,i)=>s+length(sub(p,points[i])),0)}};
+const copyPoint=(p:V):V=>{if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))throw Error('Expected finite XYZ point');return [...p]};
+type PathDefinition=Extract<CurveDefinition,{type:'line'|'polyline'}>;
+function pathVertices(def:PathDefinition):V[]{return def.type==='line'?[def.start,def.end]:[...def.vertices,...(def.closed?[def.vertices[0]]:[])]}
+function pathLength(points:V[]){return points.slice(1).reduce((sum,p,i)=>sum+length(sub(p,points[i])),0)}
+export function normalizedParameter(t:number){if(!Number.isFinite(t)||t< -1e-9||t>1+1e-9)throw Error('Curve parameter must lie in [0, 1]');return Math.max(0,Math.min(1,t))}
+export function curveDefinition(c:Curve):CurveDefinition{
+ if(c.definition)return c.definition;
+ // Old project-authored sampled curves remain consumable as explicit polylines.
+ const vertices=c.points?.map(copyPoint);if(!vertices||vertices.length<2||vertices.slice(1).some((p,i)=>length(sub(p,vertices[i]))<=curveTolerance))throw Error('Expected curve definition or valid legacy polyline');
+ return {type:'polyline',vertices,closed:false}
 }
-export const line=(a:Point,b:Point):Curve=>curve([a.p,b.p],'line');
-export function rail(a:Point,b:Point,c:Point):Curve{
- return curve(Array.from({length:33},(_,i)=>{const t=i/32;return mix(mix(a.p,b.p,t),mix(b.p,c.p,t),t)}),'quadratic control points');
+function casteljau(points:readonly V[],t:number):V{
+ let work=points.map(copyPoint);while(work.length>1)work=work.slice(1).map((p,i)=>mix(work[i],p,t));return work[0]
 }
+function splineSegment(fit:readonly V[],t:number){
+ const n=fit.length-1,at=t*n,i=Math.min(n-1,Math.floor(at)),u=at-i;
+ const p=fit[i],q=fit[i+1],m=i===0?sub(q,p):mul(sub(q,fit[i-1]),.5),k=i+1===n?sub(q,p):mul(sub(fit[i+2],p),.5);
+ return {n,u,p,q,m,k}
+}
+function pathSegment(points:V[],t:number){
+ const total=pathLength(points),distance=total*t;let previous=0;
+ for(let i=1;i<points.length;i++){const segment=length(sub(points[i],points[i-1]));if(distance<=previous+segment||i===points.length-1)return {a:points[i-1],b:points[i],u:Math.max(0,Math.min(1,(distance-previous)/segment)),total,i};previous+=segment}
+ throw Error('Empty curve')
+}
+export function evaluateCurve(def:CurveDefinition,t:number):V{
+ t=normalizedParameter(t);
+ if(def.type==='line')return mix(def.start,def.end,t);
+ if(def.type==='polyline'){const {a,b,u}=pathSegment(pathVertices(def),t);return mix(a,b,u)}
+ if(def.type==='bezier')return casteljau(def.controls,t);
+ if(def.type==='arc'){const a=def.start+t*def.sweep;return add(def.origin,add(mul(def.x,def.radius*Math.cos(a)),mul(def.y,def.radius*Math.sin(a))))}
+ const {u,p,q,m,k}=splineSegment(def.fit,t),u2=u*u,u3=u2*u;
+ return add(add(mul(p,2*u3-3*u2+1),mul(m,u3-2*u2+u)),add(mul(q,-2*u3+3*u2),mul(k,u3-u2)))
+}
+// Derivative with respect to normalized parameter, not unit displacement.
+// Polyline corners/seams deliberately do not invent a single tangent.
+export function curveDerivative(def:CurveDefinition,t:number):V|undefined{
+ t=normalizedParameter(t);
+ if(def.type==='line')return sub(def.end,def.start);
+ if(def.type==='polyline'){
+  if(def.closed&&(t===0||t===1))return;
+  const points=pathVertices(def),{a,b,u,total,i}=pathSegment(points,t);
+  if((u<=1e-9&&i>1)||(u>=1-1e-9&&i<points.length-1))return;
+  return mul(unit(sub(b,a)),total)
+ }
+ if(def.type==='bezier')return casteljau(def.controls.slice(1).map((p,i)=>mul(sub(p,def.controls[i]),def.controls.length-1)),t);
+ if(def.type==='arc'){const a=def.start+t*def.sweep;return mul(add(mul(def.x,-Math.sin(a)),mul(def.y,Math.cos(a))),def.radius*def.sweep)}
+ const {n,u,p,q,m,k}=splineSegment(def.fit,t),u2=u*u;
+ return mul(add(add(mul(p,6*u2-6*u),mul(m,3*u2-4*u+1)),add(mul(q,-6*u2+6*u),mul(k,3*u2-2*u))),n)
+}
+export const curveLengthTolerance=1e-6;
+export function curveLength(def:CurveDefinition,tolerance=curveLengthTolerance):number{
+ if(!Number.isFinite(tolerance)||tolerance<=0)throw Error('Length tolerance must be positive');
+ if(def.type==='line'||def.type==='polyline')return pathLength(pathVertices(def));
+ if(def.type==='arc')return def.radius*Math.abs(def.sweep);
+ const speed=(t:number)=>length(curveDerivative(def,t)!);
+ const integrate=(a:number,b:number,fa:number,fm:number,fb:number,whole:number,tol:number,depth:number):number=>{
+  const m=(a+b)/2,l=(a+m)/2,r=(m+b)/2,fl=speed(l),fr=speed(r);
+  const left=(m-a)*(fa+4*fl+fm)/6,right=(b-m)*(fm+4*fr+fb)/6,delta=left+right-whole;
+  if(depth===0||Math.abs(delta)<=15*tol)return left+right+delta/15;
+  return integrate(a,m,fa,fl,fm,left,tol/2,depth-1)+integrate(m,b,fm,fr,fb,right,tol/2,depth-1)
+ };
+ const intervals=def.type==='spline'?def.fit.length-1:1;let sum=0;
+ for(let i=0;i<intervals;i++){const a=i/intervals,b=(i+1)/intervals,fa=speed(a),fm=speed((a+b)/2),fb=speed(b);sum+=integrate(a,b,fa,fm,fb,(b-a)*(fa+4*fm+fb)/6,tolerance/intervals,18)}
+ return sum
+}
+export type CurvePreviewQuality={tolerance?:number;maxSegments?:number};
+export function tessellateCurve(def:CurveDefinition,quality:CurvePreviewQuality={}):V[]{
+ if(def.type==='line'||def.type==='polyline')return pathVertices(def).map(copyPoint);
+ const tolerance=quality.tolerance??.002,maxSegments=quality.maxSegments??512;
+ if(!Number.isFinite(tolerance)||tolerance<=0||!Number.isInteger(maxSegments)||maxSegments<4||maxSegments>4096)throw Error('Use positive preview tolerance and 4-4096 maximum segments');
+ // Refine a uniform preview until chord error at quarter/midpoint samples is small or cap is reached.
+ let n=Math.min(maxSegments,def.type==='spline'?Math.max(16,4*(def.fit.length-1)):16);
+ for(;;){
+  const points=Array.from({length:n+1},(_,i)=>evaluateCurve(def,i/n));
+  if(n>=maxSegments||points.slice(1).every((p,i)=>[.25,.5,.75].every(t=>length(sub(evaluateCurve(def,(i+t)/n),mix(points[i],p,t)))<=tolerance)))return points;
+  n=Math.min(maxSegments,n*2)
+ }
+}
+export function definedCurve(def:CurveDefinition,method:string=def.type,quality:CurvePreviewQuality={}):Curve{
+ const points=tessellateCurve(def,quality),distance=curveLength(def);
+ if(points.length<2||distance<=curveTolerance||((def.type==='line'||def.type==='polyline')&&points.slice(1).some((p,i)=>length(sub(p,points[i]))<=curveTolerance)))throw Error('Curve contains a zero-length segment');
+ return {kind:'curve',definition:def,points,geometry:[{type:'line',points}],properties:{method,length:distance}}
+}
+export const line=(a:Point,b:Point):Curve=>definedCurve({type:'line',start:copyPoint(a.p),end:copyPoint(b.p)});
+export function polyline(points:Point[],closure:'open'|'closed'='open'):Curve{
+ if(!Array.isArray(points)||!['open','closed'].includes(closure)||points.length<(closure==='closed'?3:2))throw Error('Provide at least two ordered points (three for a closed polyline)');
+ const vertices=points.map(p=>copyPoint(p.p));
+ if(closure==='closed'&&length(sub(vertices[0],vertices.at(-1)!))<=curveTolerance)throw Error('Closed polyline closes automatically; do not repeat its first point');
+ return definedCurve({type:'polyline',vertices,closed:closure==='closed'},'polyline '+closure)
+}
+export function chord(c:Curve):Curve{return line(point(...sample(c,0)),point(...sample(c,1)))}
+export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):CurveDefinition{
+ if(def.type==='line')return {type:'line',start:transform(def.start),end:transform(def.end)};
+ if(def.type==='polyline')return {...def,vertices:def.vertices.map(transform)};
+ if(def.type==='bezier')return {...def,controls:def.controls.map(transform)};
+ if(def.type==='spline')return {...def,fit:def.fit.map(transform)};
+ const origin=transform(def.origin),x=sub(transform(add(def.origin,def.x)),origin),y=sub(transform(add(def.origin,def.y)),origin);
+ return {...def,origin,x:unit(x),y:unit(y),radius:def.radius*length(x)}
+}
+export function reverseCurve(c:Curve):Curve{
+ const def=curveDefinition(c);
+ if(def.type==='line')return definedCurve({type:'line',start:copyPoint(def.end),end:copyPoint(def.start)},'reversed line');
+ if(def.type==='polyline'){const vertices=def.closed?[def.vertices[0],...def.vertices.slice(1).reverse()]:[...def.vertices].reverse();return definedCurve({...def,vertices},'reversed polyline')}
+ if(def.type==='bezier')return definedCurve({...def,controls:[...def.controls].reverse()},'reversed Bézier');
+ if(def.type==='spline')return definedCurve({...def,fit:[...def.fit].reverse()},'reversed spline');
+ return definedCurve({...def,start:def.start+def.sweep,sweep:-def.sweep},'reversed arc')
+}
+function checkedControls(points:Point[],minimum:number){
+ if(!Array.isArray(points)||points.length<minimum)throw Error('Not enough curve points');
+ const p=points.map(x=>copyPoint(x.p));
+ if(p.slice(1).some((q,i)=>length(sub(q,p[i]))<=curveTolerance)||length(sub(p[0],p.at(-1)!))<=curveTolerance)throw Error('Curve control/fit points must not coincide consecutively or at endpoints');
+ return p
+}
+export function rail(a:Point,b:Point,c:Point):Curve{return definedCurve({type:'bezier',controls:checkedControls([a,b,c],3)},'quadratic control points')}
+export function cubicBezier(a:Point,b:Point,c:Point,d:Point):Curve{return definedCurve({type:'bezier',controls:checkedControls([a,b,c,d],4)},'cubic control points')}
+export function interpolateSpline(fit:Point[]):Curve{return definedCurve({type:'spline',fit:checkedControls(fit,3)},'through-point cubic spline')}
+export function arc(basis:Plane,radius:number,startDegrees:number,sweepDegrees:number):Curve{
+ if(!Number.isFinite(radius)||radius<=curveTolerance||![startDegrees,sweepDegrees].every(Number.isFinite)||Math.abs(sweepDegrees)<=1e-8||Math.abs(sweepDegrees)>360)throw Error('Use positive radius and nonzero sweep up to 360 degrees');
+ return definedCurve({type:'arc',origin:copyPoint(basis.p),x:copyPoint(basis.frame.x),y:copyPoint(basis.frame.y),radius,start:startDegrees*Math.PI/180,sweep:sweepDegrees*Math.PI/180},'analytic arc')
+}
+export function circle(basis:Plane,radius:number):Curve{return arc(basis,radius,0,360)}
+
 const axes={XY:[[1,0,0],[0,1,0]],XZ:[[1,0,0],[0,0,1]],YZ:[[0,1,0],[0,0,1]]} as const;
 export function frame(origin:V,x:V,y:V):Frame{
  const u=unit(x),z=unit(cross(u,y));return {origin,x:u,y:cross(z,u),z};
@@ -87,25 +216,185 @@ export function intersection(a:Plane,b:Plane):Curve{
   if(Math.abs(s)<1e-10){if(Math.abs(b0)>bound+1e-9)throw Error('No segment in bounded planes');continue}
   const t1=(-bound-b0)/s,t2=(bound-b0)/s;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));
  }
- if(!(hi-lo>1e-8))throw Error('No segment in bounded planes');return curve([add(p,mul(dir,lo)),add(p,mul(dir,hi))],'intersection');
+ if(!(hi-lo>1e-8))throw Error('No segment in bounded planes');return definedCurve({type:'line',start:add(p,mul(dir,lo)),end:add(p,mul(dir,hi))},'intersection');
 }
-export function sample(c:Curve,t:number):V{
- const at=Math.max(0,Math.min(1,t))*(c.points.length-1),i=Math.min(c.points.length-2,Math.floor(at));
- return mix(c.points[i],c.points[i+1],at-i);
+export function sample(c:Curve,t:number):V{return evaluateCurve(curveDefinition(c),t)}
+export function surfaceDefinition(value:SurfaceInput):SurfaceDefinition{
+ if(value.kind==='plane')return {type:'plane',frame:value.frame,width:value.width,height:value.height};
+ if(value.definition)return value.definition;
+ const legacy=value as Loft;
+ if(!legacy.lower||!legacy.upper)throw Error('Expected a mathematical surface definition');
+ return {type:'loft',sections:[curveDefinition(legacy.lower),curveDefinition(legacy.upper)],stations:[0,1]}
 }
-export const onLoft=(s:Loft,u:number,v:number):V=>mix(sample(s.lower,u),sample(s.upper,u),v);
-export function loft(lower:Curve,upper:Curve):Loft{
- const s:Loft={kind:'surface',lower,upper,geometry:[]};
- s.geometry=Array.from({length:32},(_,i)=>({type:'quad',points:[onLoft(s,i/32,0),onLoft(s,(i+1)/32,0),onLoft(s,(i+1)/32,1),onLoft(s,i/32,1)],opacity:.25}));
- return s;
+function loftInterval(def:Extract<SurfaceDefinition,{type:'loft'}>,v:number){
+ const next=def.stations.findIndex(t=>t>v),i=next<0?def.stations.length-2:Math.max(0,next-1);
+ const span=def.stations[i+1]-def.stations[i];return {i,span,t:(v-def.stations[i])/span}
 }
-export function grid(surface:Loft,guides:Guide[]):Grid{
+export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
+ u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='plane')return add(def.frame.origin,add(mul(def.frame.x,(u-.5)*def.width),mul(def.frame.y,(v-.5)*def.height)));
+ if(def.type==='extrusion')return add(evaluateCurve(def.profile,u),mul(def.displacement,v));
+ if(def.type==='coons'){
+  const b=evaluateCurve(def.bottom,u),t=evaluateCurve(def.top,u),l=evaluateCurve(def.left,v),r=evaluateCurve(def.right,v);
+  const c0=mix(evaluateCurve(def.bottom,0),evaluateCurve(def.bottom,1),u),c1=mix(evaluateCurve(def.top,0),evaluateCurve(def.top,1),u);
+  return sub(add(mix(b,t,v),mix(l,r,u)),mix(c0,c1,v))
+ }
+ const {i,t}=loftInterval(def,v);return mix(evaluateCurve(def.sections[i],u),evaluateCurve(def.sections[i+1],u),t)
+}
+export type SurfacePartials={u?:V;v?:V;diagnostics:string[]};
+export function surfacePartials(def:SurfaceDefinition,u:number,v:number):SurfacePartials{
+ u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='plane')return {u:mul(def.frame.x,def.width),v:mul(def.frame.y,def.height),diagnostics:[]};
+ if(def.type==='extrusion'){
+  const du=curveDerivative(def.profile,u);return {u:du,v:def.displacement,diagnostics:du?[]:['U tangent undefined at profile corner or seam']}
+ }
+ if(def.type==='coons'){
+  const blend=(a:V|undefined,b:V|undefined,t:number)=>t<=1e-9?a:t>=1-1e-9?b:a&&b?mix(a,b,t):undefined;
+  const bu=blend(curveDerivative(def.bottom,u),curveDerivative(def.top,u),v),lv=blend(curveDerivative(def.left,v),curveDerivative(def.right,v),u);
+  const p00=evaluateCurve(def.bottom,0),p10=evaluateCurve(def.bottom,1),p01=evaluateCurve(def.top,0),p11=evaluateCurve(def.top,1);
+  const du=bu?sub(add(bu,sub(evaluateCurve(def.right,v),evaluateCurve(def.left,v))),mix(sub(p10,p00),sub(p11,p01),v)):undefined;
+  const dv=lv?sub(add(lv,sub(evaluateCurve(def.top,u),evaluateCurve(def.bottom,u))),mix(sub(p01,p00),sub(p11,p10),u)):undefined;
+  const diagnostics:string[]=[];if(!du)diagnostics.push('U tangent undefined at boundary curve corner');if(!dv)diagnostics.push('V tangent undefined at boundary curve corner');
+  return {u:du,v:dv,diagnostics}
+ }
+ const {i,t,span}=loftInterval(def,v),a=def.sections[i],b=def.sections[i+1],duA=curveDerivative(a,u),duB=curveDerivative(b,u);
+ const du=t<=1e-9?duA:t>=1-1e-9?duB:duA&&duB?mix(duA,duB,t):undefined;
+ const dv=mul(sub(evaluateCurve(b,u),evaluateCurve(a,u)),1/span),diagnostics:string[]=[];
+ if(!du)diagnostics.push('U tangent undefined at curve corner or seam');
+ if(v===0||v===1)diagnostics.push('V derivative one-sided at boundary');
+ else if(def.stations.slice(1,-1).some(s=>Math.abs(s-v)<=1e-9))diagnostics.push('V derivative one-sided at section station (C0)');
+ if(u===0||u===1)diagnostics.push('U derivative at boundary');
+ return {u:du,v:dv,diagnostics}
+}
+export type SurfacePreviewQuality={uSegments?:number;vSegments?:number};
+function curveBreaks(def:CurveDefinition):number[]{
+ if(def.type==='polyline'){const p=pathVertices(def),total=pathLength(p);let sum=0;return p.slice(1,-1).map((q,i)=>(sum+=length(sub(q,p[i])))/total)}
+ if(def.type==='spline')return def.fit.slice(1,-1).map((_,i)=>(i+1)/(def.fit.length-1));
+ return []
+}
+const orderedParameters=(values:number[])=>[...values].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-10);
+export function tessellateSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??(def.type==='coons'?16:1);
+ if(!Number.isInteger(nu)||nu<1||nu>128||!Number.isInteger(nv)||nv<1||nv>64)throw Error('Use U segments 1-128 and V subdivisions 1-64 per station interval');
+ const uCurves=def.type==='loft'?def.sections:def.type==='coons'?[def.bottom,def.top]:def.type==='extrusion'?[def.profile]:[];
+ const us=orderedParameters([...Array.from({length:nu+1},(_,i)=>i/nu),...uCurves.flatMap(curveBreaks)]);
+ const stations=def.type==='loft'?def.stations:def.type==='coons'?orderedParameters([0,1,...curveBreaks(def.left),...curveBreaks(def.right)]):[0,1],out:Primitive[]=[];
+ for(let k=1;k<stations.length;k++)for(let j=0;j<nv;j++){
+  const v0=stations[k-1]+(stations[k]-stations[k-1])*j/nv,v1=stations[k-1]+(stations[k]-stations[k-1])*(j+1)/nv;
+  for(let i=1;i<us.length;i++)out.push({type:'quad',points:[evaluateSurface(def,us[i-1],v0),evaluateSurface(def,us[i],v0),evaluateSurface(def,us[i],v1),evaluateSurface(def,us[i-1],v1)],opacity:.25})
+ }
+ return out
+}
+export function definedSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Surface{
+ return {kind:'surface',definition:def,geometry:tessellateSurface(def,quality),properties:{method:def.type,...(def.type==='loft'?{stations:[...def.stations],continuity:'piecewise linear in V (C0)'}:{})}}
+}
+export const onLoft=(s:SurfaceInput,u:number,v:number):V=>evaluateSurface(surfaceDefinition(s),u,v);
+export function multiSectionLoft(sections:Curve[],stations:number[]=[]):Loft{
+ if(!Array.isArray(sections)||sections.length<2||sections.length>64)throw Error('Loft needs 2-64 ordered curves');
+ if(!Array.isArray(stations))throw Error('Stations must be an ordered array');
+ const v=stations.length?stations.map(normalizedParameter):sections.map((_,i)=>i/(sections.length-1));
+ if(v.length!==sections.length||v[0]!==0||v.at(-1)!==1||v.some((x,i)=>i>0&&x-v[i-1]<=1e-9))throw Error('Stations must match section count, increase from 0 to 1');
+ const def:SurfaceDefinition={type:'loft',sections:sections.map(curveDefinition),stations:v};
+ return {...definedSurface(def),lower:sections[0],upper:sections.at(-1)!,sections:[...sections]}
+}
+export function loft(lower:Curve,upper:Curve):Loft{return multiSectionLoft([lower,upper])}
+export function mapSurfaceDefinition(def:SurfaceDefinition,mapPoint:(p:V)=>V,mapDirection:(p:V)=>V,scale:number):SurfaceDefinition{
+ if(def.type==='plane')return {...def,frame:frame(mapPoint(def.frame.origin),mapDirection(def.frame.x),mapDirection(def.frame.y)),width:def.width*scale,height:def.height*scale};
+ if(def.type==='loft')return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]};
+ if(def.type==='coons')return {...def,bottom:mapCurveDefinition(def.bottom,mapPoint),right:mapCurveDefinition(def.right,mapPoint),top:mapCurveDefinition(def.top,mapPoint),left:mapCurveDefinition(def.left,mapPoint)};
+ return {...def,profile:mapCurveDefinition(def.profile,mapPoint),displacement:mul(mapDirection(def.displacement),scale)}
+}
+export const surfaceTolerance=1e-7;
+export function coonsPatch(bottom:Curve,right:Curve,top:Curve,left:Curve):Surface{
+ const def:SurfaceDefinition={type:'coons',bottom:curveDefinition(bottom),right:curveDefinition(right),top:curveDefinition(top),left:curveDefinition(left)};
+ const check=(a:V,b:V,name:string)=>{if(length(sub(a,b))>surfaceTolerance)throw Error('Patch corner mismatch at '+name+'; check boundary directions')};
+ check(sample(bottom,0),sample(left,0),'bottom-left');check(sample(bottom,1),sample(right,0),'bottom-right');
+ check(sample(top,0),sample(left,1),'top-left');check(sample(top,1),sample(right,1),'top-right');
+ if([bottom,right,top,left].some(c=>length(sub(sample(c,0),sample(c,1)))<=surfaceTolerance))throw Error('Patch boundary must have distinct endpoints');
+ return definedSurface(def)
+}
+export function fourCornerPatch(a:Point,b:Point,c:Point,d:Point):Surface{return coonsPatch(line(a,b),line(b,c),line(d,c),line(a,d))}
+export function extrusionSurface(profile:Curve,displacement:V):Surface{
+ if(length(displacement)<=curveTolerance||!displacement.every(Number.isFinite))throw Error('Extrusion vector must be finite and nonzero');
+ const def:SurfaceDefinition={type:'extrusion',profile:curveDefinition(profile),displacement:copyPoint(displacement)};
+ if(![.13,.37,.61,.89].some(u=>{const d=surfacePartials(def,u,.5).u;return d&&length(d)>curveTolerance&&length(cross(unit(d),unit(displacement)))>curveTolerance}))throw Error('Extrusion is degenerate; profile and vector are parallel');
+ return definedSurface(def)
+}
+export function isClosedCurve(c:Curve){
+ const def=curveDefinition(c);return def.type==='polyline'&&def.closed||def.type==='arc'&&Math.abs(Math.abs(def.sweep)-2*Math.PI)<=1e-9
+}
+type P2=[number,number];
+const area2=(a:P2,b:P2,c:P2)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function capPolygon(profile:Curve){
+ const def=curveDefinition(profile);
+ if(!isClosedCurve(profile))throw Error('Closed extrusion needs a closed polyline or full circle');
+ const vertices=def.type==='polyline'?[...def.vertices]:Array.from({length:32},(_,i)=>evaluateCurve(def,i/32));
+ const origin=vertices[0],x=unit(sub(vertices[1],origin));let n:V|undefined;
+ for(const p of vertices.slice(2)){const q=cross(x,sub(p,origin));if(length(q)>surfaceTolerance){n=unit(q);break}}
+ if(!n)throw Error('Closed profile has no planar area');
+ if(vertices.some(p=>Math.abs(dot(sub(p,origin),n!))>surfaceTolerance))throw Error('Closed profile is non-planar');
+ const y=cross(n,x),points=vertices.map(p=>[dot(sub(p,origin),x),dot(sub(p,origin),y)] as P2);
+ const eps=surfaceTolerance*Math.max(surfaceTolerance,...vertices.map((p,i)=>length(sub(p,vertices[(i+1)%vertices.length]))));
+ if(vertices.some((p,i)=>vertices.slice(i+1).some(q=>length(sub(p,q))<=surfaceTolerance)))throw Error('Closed profile has repeated vertices');
+ const on=(a:P2,b:P2,p:P2)=>Math.abs(area2(a,b,p))<=eps&&p[0]>=Math.min(a[0],b[0])-surfaceTolerance&&p[0]<=Math.max(a[0],b[0])+surfaceTolerance&&p[1]>=Math.min(a[1],b[1])-surfaceTolerance&&p[1]<=Math.max(a[1],b[1])+surfaceTolerance;
+ const intersects=(a:P2,b:P2,c:P2,d:P2)=>{const ac=area2(a,b,c),ad=area2(a,b,d),ca=area2(c,d,a),cb=area2(c,d,b);return (ac>eps&&ad< -eps||ac< -eps&&ad>eps)&&(ca>eps&&cb< -eps||ca< -eps&&cb>eps)||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b)};
+ const count=points.length;
+ for(let i=0;i<count;i++)for(let j=i+1;j<count;j++)if(j!==i+1&&!(i===0&&j===count-1)&&intersects(points[i],points[(i+1)%count],points[j],points[(j+1)%count]))throw Error('Closed profile self-crosses or touches a nonadjacent edge');
+ const signed=points.reduce((sum,p,i)=>sum+p[0]*points[(i+1)%count][1]-p[1]*points[(i+1)%count][0],0)/2;
+ if(Math.abs(signed)<=eps)throw Error('Closed profile has zero area');
+ const profileNormal=signed>0?n:mul(n,-1),remaining=Array.from({length:count},(_,i)=>i);if(signed<0)remaining.reverse();
+ // Remove redundant collinear triangulation vertices only; the original side retains all profile vertices.
+ for(let changed=true;changed&&remaining.length>3;){changed=false;for(let i=0;i<remaining.length;i++){const a=points[remaining[(i+remaining.length-1)%remaining.length]],b=points[remaining[i]],c=points[remaining[(i+1)%remaining.length]];if(on(a,c,b)){remaining.splice(i,1);changed=true;break}}}
+ const triangles:number[][]=[];
+ while(remaining.length>3){let found=false;
+  for(let i=0;i<remaining.length;i++){const a=remaining[(i+remaining.length-1)%remaining.length],b=remaining[i],c=remaining[(i+1)%remaining.length],pa=points[a],pb=points[b],pc=points[c];if(area2(pa,pb,pc)<=eps)continue;
+   if(remaining.some(j=>j!==a&&j!==b&&j!==c&&area2(pa,pb,points[j])>=-eps&&area2(pb,pc,points[j])>=-eps&&area2(pc,pa,points[j])>=-eps))continue;
+   triangles.push([a,b,c]);remaining.splice(i,1);found=true;break
+  }
+  if(!found)throw Error('Closed profile could not be triangulated; check simple planar boundary')
+ }
+ triangles.push([...remaining]);
+ const area=def.type==='arc'?Math.PI*def.radius*def.radius:Math.abs(signed);
+ return {vertices,triangles,area,basisNormal:n,profileNormal,method:def.type==='arc'?'analytic circle (32-sided cap preview)':'planar polygon shoelace and ear-clipped triangles'}
+}
+export function closedExtrusion(profile:Curve,displacement:V){
+ const cap=capPolygon(profile),height=dot(cap.profileNormal,displacement);
+ if(!displacement.every(Number.isFinite)||Math.abs(height)<=surfaceTolerance)throw Error('Closed extrusion vector must have nonzero component normal to profile');
+ const sideReversed=height<0,side=extrusionSurface(sideReversed?reverseCurve(profile):profile,displacement);
+ const direction=dot(cap.basisNormal,displacement)>0;
+ function makeCap(end:boolean):Value{
+  const forward=end?direction:!direction,normal=forward?cap.basisNormal:mul(cap.basisNormal,-1);
+  const geometry:Primitive[]=cap.triangles.map(indices=>({type:'triangle',points:(forward?indices:[...indices].reverse()).map(i=>end?add(cap.vertices[i],displacement):copyPoint(cap.vertices[i]))}));
+  return {kind:'cap',geometry,properties:{areaM2:cap.area,normal,method:cap.method}}
+ }
+ return {side,startCap:makeCap(false),endCap:makeCap(true),profileAreaM2:cap.area,volumeM3:cap.area*Math.abs(height),sideReversed,method:cap.method}
+}
+export function surfaceNormalAt(def:SurfaceDefinition,u:number,v:number):V|undefined{
+ const d=surfacePartials(def,u,v);if(!d.u||!d.v||length(d.u)<=curveTolerance||length(d.v)<=curveTolerance)return;
+ const n=cross(unit(d.u),unit(d.v));return length(n)>curveTolerance?unit(n):undefined
+}
+const quadArea=(q:Quad)=>(length(cross(sub(q[1],q[0]),sub(q[2],q[0])))+length(cross(sub(q[2],q[0]),sub(q[3],q[0]))))/2;
+// Deliberately independent of display tessellation: 8x8 chord triangles per UV cell.
+export function approximateSurfaceArea(def:SurfaceDefinition,u0=0,u1=1,v0=0,v1=1,segments=8):number{
+ if(!Number.isInteger(segments)||segments<1||segments>64)throw Error('Use 1-64 area sampling segments');
+ [u0,u1,v0,v1].forEach(normalizedParameter);if(u1<=u0||v1<=v0)throw Error('UV bounds must increase');
+ const points=Array.from({length:segments+1},(_,j)=>Array.from({length:segments+1},(_,i)=>evaluateSurface(def,u0+(u1-u0)*i/segments,v0+(v1-v0)*j/segments)));
+ let area=0;for(let j=1;j<=segments;j++)for(let i=1;i<=segments;i++)area+=quadArea([points[j-1][i-1],points[j-1][i],points[j][i],points[j][i-1]]);
+ return area
+}
+export function surfaceCell(surface:SurfaceInput,id:string,u0:number,u1:number,v0:number,v1:number,opacity=.25):Cell{
+ const def=surfaceDefinition(surface),u=(u0+u1)/2,v=(v0+v1)/2;
+ const corners:Quad=[evaluateSurface(def,u0,v0),evaluateSurface(def,u1,v0),evaluateSurface(def,u1,v1),evaluateSurface(def,u0,v1)];
+ const d=surfacePartials(def,u,v),normal=surfaceNormalAt(def,u,v);
+ if(!normal||!d.u||!d.v)throw Error('Cell '+id+': singular UV center normal');
+ const crossFace=cross(sub(corners[1],corners[0]),sub(corners[3],corners[0]));
+ if(length(crossFace)<=curveTolerance)throw Error('Cell '+id+': degenerate chord face');
+ const faceNormal=unit(crossFace),surfacePoint=evaluateSurface(def,u,v),surfaceFrame=frame(surfacePoint,d.u,d.v),width=length(sub(corners[1],corners[0]));
+ return {id,kind:'cell',corners,normal,faceNormal,surfacePoint,surfaceFrame,uv:{u0,u1,v0,v1},geometry:[{type:'quad',points:corners,opacity}],properties:{u,v,width,span:width,widthMethod:'bottom chord (m)',normalMethod:'evaluated UV center',faceAreaM2:quadArea(corners),surfaceAreaApproxM2:approximateSurfaceArea(def,u0,u1,v0,v1),areaMethod:'8x8 UV chord triangles (m²), independent of preview'}}
+}
+export function grid(surface:SurfaceInput,guides:Guide[]):Grid{
  if(guides.length<2||guides.length>100||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>!g.id||/[\/]/.test(g.id)||!Number.isFinite(g.at)||g.at<0||g.at>1||(i>0&&g.at<=guides[i-1].at)))throw Error('Guides must have unique IDs and increasing positions in [0,1]');
- return {kind:'collection',members:guides.slice(1).map((g,i)=>{
-  const a=guides[i],corners:Quad=[onLoft(surface,a.at,0),onLoft(surface,g.at,0),onLoft(surface,g.at,1),onLoft(surface,a.at,1)];
-  const normal=unit(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));const id=a.id+'/'+g.id;
-  return {id,kind:'cell',corners,normal,geometry:[{type:'quad',points:corners,opacity:.25}],properties:{span:length(sub(corners[1],corners[0])),u:(a.at+g.at)/2}};
- })};
+ return {kind:'collection',members:guides.slice(1).map((g,i)=>surfaceCell(surface,guides[i].id+'/'+g.id,guides[i].at,g.at,0,1))};
 }
 export function extrudeQuad(corners:Quad,normal:V,depth:number,color:number):Primitive[]{
  positive(depth);const top=corners.map(p=>add(p,mul(normal,depth))) as Quad;
@@ -134,17 +423,21 @@ export function collectValues(exports:Record<string,unknown>):Record<string,Valu
 }
 
 // Representation values are generic and independent of geometry recipes.
+export type SheetSize={widthMm:number;heightMm:number};
+export const viewSize:SheetSize={widthMm:160,heightMm:100};
+export const pageSize:SheetSize={widthMm:297,heightMm:210};
+function validateSheetSize(size:SheetSize){if(!size||![size.widthMm,size.heightMm].every(n=>Number.isFinite(n)&&n>=20&&n<=2000))throw Error('Use physical sizes of 20-2000 mm');return {...size}}
 export type PageItem={type:'view'|'table'|'text';ref?:string;text?:string;x:number;y:number;w:number;h:number};
 export type Camera=Value&{kind:'camera';properties:{preset:'front'|'axon'}};
 export function camera(preset:'front'|'axon'):Camera{
  if(!['front','axon'].includes(preset))throw Error('Use front or axon camera.');
  return {kind:'camera',properties:{preset}};
 }
-export function view(objects:string[],camera:Camera,colors:Record<string,number>):Value{
+export function view(objects:string[],camera:Camera,colors:Record<string,number>,size:SheetSize=viewSize):Value{
  if(!Array.isArray(objects)||objects.some(n=>typeof n!=='string')||camera?.kind!=='camera'||Object.values(colors).some(n=>!Number.isInteger(n)||n<0||n>0xffffff))throw Error('Invalid view settings');
- return {kind:'view',properties:{objects:[...new Set(objects)],camera,colors}};
+ return {kind:'view',properties:{objects:[...new Set(objects)],camera,colors,size:validateSheetSize(size)}};
 }
-export function page(title:string,items:PageItem[]):Value{
+export function page(title:string,items:PageItem[],size:SheetSize=pageSize):Value{
  if(typeof title!=='string'||!Array.isArray(items)||items.some(i=>!['view','table','text'].includes(i.type)||i.type!=='text'&&typeof i.ref!=='string'||i.type==='text'&&typeof i.text!=='string'||![i.x,i.y,i.w,i.h].every(Number.isFinite)||i.x<0||i.y<0||i.w<=0||i.h<=0||i.x+i.w>1.00001||i.y+i.h>1.00001))throw Error('Page placements must lie within normalized sheet bounds');
- return {kind:'page',properties:{title,items}};
+ return {kind:'page',properties:{title,items,size:validateSheetSize(size)}};
 }

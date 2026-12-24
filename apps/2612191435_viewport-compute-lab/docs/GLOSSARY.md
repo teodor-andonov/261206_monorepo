@@ -1,6 +1,8 @@
 # Glossary
 
-Vocabulary for the #143 v0.9 experiment (2026-12-23).
+**Occurrence** means a binding and its exact containment path. A filtered panel and the same panel under an assembly share geometry but retain different addresses. A transformed copy has its own geometry.
+
+Click the hovered result. Alt picks an overlapping alternative, Ctrl toggles results in order, and Explorer selects whole bindings. Use the Inspector path to ascend and Outputs to descend. Script and Graph show the owning declaration and supported references.
 
 **Function**: Reusable code that computes data from inputs.
 
@@ -17,3 +19,7 @@ Vocabulary for the #143 v0.9 experiment (2026-12-23).
 **Reference**: An ordinary source expression addressing existing data, e.g. `edge`, `moved[0]` or `division.surface1.edges["b4-d2"]`. A reference does not create a copy.
 
 Use normal TypeScript terminology for arrays, records, indices and keys, and ordinary domain words for geometry, assemblies, fields, views and pages. Commands are functions offered through the editor with optional descriptors; app actions such as Zoom and Save are separate. Dependencies connect computation; containment describes nested data. Identity and topology correspondence are chosen by project functions. True instancing and local-coordinate geometry remain deferred (#158).
+
+**Consumer** means a call that reads an output through an argument. Replacing a reference changes that argument alone. Inserting an operation creates a named intermediate result and makes the chosen argument read it.
+
+**Local assignment** means a keyed exception to a shared rule. The façade field still controls colour when an assignment supplies the depth.

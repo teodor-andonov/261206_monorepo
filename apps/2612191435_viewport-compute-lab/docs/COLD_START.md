@@ -6,7 +6,7 @@ This is an authoring exercise, not a finished demo or a port of 4393. Start from
 
 1. Add four Points at (-3,0,0), (3,0,0), (-3,0,4), (3,0,4). Use **Line through points** twice, picking the two points of each line via the Explorer or Inspector. Add a **Vector** (12,0,0).
 2. Ctrl-select both lines and choose **Move**; select the vector and Apply. Select the result and Zoom (F). Launch **Loft between curves** and pick the two actual moved curves in the viewport, not the originals. The Inspector/reference and source must say `move1[0]` and `move1[1]` (either order), not merely `move1`.
-3. Select the loft and press E. Its upstream points, lines, vector and moved results become identifiable. Select point1 in Explorer, edit X to -4, and observe the derived geometry change. Undo and check that its X is -3 again. Esc leaves Edit. Open Graph and inspect the Loft input ports; open Script and check that the same two exact addresses are present.
+3. Select the loft and press Tab. Follow a moved section and press Tab again to see its inputs. Select point1 in Explorer, edit X to -4, and observe the derived geometry change. Undo and check that its X is -3 again. Press Esc to step back through the input path. Open Graph and inspect the Loft input ports; open Script and check that the same two exact addresses are present.
 4. To extend the project, append this ordinary TypeScript to project.ts and Run:
 
    ```ts
@@ -51,3 +51,5 @@ Create a folder with **Save project**; **Export project** copies the current exe
 ## Automated verification
 
 In the app workspace, run `npm test`, `npm run build`, start Vite on port 4383, and execute `node test/cold-start-browser.mjs`. The browser test builds the geometry and guide tables via the UI; source edits are limited to the explicit custom function/descriptor exercise. It uses real File System Access handles in Chromium's origin-private storage to exercise save/export/open, copies the exported files into a temporary folder and independently runs Node. Screenshots are written to the OS temp folder as `bobi-191-*.png`.
+
+Rechecked at v0.14.0 after Rhino exchange and publication integration: full cold-start browser workflow passed with 24 cells, 24 field panels, 24 schedule rows and total depth 4800 mm, real folder save/export and independent Node run. Additional integrated building, ordered command session, point-placement, handle/navigation, source-revision, Rhino and named-publication browser workflows passed.

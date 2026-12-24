@@ -1,3 +1,5 @@
+import {sourceHistory} from './mode-helpers.mjs';
+import {chooseOutput,chooseParent} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -13,7 +15,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const valid=()=>page.getByRole('status').filter({hasText:/Valid executable project|Opened project folder/}).waitFor();
 const select=(name)=>page.getByRole('option',{name,exact:true}).click();
 const click=(name)=>page.getByRole('button',{name,exact:true}).click();
-const child=async(name)=>{await page.locator('#inspect').getByRole('button',{name:'Choose child',exact:true}).click();await page.locator('#inspect .child-options').getByRole('button',{name,exact:true}).click()};
+const child=async(name)=>{await chooseOutput(page,name)};
 const source=async()=>{const pending=page.waitForEvent('download');await click('Download file');return readFileSync(await (await pending).path(),'utf8')};
 const chooseFolder=name=>page.evaluate(n=>window.__projectPickerName=n,name);
 const savedFiles=name=>page.evaluate(async name=>{
@@ -35,9 +37,9 @@ try{
  await click('Move');assert(await page.getByLabel('Objects A',{exact:true}).isChecked());assert(await page.getByLabel('Objects C',{exact:true}).isChecked());
  await page.locator('#inspect').getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();
  assert.match(await source(),/move\(\[A, C\], trVector\)/);
- await click('Undo');await valid();await select('A point');await page.getByRole('option',{name:'B point',exact:true}).click({modifiers:['Control']});
- const baseline=await source();await field('X','-1');assert((await source()).includes('A = point(-1,0,0)'));assert((await source()).includes('B = point(-1,-0.7,0)'));await click('Undo');await valid();assert.equal(await source(),baseline);
- await click('Isolate');assert(await page.getByText('Isolation active',{exact:true}).isVisible());await click('Zoom');await click('Exit isolation');assert.equal(await source(),baseline);
+ await sourceHistory(page);await select('A point');await page.getByRole('option',{name:'B point',exact:true}).click({modifiers:['Control']});
+ const baseline=await source();await field('X','-1');assert((await source()).includes('A = point(-1,0,0)'));assert((await source()).includes('B = point(-1,-0.7,0)'));await sourceHistory(page);assert.equal(await source(),baseline);
+ await click('Zoom');assert.equal(await source(),baseline);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),0);await page.keyboard.press('f');
  await select('panels collection');await child('middle/right');
  assert((await page.locator('#inspect').textContent()).includes('depthMm 200'));
@@ -45,8 +47,8 @@ try{
  await field('Depth override (mm)','350');
  assert((await source()).includes('makePanels(cells,200,{"middle/right":350})'));
  assert.equal((await source()).replace('makePanels(cells,200,{"middle/right":350})','makePanels(cells,200,{})'),before);
- await click('Undo');await valid();assert.equal(await source(),before);
- await click('Redo');await valid();assert((await source()).includes('"middle/right":350'));
+ await sourceHistory(page);assert.equal(await source(),before);
+ await sourceHistory(page,'Redo');assert((await source()).includes('"middle/right":350'));
  await select('analysis table');assert((await page.locator('#inspect').textContent()).includes('totalDepthMm 550'));
  // New command: compatible point selection, then ground pick.
  await click('Line through points');await select('A point');
@@ -58,9 +60,9 @@ try{
  await click('Apply');await valid();assert.match(await source(),/export const point\d+ = point\(/);assert.match(await source(),/export const line\d+ = line\(A, point\d+\)/);
  const created=await source();
  await page.locator('#inspect').getByLabel('End',{exact:true}).selectOption('C');await valid();assert.match(await source(),/export const line\d+ = line\(A, C\)/);
- await click('Undo');await valid();assert.equal(await source(),created);
- await click('Undo');await valid();assert.equal(await source(),original);
- await click('Redo');await valid();assert.equal(await source(),created);
+ await sourceHistory(page);assert.equal(await source(),created);
+ await sourceHistory(page);assert.equal(await source(),original);
+ await sourceHistory(page,'Redo');assert.equal(await source(),created);
  await select('upper curve');assert.equal(await page.getByRole('button',{name:'Move point',exact:true}).count(),0);await click('Follow First plane');assert((await page.locator('#inspect h2').innerText()).includes('upperPlane'));
  // A second loft may take both compatible curves.
  await click('Loft between curves');await select('lower curve');await select('upper curve');await click('Apply');await valid();assert.match(await source(),/loft\(lower, upper\)/);
@@ -70,7 +72,7 @@ try{
  await select('panels collection');await child('middle/right');assert((await page.locator('#inspect').textContent()).includes('depthMm 350'));
  await select('cells collection');await page.getByTitle('Remove guide middle').click();await valid();
  await select('panels collection');assert((await page.locator('#inspect').textContent()).includes('middle/right'));
- await click('Undo');await valid();
+ await sourceHistory(page);
  // Live motion must evaluate before pointer-up, with one undoable source commit.
  await select('attractor point');await click('Zoom');await click('Move point');await page.waitForTimeout(300);
  const dragBase=await source();let dragged=false;
@@ -81,7 +83,7 @@ try{
   try{await page.getByRole('status').filter({hasText:'Live preview'}).waitFor({timeout:2500});dragged=true;}
   catch{}
   await page.mouse.up();
-  if(dragged){await valid();assert.notEqual(await source(),dragBase);await click('Undo');await valid();assert.equal(await source(),dragBase);break}
+  if(dragged){await valid();assert.notEqual(await source(),dragBase);await sourceHistory(page);assert.equal(await source(),dragBase);break}
  }
  assert(dragged,'expected the point gizmo to produce live preview before release');
  await page.keyboard.press('Escape');await click('Zoom');await page.waitForTimeout(300);
@@ -89,32 +91,32 @@ try{
  // Ordinary named guide records: edit/add/remove in generic source-backed table.
  await select('bays record');const guideBase=await source();
  const addName=page.getByLabel('New row name',{exact:true});await addName.fill('bNew');await click('Add row');await page.getByLabel('bNew at',{exact:true}).fill('0.04');await page.getByLabel('bNew at',{exact:true}).press('Tab');await click('Apply table');await valid();
- assert((await source()).includes('"bNew"'));await click('Undo');await valid();assert.equal(await source(),guideBase);
- await select('bays record');await click('Remove row b1');await click('Apply table');await valid();assert(!(await source()).split("export const bays=")[1].split("export const divisions=")[0].includes('"b1"'));await click('Undo');await valid();assert.equal(await source(),guideBase);
+ assert((await source()).includes('"bNew"'));await sourceHistory(page);assert.equal(await source(),guideBase);
+ await select('bays record');await click('Remove row b1');await click('Apply table');await valid();assert(!(await source()).split("export const bays=")[1].split("export const divisions=")[0].includes('"b1"'));await sourceHistory(page);assert.equal(await source(),guideBase);
  // Keyboard confirm, syntax and Lucide icons.
  assert(await page.locator('#choices button svg').count()>20);
  await click('Point');await page.locator('#inspect').getByLabel('X',{exact:true}).fill('123');await page.locator('#inspect').getByLabel('X',{exact:true}).press('Enter');await valid();
- assert.match(await source(),/point\(123, 0, 0\)/);await click('Undo');await valid();
+ assert.match(await source(),/point\(123, 0, 0\)/);await sourceHistory(page);
  // Compact definition Explorer; traverse real containment, then create a source-backed reference.
  await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member[data-ref^="memberAt(nestedPanels"]').count(),0);
- await child('Module A');await child('middle/right');await click('Isolate');await click('Zoom');await page.waitForTimeout(150);
+ await child('Module A');await child('middle/right');await click('Zoom');await page.waitForTimeout(150);
  const memberBox=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);
- assert.equal(await page.locator('#inspect h2').innerText(),'middle/right');
- assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));await click('Exit isolation');
+ assert.match(await page.locator('#inspect .output-address').innerText(),/middle\/right/);
+ assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));
  await click('Pick members');assert((await page.locator('#inspect').innerText()).includes('Module A / middle/right'));await click('Apply');await valid();
  assert.match(await source(),/pickMembers\(nestedPanels, \[\["Module A","middle\/right"\]\]\)/);
  await click('Move');await page.locator('#inspect').getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();
- assert.match(await source(),/move\(\[pickMembers\d+\], trVector\)/);await click('Undo');await valid();await click('Undo');await valid();
+ assert.match(await source(),/move\(\[pickMembers\d+\], trVector\)/);await sourceHistory(page);await sourceHistory(page);
  await select('nestedPanels collection');await child('Module A');await child('left/middle');
- await click('Parent output');assert.equal(await page.locator('#inspect h2').innerText(),'Module A');
+ await chooseParent(page);assert.match(await page.locator('#inspect .output-address').innerText(),/Module A/);
  await click('Inspect nestedPanels');assert.equal(await page.locator('#inspect h2').innerText(),'nestedPanels');
  // Full 12-bay nested assembly: generated component and its producing function.
  await select('assembly collection');await child('F/b6/b7/d0/d1');await child('frame');await child('left');await child('fixing1');
  assert((await page.locator('#inspect .output-address').innerText()).includes('frame'));
- await click('Parent output');await click('Parent output');await click('Parent output');
+ await chooseParent(page);await chooseParent(page);await chooseParent(page);
  // Aggregate owners have no single primitive alias; navigate the exact producing member through Explorer/Inspector.
  await select('modules collection');await child('F/b6/b7/d0/d1');await field('Depth override (mm)','180');
- assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await click('Undo');await valid();
+ assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await sourceHistory(page);
  await page.getByLabel('Active representation').selectOption('facadeSchedulePage');await page.locator('#review table').waitFor();assert.equal(await page.locator('#review table tbody tr').count(),21);
  await page.getByLabel('Active representation').selectOption('');
  // Save a native source folder, run it independently, and open it again.
@@ -127,10 +129,10 @@ try{
  await page.getByLabel('Active representation').selectOption('sheet');
  await page.locator('#review table').waitFor();assert((await page.locator('#review table').innerText()).includes('350'));
  assert.equal(await page.locator('#review svg').count(),2);
- await select('frontCamera camera');await page.locator('#inspect').getByLabel('Preset',{exact:true}).selectOption('axon');await valid();assert((await source()).includes('frontCamera=camera("axon")'));await click('Undo');await valid();
+ await select('frontCamera camera');await page.locator('#inspect').getByLabel('Preset',{exact:true}).selectOption('axon');await valid();assert((await source()).includes('frontCamera=camera("axon")'));await sourceHistory(page);
  await select('sheet page');const placement=page.getByRole('button',{name:'Move placement 1',exact:true});const pb=await placement.boundingBox();await page.mouse.move(pb.x+pb.width/2,pb.y+pb.height/2);await page.mouse.down();await page.mouse.move(pb.x+pb.width/2+20,pb.y+pb.height/2+8,{steps:4});await page.mouse.up();await valid();assert(!(await source()).includes('"x":0.04,"y":0.06,"w":0.43'));
- await click('Undo');await valid();await select('sheet page');const resizer=page.getByRole('button',{name:'Resize placement 1',exact:true});const rb=await resizer.boundingBox();await page.mouse.move(rb.x+rb.width/2,rb.y+rb.height/2);await page.mouse.down();await page.mouse.move(rb.x+rb.width/2-15,rb.y+rb.height/2-10,{steps:4});await page.mouse.up();await valid();assert(!(await source()).includes('"x":0.04,"y":0.06,"w":0.43,"h":0.48'));
- await click('Undo');await valid();await select('sheet page');await field('Placement 1 x','0.08');assert((await source()).includes('"x":0.08'));
+ await sourceHistory(page);await select('sheet page');const resizer=page.getByRole('button',{name:'Resize placement 1',exact:true});const rb=await resizer.boundingBox();await page.mouse.move(rb.x+rb.width/2,rb.y+rb.height/2);await page.mouse.down();await page.mouse.move(rb.x+rb.width/2-15,rb.y+rb.height/2-10,{steps:4});await page.mouse.up();await valid();assert(!(await source()).includes('"x":0.04,"y":0.06,"w":0.43,"h":0.48'));
+ await sourceHistory(page);await select('sheet page');await field('Placement 1 x','0.08');assert((await source()).includes('"x":0.08'));
  await page.getByLabel('Active representation').selectOption('depthView');
  await select('panels collection');await page.getByLabel('Show panels in view',{exact:true}).uncheck();await valid();assert((await source()).includes('depthView = view([]'));
  await select('analysis table');assert((await page.locator('#inspect').textContent()).includes('totalDepthMm 550'));assert((await source()).includes('assemblyView = view(["lower","upper","panels"]'));
@@ -174,4 +176,3 @@ try{
  await page.setViewportSize({width:390,height:844});await click('Source');assert(await page.locator('#viewport canvas').isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  assert.equal(errors.length,0,errors.join('\n'));console.log('Portable browser: live drag, Z-up transforms, guide editing, compact member navigation, adaptive assembly/schedule, independent source, save/pull/conflict/export/new/open, mobile layout.');
 }finally{await browser.close()}
-

@@ -1,0 +1,13 @@
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {collectValues} from './core.ts';
+import {loadProject} from './load-project.ts';
+import {export3dm,type ExportRequest} from './rhino-export.ts';
+const [requestPath,outputPath]=process.argv.slice(2);
+if(!requestPath||!outputPath||!outputPath.toLowerCase().endsWith('.3dm'))throw Error('Usage: node export-3dm.ts request.json result.3dm');
+const output=resolve(outputPath);if(existsSync(output))throw Error('Output exists; choose a new destination');
+const request=JSON.parse(readFileSync(requestPath,'utf8')) as ExportRequest;
+const {default:factory}=await import('rhino3dm').catch(()=>{throw Error('Install codec: npm install --no-save rhino3dm@8.35.0')});
+const result=export3dm(await factory(),collectValues(await loadProject()),request);
+if(result.report.objects.some(o=>o.guid))writeFileSync(output,result.bytes,{flag:'wx'});else process.exitCode=1;
+console.log(JSON.stringify(result.report,null,2));

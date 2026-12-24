@@ -23,8 +23,10 @@ test('recipe and descriptors are independent and project code can add functions'
 
 
 import {definitions,editArgument,appendCommand} from '../src/portable-source.ts';
+// The compact demo inlines placement planes; void openings are covered without adding demo rows.
+const commandExamples={...files,'project.ts':files['project.ts']+'\nexport const samplePlane=wallPlane(bay,2,0);\nexport const voidType=openingType("Void","void",.5,.5);\nexport const sampleVoid=opening("V-01",samplePlane,voidType);\n'};
 test('every declared command has an executable spatial example; no hardcoded operation table',()=>{
- const model=evaluate(files),defs=[...definitions(files['project.ts']).values()];
+ const model=evaluate(commandExamples),defs=[...definitions(commandExamples['project.ts']).values()];
  for(const c of model.commands){const example=defs.find(d=>d.command===c.name);assert(example,c.name);assert(model.values[example!.name],c.name)}
  assert(model.values.assembly.members!.some(m=>m.kind==='fin'&&m.geometry.length));
  assert(model.values.assembly.members!.some(m=>m.kind==='mullion'));
@@ -35,10 +37,10 @@ test('every declared command has an executable spatial example; no hardcoded ope
  assert.notDeepEqual(moved.values.analysis.properties!.rows,model.values.analysis.properties!.rows);
 });
 test('every command can append a fresh invocation with example inputs',()=>{
- const model=evaluate(files),defs=[...definitions(files['project.ts']).values()];
+ const model=evaluate(commandExamples),defs=[...definitions(commandExamples['project.ts']).values()];
  for(const c of model.commands){
   const d=defs.find(d=>d.command===c.name)!;
-  const code=appendCommand(files['project.ts'],'testCommand',c.name,d.args.map(a=>a.text));
+  const code=appendCommand(commandExamples['project.ts'],'testCommand',c.name,d.args.map(a=>a.text));
   assert(evaluate({...files,'project.ts':code}).values.testCommand,c.name)
  }
 });
@@ -188,26 +190,21 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert(largeGraph.find(n=>n.name==='big')!.outputs.length===1);
 });
 
-import {upstreamFocus,focusMarks,normalMarks,selectionBlue,derivedGreen,contextGray,editableOrange} from '../src/focus-model.ts';
+import {upstreamFocus,selectionBlue,derivedGreen,contextGray,editableOrange,downstreamPink} from '../src/focus-model.ts';
 test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
  const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
- const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':n==='guideSurface'||n==='facadeDepth'?'inputs':'derived');
+ const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
  for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
- assert(!plan.roles.has('copiedModule'));
- const marks=focusMarks(e,normal,settings,plan);
- assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1&&((m.primitive.color!>>>16)&255)===((m.primitive.color!>>>8)&255)&&((m.primitive.color!>>>8)&255)===(m.primitive.color!&255)));
- const annotated=normalMarks(normal,plan.roles);assert.equal(annotated.length,normal.length);assert(annotated.every((m,i)=>!m.focusRole||m.sourcePrimitive===normal[i].sourcePrimitive));
- assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===editableOrange&&m.primitive.opacity===1));
- assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.color===derivedGreen&&m.primitive.opacity===.28));
- assert(marks.some(m=>m.focusRole==='inputs'&&m.primitive.color===editableOrange&&m.primitive.opacity===.72));
- assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===contextGray&&m.primitive.opacity===.14));
- assert.equal(new Set(marks.map(m=>m.sourcePrimitive)).size,marks.length);
- assert.deepEqual(normal,viewMarks(e,settings));
+ assert.equal(plan.roles.get('copiedModule'),'downstream');
+ assert.equal(plan.roles.get('facadeAttractor'),'handles');
+ assert.equal(new Set(normal.map(m=>m.sourcePrimitive)).size,normal.length);
+ const picked=upstreamFocus(files['project.ts'],e,{name:'pickedModule'},()=> 'derived');
+ assert(picked.targetOccurrences.every(m=>m.name==='assembly'));
  const nested=upstreamFocus(files['project.ts'],e,{name:'assembly',member:pathKey(['F/b6/b7/d0/d1','panel'])},()=> 'derived');
- assert(focusMarks(e,normal,settings,nested).filter(m=>m.focusRole==='target').every(m=>m.pick.member===nested.target.member));
+ assert.deepEqual(nested.targetOccurrences,[nested.target]);
  const raw=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));',more=evaluate({...files,'project.ts':raw});
  const p=upstreamFocus(raw,more,{name:'big',member:pathKey(['5999'])},()=> 'derived');assert(p.partial);
- assert.equal(focusMarks(more,normal,settings,p).filter(m=>m.focusRole==='target').length,1);
+ assert.deepEqual(p.targetOccurrences,[p.target]);
 });
 
 import {isRowRecord,rowRecordFromValue} from '../src/record-table.ts';
@@ -239,7 +236,7 @@ test('shared geometry retains exact addresses independently of saved view order'
  assert.equal(hidden.length,1);assert.deepEqual(hidden[0].occurrences,[{name:'occurrenceB'}]);assert.equal(hidden[0].provenance?.length,3);
 });
 
-import {memberOverrideScope,writableInput} from '../src/edit-scope.ts';
+import {connectedSource,panelScope,memberOverrideScope,writableInput} from '../src/edit-scope.ts';
 test('edit scope only exposes an explicit writable member override; partial dependencies remain unknown',()=>{
  const e=evaluate(files),source=files['project.ts'],defs=definitions(source),cmd=e.commands.find(c=>c.name==='makePanels');
  const member=e.values.panels.members![0];
@@ -272,4 +269,40 @@ test('projection and dependency caches are revision-scoped, bounded and preserve
  const changed=evaluate({...files,'project.ts':text.replace('makePanels(cells,200,{})','makePanels(cells,350,{})')});
  assert.notEqual(dataReferences(changed.values),dataReferences(e.values));
  assert.notEqual(viewMarks(changed,opts),a);assert.notEqual(computeGraph(text,changed),computeGraph(text,e));
+});
+
+import {interactionAppearance} from '../src/focus-colors.ts';
+test('interaction tint retains material and translucent opacity without affecting geometry',()=>{
+ const base=0x99aabb;
+ assert.deepEqual(interactionAppearance(base,1,undefined,false),{color:base,opacity:1});
+ for(const role of ['handles','derived','downstream','context'] as const){const a=interactionAppearance(base,1,role,false);assert(a.opacity>0&&a.opacity<1);assert.notEqual(a.color,base)}
+ const selected=interactionAppearance(base,1,'target',true,.18,true);assert(selected.opacity<1&&selected.color!==selectionBlue&&selected.color!==base);
+ assert.equal(interactionAppearance(base,.09,'derived',false).opacity,.09);assert.equal(interactionAppearance(base,1,'context',false,.35).opacity,.35);
+});
+
+test('panel edits require an exact selection route to one writable generator',()=>{
+ const source=files['project.ts'],e=evaluate(files),defs=definitions(source),path=['F/b6/b7/d0/d1','panel'];
+ for(const name of ['assembly','glazedOnly','modules']){
+  const scope=panelScope(e,defs,name,path);
+  assert.equal(scope?.name,'modules');assert.equal(scope?.depth,150);assert(scope?.local)
+ }
+ const opaque=definitions(source.replace('{"F/b6/b7/d0/d1":150}','calculatedOverrides'));
+ assert.match(panelScope(e,opaque,'assembly',path)?.reason??'',/literal/);
+ const ambiguous=definitions(source.replace('assemble([modules,','assemble([modules,modules,'));
+ assert.match(panelScope(e,ambiguous,'assembly',path)?.reason??'',/trace/);
+ const copy=structuredClone(e.values.assembly);
+ assert(!panelScope({...e,values:{...e.values,assembly:copy}},defs,'assembly',path)?.override)
+});
+
+test('direct reference edits preserve declaration order, types and other uses',()=>{
+ const text=files['project.ts'],model=evaluate(files);
+ const edit=(ref:string,vector?:string)=>connectedSource(text,model,'movedLoft',0,ref,vector?{name:'move1',vector}:undefined);
+ assert.equal(edit('lower'),text.replace('loft(movedCurves[0],','loft(lower,'));
+ assert.equal(edit('movedCurves[0]','east'),text.replace('export const movedLoft=loft(movedCurves[0],','export const move1 = move(movedCurves[0], east);\nexport const movedLoft=loft(move1,'));
+ assert.throws(()=>edit('P1'),/compatible/);
+ assert.throws(()=>edit('movedCurves[0]','P1'),/vector/);
+ assert.throws(()=>edit('scaled'),/before/);
+ assert.throws(()=>connectedSource(text,model,'reverseArc',0,'reverseArc'),/cycle/);
+ const expr=text.replace('loft(movedCurves[0],','loft(true ? lower : upper,');
+ assert.throws(()=>connectedSource(expr,model,'movedLoft',0,'upper'),/computed/);
 });
