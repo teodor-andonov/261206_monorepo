@@ -1,5 +1,5 @@
 import {memberAt,memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -22,6 +22,13 @@ export const splineExample=interpolateSpline([P1,P2,P3,P4]);
 export const arcExample=arc(datum,1,0,90);
 export const circleExample=circle(datum,1.3);
 export const reverseArc=reverseCurve(arcExample);
+export const curveUp=vector(0,0,1);
+export const curveHit=evaluateCurveAt(cubicExample,0.45);
+export const curveFrame=evaluateCurveFrame(cubicExample,0.45,curveUp,0.6,0.6);
+export const tangentExample=vectorLine(curveHit.point,curveHit.tangent!,0.8);
+export const measuredArc=measureCurveLength(arcExample,0.000001);
+export const arcDivisions=divideCurve(arcExample,5);
+export const fitDivisions=divideCurveAtParameters(splineExample,[0,0.25,0.7,1]);
 // 02 – compatible curves, grid and per-member inputs.
 export const A = point(-2,0,0);
 export const B = point(0,-0.7,0);
@@ -139,7 +146,7 @@ export const facadeSchedulePage=page("Façade glazing schedule",[
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
 export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
-export const display=["P1","P2","P3","P4","sharedLine","brace","ray","segmentVector","openPath","pathChord","cubicExample","splineExample","arcExample","circleExample","reverseArc","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed"];
+export const display=["P1","P2","P3","P4","sharedLine","brace","ray","segmentVector","openPath","pathChord","cubicExample","splineExample","arcExample","circleExample","reverseArc","curveHit","curveFrame","tangentExample","arcDivisions","fitDivisions","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
  "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule","movedCurves","movedLoft","division"],

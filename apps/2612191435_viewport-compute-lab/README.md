@@ -6,6 +6,8 @@ The project contains core.ts (types and geometry helpers), commands.ts (public r
 
 Open only trusted project source. Local TypeScript is evaluated in a worker, which is not a security sandbox. The current demo is synthetic, not an exact CAD kernel.
 
+For curve definitions, parameter domains, tolerance and composable curve evaluations, see [Lightweight geometry contract](docs/GEOMETRY.md).
+
 ## Interface implementation
 The UI uses the stock shadcn Base Nova neutral theme, Geist, and checked-in registry components (Button, Input, Checkbox, Label, NativeSelect, Tabs, Accordion, Badge, Card, Table, Dialog, Separator and Resizable). React composes every workspace control, including the graph and page controls. Use the standard component variants and simple Tailwind layout utilities; do not override the registry or add global form-control styling. The app's components.json and @ alias allow adding further registry components directly. The command descriptors in portable-project/commands.ts declare optional serializable Lucide icon keys, reused in the command palette and Explorer. Project-defined icons resolve through the same small UI registry, with category/data fallback. Edit uses the same interaction palette as normal selection, with faint non-selectable gray context. Custom CSS is reserved for geometry surfaces, graph coordinates, semantic selection highlights, responsive layout order and syntax colors. Three.js, CodeMirror and the SVG projection function remain independent rendering adapters; the controller owns the executable project, selection and edit history. No extra project serialization or geometry dependency.
 

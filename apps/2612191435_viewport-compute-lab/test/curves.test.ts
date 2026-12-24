@@ -33,3 +33,24 @@ test('control curves, interpolating splines and analytic arcs retain mathematica
  assert(fine.points.length>rough.points.length);near(sample(fine,.371),sample(rough,.371));assert.equal(fine.properties?.length,rough.properties?.length);
  assert(Math.abs(curveLength(qd)-Math.sqrt(5)-Math.asinh(2)/2)<1e-5); // integral sqrt(4 + (4 - 8t)^2) dt
 });
+
+import {evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,vectorLine,orient} from '../portable-project/commands.ts';
+import {dataValue,dot,sub,length} from '../portable-project/core.ts';
+import {dataReferences} from '../src/data-references.ts';
+test('curve evaluation returns typed addresses, unit tangent and explicit frame validity',()=>{
+ const a=point(0,0,0),b=point(1,2,0),c=point(2,0,0),rail1=rail(a,b,c);
+ const hit=evaluateCurveAt(rail1,.25),frameHit=evaluateCurveFrame(rail1,.25,vector(0,0,1),1,1);
+ const near=(x:number[],y:number[])=>x.forEach((v,i)=>assert(Math.abs(v-y[i])<1e-8));
+ near(hit.point.p,[.5,.75,0]);near(hit.tangent!.p,[Math.SQRT1_2,Math.SQRT1_2,0]);assert(Math.abs(length(hit.tangent!.p)-1)<1e-9);
+ near(frameHit.frame!.frame.z,hit.tangent!.p);
+ const ref=dataReferences({hit:dataValue(hit)!,frameHit:dataValue(frameHit)!});
+ assert.equal(ref.resolve('hit.point')?.value.kind,'point');assert.equal(ref.resolve('hit.tangent')?.value.kind,'vector');assert.equal(ref.resolve('frameHit.frame')?.value.kind,'plane');
+ const next=vectorLine(hit.point,hit.tangent!,2),moved=orient(line(a,c),plane(a,'XY',1,1),frameHit.frame!);
+ near(sample(next,0),hit.point.p);near(sample(moved,0),hit.point.p);
+ const edited=rail(a,point(1,3,0),c);assert.notDeepEqual(evaluateCurveAt(edited,.25).tangent!.p,hit.tangent!.p);assert.notDeepEqual(evaluateCurveFrame(edited,.25,vector(0,0,1),1,1).frame!.p,frameHit.frame!.p);
+ const arc1=arc(plane(a,'XY',1,1),1,0,90),onArc=evaluateCurveAt(arc1,.25);assert(Math.abs(dot(onArc.point.p,onArc.tangent!.p))<1e-9);assert.equal(measureCurveLength(arc1),Math.PI/2);
+ assert.equal(evaluateCurveFrame(line(a,c),.5,vector(1,0,0),1,1).frame,undefined);
+ const path=polyline([a,point(3,0,0),point(3,1,0)]);assert.match(evaluateCurveAt(path,.75).tangentStatus,/corner/);assert.equal(evaluateCurveAt(path,.75).tangent,undefined);
+ assert.equal(divideCurve(rail1,4).length,5);near(divideCurveAtParameters(path,[.5,.75])[0].p,[2,0,0]);
+ assert.throws(()=>divideCurve(rail1,0));assert.throws(()=>divideCurveAtParameters(rail1,[1.5]));
+});

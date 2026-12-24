@@ -68,7 +68,8 @@ export function normalizedParameter(t:number){if(!Number.isFinite(t)||t< -1e-9||
 export function curveDefinition(c:Curve):CurveDefinition{
  if(c.definition)return c.definition;
  // Old project-authored sampled curves remain consumable as explicit polylines.
- return {type:'polyline',vertices:c.points,closed:false}
+ const vertices=c.points?.map(copyPoint);if(!vertices||vertices.length<2||vertices.slice(1).some((p,i)=>length(sub(p,vertices[i]))<=curveTolerance))throw Error('Expected curve definition or valid legacy polyline');
+ return {type:'polyline',vertices,closed:false}
 }
 function casteljau(points:readonly V[],t:number):V{
  let work=points.map(copyPoint);while(work.length>1)work=work.slice(1).map((p,i)=>mix(work[i],p,t));return work[0]
@@ -209,11 +210,7 @@ export function intersection(a:Plane,b:Plane):Curve{
  }
  if(!(hi-lo>1e-8))throw Error('No segment in bounded planes');return definedCurve({type:'line',start:add(p,mul(dir,lo)),end:add(p,mul(dir,hi))},'intersection');
 }
-export function sample(c:Curve,t:number):V{
- if(c.definition)return evaluateCurve(c.definition,t);
- const at=normalizedParameter(t)*(c.points.length-1),i=Math.min(c.points.length-2,Math.floor(at));
- return mix(c.points[i],c.points[i+1],at-i);
-}
+export function sample(c:Curve,t:number):V{return evaluateCurve(curveDefinition(c),t)}
 export const onLoft=(s:Loft,u:number,v:number):V=>mix(sample(s.lower,u),sample(s.upper,u),v);
 export function loft(lower:Curve,upper:Curve):Loft{
  const s:Loft={kind:'surface',lower,upper,geometry:[]};

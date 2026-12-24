@@ -1,4 +1,4 @@
-import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
 export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
 export type Vector=Value&{kind:'vector';p:V};
@@ -10,6 +10,32 @@ export function lineToVector(c:Curve):Vector{
  const def=c.definition;
  if(def?.type!=='line')throw Error('Choose an exact straight segment; use Chord explicitly for a bent curve');
  return vector(...sub(def.end,def.start))
+}
+// Curve evaluation returns real named values, intentionally not a new object type.
+export function evaluateCurveAt(curve:Curve,parameter:number){
+ const t=normalizedParameter(parameter),p=point(...sample(curve,t)),def=curveDefinition(curve),derivative=curveDerivative(def,t);
+ const magnitude=derivative?length(derivative):0;
+ const tangent=derivative&&magnitude>curveTolerance?vector(...unit(derivative)):undefined;
+ const seam=def.type==='arc'&&Math.abs(Math.abs(def.sweep)-Math.PI*2)<1e-9&&(t===0||t===1);
+ return {point:p,...(tangent?{tangent}:{}),parameter:t,...(derivative?{derivativeMagnitude:magnitude}:{}),tangentStatus:tangent?(seam?'unit direction (smooth periodic seam)':'unit direction'):derivative?'zero derivative':'undefined at polyline corner or closed seam'}
+}
+export function evaluateCurveFrame(curve:Curve,parameter:number,up:Vector,width:number,height:number):ReturnType<typeof evaluateCurveAt>&{frame?:Plane;frameStatus:string}{
+ const hit=evaluateCurveAt(curve,parameter);
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('Use positive frame dimensions');
+ if(!hit.tangent)return {...hit,frameStatus:'undefined: no tangent'};
+ const right=cross(unit(up.p),hit.tangent.p);
+ if(length(right)<=curveTolerance)return {...hit,frameStatus:'undefined: up is parallel to tangent'};
+ const plane=framedPlane(frame(hit.point.p,right,up.p),width,height);
+ return {...hit,frame:plane,frameStatus:'Z follows tangent; Y points toward up'}
+}
+export function measureCurveLength(curve:Curve,tolerance=1e-6){return curveLength(curveDefinition(curve),tolerance)}
+export function divideCurve(curve:Curve,segments:number){
+ if(!Number.isInteger(segments)||segments<1||segments>1000)throw Error('Use 1-1000 parameter divisions');
+ return divideCurveAtParameters(curve,Array.from({length:segments+1},(_,i)=>i/segments))
+}
+export function divideCurveAtParameters(curve:Curve,parameters:number[]){
+ if(!Array.isArray(parameters)||!parameters.length||parameters.length>1001)throw Error('Use 1-1001 normalized parameters');
+ return parameters.map(parameter=>{const t=normalizedParameter(parameter),p=point(...sample(curve,t));return {...p,properties:{...p.properties,parameter:t}}})
 }
 export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
  if(!Number.isFinite(distance)||distance<=0)throw Error('Positive length required');
@@ -88,6 +114,11 @@ export const extraGeometryCommands:Command[]=[
  {name:'vector',icon:'ArrowUpRight',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
  {name:'lineToVector',icon:'ArrowUpRight',label:'Line to vector',category:'Geometry',ports:[ref('Line','curve')]},
  {name:'vectorLine',icon:'ArrowRight',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
+ {name:'evaluateCurveAt',icon:'LocateFixed',label:'Evaluate curve',category:'Geometry',ports:[ref('Curve','curve'),num('Parameter',.5)]},
+ {name:'evaluateCurveFrame',icon:'Frame',label:'Evaluate curve frame',category:'Geometry',ports:[ref('Curve','curve'),num('Parameter',.5),ref('Up direction','vector'),num('Frame width',1),num('Frame height',1)]},
+ {name:'measureCurveLength',icon:'Ruler',label:'Curve length',category:'Data / Analysis',ports:[ref('Curve','curve'),num('Absolute tolerance (m)',.000001)]},
+ {name:'divideCurve',icon:'Grid2X2',label:'Divide curve by count',category:'Collections',ports:[ref('Curve','curve'),num('Parameter segments',4)]},
+ {name:'divideCurveAtParameters',icon:'Grid2X2',label:'Divide curve at parameters',category:'Collections',ports:[ref('Curve','curve'),{label:'Normalized parameters',kind:'json',default:[0,.25,.5,.75,1]}]},
  {name:'subdivide',icon:'Grid2X2',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
  {name:'subdivideSurfaces',icon:'LayoutGrid',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
  {name:'guideGrid',icon:'Grid3X3',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay data','record'),ref('Division data','record')]},
