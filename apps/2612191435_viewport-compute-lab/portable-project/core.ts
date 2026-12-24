@@ -50,7 +50,7 @@ export type Surface=Value&{kind:'surface';definition?:SurfaceDefinition};
 export type Loft=Surface&{lower:Curve;upper:Curve;sections?:Curve[]};
 export type SurfaceInput=Surface|Plane;
 export type Guide={id:string;at:number};
-export type Cell=Member&{corners:Quad;normal:V};
+export type Cell=Member&{corners:Quad;normal:V;faceNormal?:V;surfacePoint?:V;surfaceFrame?:Frame;uv?:{u0:number;u1:number;v0:number;v1:number}};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
 export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object};
 export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:'point'|'vector'|'length';argument:number}[]};
@@ -368,13 +368,32 @@ export function closedExtrusion(profile:Curve,displacement:V){
  }
  return {side,startCap:makeCap(false),endCap:makeCap(true),profileAreaM2:cap.area,volumeM3:cap.area*Math.abs(height),sideReversed,method:cap.method}
 }
-export function grid(surface:Loft,guides:Guide[]):Grid{
+export function surfaceNormalAt(def:SurfaceDefinition,u:number,v:number):V|undefined{
+ const d=surfacePartials(def,u,v);if(!d.u||!d.v||length(d.u)<=curveTolerance||length(d.v)<=curveTolerance)return;
+ const n=cross(unit(d.u),unit(d.v));return length(n)>curveTolerance?unit(n):undefined
+}
+const quadArea=(q:Quad)=>(length(cross(sub(q[1],q[0]),sub(q[2],q[0])))+length(cross(sub(q[2],q[0]),sub(q[3],q[0]))))/2;
+// Deliberately independent of display tessellation: 8x8 chord triangles per UV cell.
+export function approximateSurfaceArea(def:SurfaceDefinition,u0=0,u1=1,v0=0,v1=1,segments=8):number{
+ if(!Number.isInteger(segments)||segments<1||segments>64)throw Error('Use 1-64 area sampling segments');
+ [u0,u1,v0,v1].forEach(normalizedParameter);if(u1<=u0||v1<=v0)throw Error('UV bounds must increase');
+ const points=Array.from({length:segments+1},(_,j)=>Array.from({length:segments+1},(_,i)=>evaluateSurface(def,u0+(u1-u0)*i/segments,v0+(v1-v0)*j/segments)));
+ let area=0;for(let j=1;j<=segments;j++)for(let i=1;i<=segments;i++)area+=quadArea([points[j-1][i-1],points[j-1][i],points[j][i],points[j][i-1]]);
+ return area
+}
+export function surfaceCell(surface:SurfaceInput,id:string,u0:number,u1:number,v0:number,v1:number,opacity=.25):Cell{
+ const def=surfaceDefinition(surface),u=(u0+u1)/2,v=(v0+v1)/2;
+ const corners:Quad=[evaluateSurface(def,u0,v0),evaluateSurface(def,u1,v0),evaluateSurface(def,u1,v1),evaluateSurface(def,u0,v1)];
+ const d=surfacePartials(def,u,v),normal=surfaceNormalAt(def,u,v);
+ if(!normal||!d.u||!d.v)throw Error('Cell '+id+': singular UV center normal');
+ const crossFace=cross(sub(corners[1],corners[0]),sub(corners[3],corners[0]));
+ if(length(crossFace)<=curveTolerance)throw Error('Cell '+id+': degenerate chord face');
+ const faceNormal=unit(crossFace),surfacePoint=evaluateSurface(def,u,v),surfaceFrame=frame(surfacePoint,d.u,d.v),width=length(sub(corners[1],corners[0]));
+ return {id,kind:'cell',corners,normal,faceNormal,surfacePoint,surfaceFrame,uv:{u0,u1,v0,v1},geometry:[{type:'quad',points:corners,opacity}],properties:{u,v,width,span:width,widthMethod:'bottom chord (m)',normalMethod:'evaluated UV center',faceAreaM2:quadArea(corners),surfaceAreaApproxM2:approximateSurfaceArea(def,u0,u1,v0,v1),areaMethod:'8x8 UV chord triangles (m²), independent of preview'}}
+}
+export function grid(surface:SurfaceInput,guides:Guide[]):Grid{
  if(guides.length<2||guides.length>100||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>!g.id||/[\/]/.test(g.id)||!Number.isFinite(g.at)||g.at<0||g.at>1||(i>0&&g.at<=guides[i-1].at)))throw Error('Guides must have unique IDs and increasing positions in [0,1]');
- return {kind:'collection',members:guides.slice(1).map((g,i)=>{
-  const a=guides[i],corners:Quad=[onLoft(surface,a.at,0),onLoft(surface,g.at,0),onLoft(surface,g.at,1),onLoft(surface,a.at,1)];
-  const normal=unit(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));const id=a.id+'/'+g.id;
-  return {id,kind:'cell',corners,normal,geometry:[{type:'quad',points:corners,opacity:.25}],properties:{span:length(sub(corners[1],corners[0])),u:(a.at+g.at)/2}};
- })};
+ return {kind:'collection',members:guides.slice(1).map((g,i)=>surfaceCell(surface,guides[i].id+'/'+g.id,guides[i].at,g.at,0,1))};
 }
 export function extrudeQuad(corners:Quad,normal:V,depth:number,color:number):Primitive[]{
  positive(depth);const top=corners.map(p=>add(p,mul(normal,depth))) as Quad;

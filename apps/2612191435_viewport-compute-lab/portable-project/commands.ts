@@ -1,4 +1,4 @@
-import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,multiSectionLoft,surfaceDefinition,evaluateSurface,surfacePartials,definedSurface,mapSurfaceDefinition,coonsPatch,fourCornerPatch,extrusionSurface,closedExtrusion,isClosedCurve,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Surface,type SurfaceInput,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,multiSectionLoft,surfaceDefinition,evaluateSurface,surfacePartials,definedSurface,mapSurfaceDefinition,surfaceCell,surfaceNormalAt,approximateSurfaceArea,coonsPatch,fourCornerPatch,extrusionSurface,closedExtrusion,isClosedCurve,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Surface,type SurfaceInput,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
 export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,multiSectionLoft,coonsPatch,fourCornerPatch,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
 export type Vector=Value&{kind:'vector';p:V};
@@ -59,8 +59,8 @@ export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
 // General subdivision consumes any compatible sampled surface.
 type NamedGuide=Guide&{primary?:boolean};
 type GuideRecord=Record<string,{at:number;primary?:boolean}>;
-type Edge={id:string;a:V;b:V;axis:'vertical'|'cross';primary:boolean;normal:V};
-type GuideGrid=Grid&{edges:Edge[];surface:Loft;bays:NamedGuide[];divisions:NamedGuide[]};
+type Edge={id:string;a:V;b:V;axis:'vertical'|'cross';primary:boolean;normal:V;normalMethod:string};
+type GuideGrid=Grid&{edges:Edge[];surface:SurfaceInput;bays:NamedGuide[];divisions:NamedGuide[]};
 function sortedGuides(data:GuideRecord):NamedGuide[]{
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Use a named record of guide properties');
  const guides=Object.entries(data).map(([id,row])=>{
@@ -70,33 +70,38 @@ function sortedGuides(data:GuideRecord):NamedGuide[]{
  if(guides.length<2||guides.some((g,i)=>i>0&&g.at<=guides[i-1].at))throw Error('Use at least two distinct guide positions');
  return guides
 }
-function makeGrid(surface:Loft,bays:NamedGuide[],divisions:NamedGuide[]):GuideGrid{
- const members:Cell[]=[],edges=new Map<string,Edge>();
- function edge(id:string,a:V,b:V,axis:Edge['axis'],primary:boolean,normal:V){if(!edges.has(id))edges.set(id,{id,a,b,axis,primary,normal})}
- for(let j=1;j<divisions.length;j++)for(let i=1;i<bays.length;i++){
-  const a=bays[i-1],b=bays[i],c=divisions[j-1],d=divisions[j];
-  const corners:Quad=[onLoft(surface,a.at,c.at),onLoft(surface,b.at,c.at),onLoft(surface,b.at,d.at),onLoft(surface,a.at,d.at)];
-  const normal=unit(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));
-  const id='F/'+[a.id,b.id,c.id,d.id].join('/');
-  members.push({kind:'cell',id,corners,normal,geometry:[{type:'quad',points:corners,opacity:.22}],properties:{u:(a.at+b.at)/2,v:(c.at+d.at)/2,width:length(sub(corners[1],corners[0]))}});
-  edge('U/'+[a.id,c.id,a.id,d.id].join('/'),corners[0],corners[3],'vertical',!!a.primary,normal);
-  edge('U/'+[b.id,c.id,b.id,d.id].join('/'),corners[1],corners[2],'vertical',!!b.primary,normal);
-  edge('W/'+[a.id,c.id,b.id,c.id].join('/'),corners[0],corners[1],'cross',false,normal);
-  edge('W/'+[a.id,d.id,b.id,d.id].join('/'),corners[3],corners[2],'cross',false,normal);
+function makeGrid(surface:SurfaceInput,bays:NamedGuide[],divisions:NamedGuide[]):GuideGrid{
+ const members:Cell[]=[],edges=new Map<string,Edge>(),def=surfaceDefinition(surface);
+ function edge(id:string,a:V,b:V,axis:Edge['axis'],primary:boolean,u:number,v:number,fallback:V){
+  if(edges.has(id))return;const normal=surfaceNormalAt(def,u,v);edges.set(id,{id,a,b,axis,primary,normal:normal??fallback,normalMethod:normal?'evaluated UV edge midpoint':'adjacent evaluated cell normal (edge singular)'})
  }
- return {kind:'collection',members,surface,bays,divisions,edges:[...edges.values()],properties:{count:members.length,edges:edges.size}};
+ for(let j=1;j<divisions.length;j++)for(let i=1;i<bays.length;i++){
+  const a=bays[i-1],b=bays[i],c=divisions[j-1],d=divisions[j],id='F/'+[a.id,b.id,c.id,d.id].join('/');
+  const cell=surfaceCell(surface,id,a.at,b.at,c.at,d.at,.22),{corners,normal}=cell;members.push(cell);
+  edge('U/'+[a.id,c.id,a.id,d.id].join('/'),corners[0],corners[3],'vertical',!!a.primary,a.at,(c.at+d.at)/2,normal);
+  edge('U/'+[b.id,c.id,b.id,d.id].join('/'),corners[1],corners[2],'vertical',!!b.primary,b.at,(c.at+d.at)/2,normal);
+  edge('W/'+[a.id,c.id,b.id,c.id].join('/'),corners[0],corners[1],'cross',false,(a.at+b.at)/2,c.at,normal);
+  edge('W/'+[a.id,d.id,b.id,d.id].join('/'),corners[3],corners[2],'cross',false,(a.at+b.at)/2,d.at,normal);
+ }
+ return {kind:'collection',members,surface,bays,divisions,edges:[...edges.values()],properties:{count:members.length,edges:edges.size,normalMethod:'evaluated UV centers and edge midpoints',measurementMethod:'width = chord m; area = 8x8 independent UV triangles m²'}}
 }
-export function guideGrid(surface:Loft,bays:GuideRecord,divisions:GuideRecord){return makeGrid(surface,sortedGuides(bays),sortedGuides(divisions))}
-export function subdivide(surface:Loft,columns:number,rows:number){
+export function evaluateCellCenter(value:Member,width=1,height=1){
+ const cell=value as Cell|undefined;if(!cell||cell.kind!=='cell')throw Error('Selected grid cell address no longer resolves; choose a surviving cell');
+ if(!cell.surfacePoint||!cell.surfaceFrame)throw Error('Cell has no evaluated UV center; rebuild it using a mathematical surface grid');
+ return {point:point(...cell.surfacePoint),normal:vector(...cell.normal),frameX:vector(...cell.surfaceFrame.x),frameY:vector(...cell.surfaceFrame.y),frame:framedPlane(cell.surfaceFrame,width,height),u:Number(cell.properties.u),v:Number(cell.properties.v),method:'evaluated UV center (frame Y orthogonalized)'}
+}
+export function measureSurfaceArea(surface:SurfaceInput,segments=32){return {areaM2:approximateSurfaceArea(surfaceDefinition(surface),0,1,0,1,segments),method:'UV chord-triangle sampling',segmentsPerDirection:segments,units:'m²'}}
+export function guideGrid(surface:SurfaceInput,bays:GuideRecord,divisions:GuideRecord){return makeGrid(surface,sortedGuides(bays),sortedGuides(divisions))}
+export function subdivide(surface:SurfaceInput,columns:number,rows:number){
  if(!Number.isInteger(columns)||!Number.isInteger(rows)||columns<1||rows<1||columns>40||rows>24)throw Error('Use 1–40 columns and 1–24 rows.');
  return makeGrid(surface,Array.from({length:columns+1},(_,i)=>({id:'b'+i,at:i/columns})),Array.from({length:rows+1},(_,i)=>({id:'d'+i,at:i/rows})));
 }
-export function subdivideSurfaces(surfaces:Loft[],columns:number,rows:number){
+export function subdivideSurfaces(surfaces:SurfaceInput[],columns:number,rows:number){
  return Object.fromEntries(surfaces.map((surface,index)=>{
   const grid=subdivide(surface,columns,rows);
   return ['surface'+(index+1),{
     cells:Object.fromEntries(grid.members.map(cell=>[cell.id,cell])),
-    edges:Object.fromEntries(grid.edges.map(edge=>[edge.id,{...line(point(...edge.a),point(...edge.b)),properties:{axis:edge.axis,primary:edge.primary}}]))
+    edges:Object.fromEntries(grid.edges.map(edge=>[edge.id,{...line(point(...edge.a),point(...edge.b)),properties:{axis:edge.axis,primary:edge.primary,lengthM:length(sub(edge.b,edge.a)),lengthMethod:'chord',normalMethod:edge.normalMethod}}]))
   }];
  }));
 }
@@ -113,13 +118,13 @@ const center=(q:Quad)=>mul(q.reduce((a,b)=>add(a,b),[0,0,0] as V),.25);
 export function blendColor(a:number,b:number,t:number){return [16,8,0].reduce((c,shift)=>c|(Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t)<<shift),0)}
 export function panelize(cells:Grid,field:Field|number):Value{
  const members=cells.members.map(c=>{
-  const t=typeof field==='number'?0:field.attractor?Math.min(1,length(sub(center(c.corners),field.attractor))/field.radius!):Number(c.properties.u??0);
+  const t=typeof field==='number'?0:field.attractor?Math.min(1,length(sub(c.surfacePoint??center(c.corners),field.attractor))/field.radius!):Number(c.properties.u??0);
   const depth=typeof field==='number'?field:field.near+(field.far-field.near)*t;
   const color=typeof field==='number'?0x78abc9:blendColor(0xf8b65b,0x3b72b6,t);
   const q=c.corners.map(p=>add(center(c.corners),mul(sub(p,center(c.corners)),.95))) as Quad;
-  return {id:c.id,kind:'panel',source:c.id,properties:{depthMm:depth*1000,fieldValue:t,color},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),color)};
+  return {id:c.id,kind:'panel',source:c.id,properties:{depthMm:depth*1000,fieldValue:t,color,width:length(sub(c.corners[1],c.corners[0])),widthMethod:'bottom chord (m)',sourceFaceAreaM2:c.properties.faceAreaM2,sourceSurfaceAreaApproxM2:c.properties.surfaceAreaApproxM2,normalMethod:c.properties.normalMethod??'legacy face normal',fieldSampling:field&&typeof field!=='number'&&field.attractor?(c.surfacePoint?'evaluated UV center':'legacy chord centroid'):'normalized U / constant'},geometry:extrudeQuad(q,c.normal,Math.max(.0001,depth),color)};
  });
- return {kind:'collection',members,properties:{count:members.length}};
+ return {kind:'collection',members,properties:{count:members.length,assignmentMethod:'computed field (resampled per cell)'}};
 }
 const ref=(label:string,...accept:string[]):Port=>({label,kind:'reference',accept});
 const num=(label:string,value=0):Port=>({label,kind:'number',default:value});
@@ -133,9 +138,11 @@ export const extraGeometryCommands:Command[]=[
  {name:'measureCurveLength',icon:'Ruler',label:'Curve length',category:'Data / Analysis',ports:[ref('Curve','curve'),num('Absolute tolerance (m)',.000001)]},
  {name:'divideCurve',icon:'Grid2X2',label:'Divide curve by count',category:'Collections',ports:[ref('Curve','curve'),num('Parameter segments',4)]},
  {name:'divideCurveAtParameters',icon:'Grid2X2',label:'Divide curve at parameters',category:'Collections',ports:[ref('Curve','curve'),{label:'Normalized parameters',kind:'json',default:[0,.25,.5,.75,1]}]},
- {name:'subdivide',icon:'Grid2X2',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface'),num('Columns',4),num('Rows',3)]},
- {name:'subdivideSurfaces',icon:'LayoutGrid',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface'],default:[]},num('Columns',4),num('Rows',3)]},
- {name:'guideGrid',icon:'Grid3X3',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface'),ref('Bay data','record'),ref('Division data','record')]},
+ {name:'evaluateCellCenter',icon:'Frame',label:'Evaluate cell center',category:'Collections',ports:[ref('Cell','cell'),num('Frame width',1),num('Frame height',1)]},
+ {name:'measureSurfaceArea',icon:'Ruler',label:'Approximate surface area',category:'Data / Analysis',ports:[ref('Surface','surface','plane'),num('Samples per direction',32)]},
+ {name:'subdivide',icon:'Grid2X2',label:'Subdivide surface',category:'Collections',ports:[ref('Surface','surface','plane'),num('Columns',4),num('Rows',3)]},
+ {name:'subdivideSurfaces',icon:'LayoutGrid',label:'Subdivide surfaces',category:'Collections',ports:[{label:'Surfaces',kind:'objects',accept:['surface','plane'],default:[]},num('Columns',4),num('Rows',3)]},
+ {name:'guideGrid',icon:'Grid3X3',label:'Subdivide surface by guide sets',category:'Collections',ports:[ref('Surface','surface','plane'),ref('Bay data','record'),ref('Division data','record')]},
  {name:'distanceField',icon:'LocateFixed',label:'Distance field',category:'Data / Analysis',ports:[ref('Attractor','point'),num('Radius',5),num('Near depth',.08),num('Far depth',.55)]},
  {name:'gradientField',icon:'SlidersHorizontal',label:'Local U gradient',category:'Data / Analysis',ports:[num('Start depth',.08),num('End depth',.55)]},
  {name:'panelize',icon:'Box',label:'Panels from field',category:'Collections',ports:[ref('Cells','collection'),ref('Depth field','field')]}
@@ -163,7 +170,7 @@ export const geometryCommands:Command[]=[
  {name:'extrudeOpenCurve',icon:'Layers',label:'Extrude open curve',category:'Geometry',ports:[ref('Profile','curve'),ref('Displacement','vector')]},
  {name:'extrudeClosedProfile',icon:'Box',label:'Extrude closed profile',category:'Geometry',ports:[ref('Profile','curve'),ref('Displacement','vector')]},
  {name:'loft',icon:'Layers',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
- {name:'grid',icon:'Grid2X2',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
+ {name:'grid',icon:'Grid2X2',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface','plane'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
 ];
 
 export const representationCommands:Command[]=[
@@ -177,15 +184,15 @@ export function depthRule(_cell:Cell,defaultMm:number){return defaultMm}
 export function makePanels(cells:Grid,defaultMm:number,overrides:Record<string,number>):Value{
  const keys=new Set(cells.members.map(c=>c.id));
  const missing=Object.keys(overrides).filter(k=>!keys.has(k));
- return {kind:'collection',properties:{count:cells.members.length,unresolved:missing},members:cells.members.map(cell=>{
+ return {kind:'collection',properties:{count:cells.members.length,unresolved:missing,assignmentMethod:'explicit keyed overrides (missing keys retained as warnings)'},members:cells.members.map(cell=>{
    const depthMm=overrides[cell.id]??depthRule(cell,defaultMm);
    const width=length(sub(cell.corners[1],cell.corners[0]));
-   return {id:cell.id,source:cell.id,kind:'panel',properties:{depthMm,width,material:'blue glass'},geometry:extrudeQuad(cell.corners,cell.normal,depthMm/1000,0x78abc9)};
+   return {id:cell.id,source:cell.id,kind:'panel',properties:{depthMm,width,widthMethod:'bottom chord (m)',sourceFaceAreaM2:cell.properties.faceAreaM2,sourceSurfaceAreaApproxM2:cell.properties.surfaceAreaApproxM2,normalMethod:cell.properties.normalMethod??'legacy face normal',material:'blue glass'},geometry:extrudeQuad(cell.corners,cell.normal,depthMm/1000,0x78abc9)};
  })};
 }
 export function summarizePanels(panels:Value,thresholdMm:number):Value{
- const rows=(panels.members??[]).map(p=>({id:p.id,depthMm:Number(p.properties.depthMm),width:Number(p.properties.width),aboveThreshold:Number(p.properties.depthMm)>thresholdMm}));
- return {kind:'table',properties:{rows,thresholdMm,totalDepthMm:rows.reduce((s,p)=>s+p.depthMm,0),count:rows.length}};
+ const rows=(panels.members??[]).map(p=>({id:p.id,depthMm:Number(p.properties.depthMm),width:Number(p.properties.width),aboveThreshold:Number(p.properties.depthMm)>thresholdMm,sourceFaceAreaM2:p.properties.sourceFaceAreaM2??null,sourceSurfaceAreaApproxM2:p.properties.sourceSurfaceAreaApproxM2??null}));
+ return {kind:'table',properties:{rows,thresholdMm,totalDepthMm:rows.reduce((s,p)=>s+p.depthMm,0),count:rows.length,widthMethod:'bottom chord (m)',areaMethod:'source face triangles vs approximate 8x8 UV cell samples (m²)',totalSourceSurfaceAreaApproxM2:rows.every(r=>typeof r.sourceSurfaceAreaApproxM2==='number')?rows.reduce((sum,r)=>sum+Number(r.sourceSurfaceAreaApproxM2),0):null}};
 }
 // Optional UI descriptors; the recipe evaluates without these.
 export const panelCommands:Command[]=[
@@ -228,10 +235,10 @@ function bar(e:Edge,width:number,depth:number,offset:number,color:number,trim=0)
 }
 function size(n:number){if(!Number.isFinite(n)||n<=0||n>2)throw Error('Use a positive dimension no greater than 2 metres.');return n}
 export function framing(grid:GuideGrid,width:number):Value{
- size(width);return makeCollection(grid.edges.map(e=>{const kind=e.axis==='vertical'?'mullion':'transom';return {id:kind+'/'+e.id,source:e.id,kind,properties:{width,material:'metal'},geometry:bar(e,width,width*1.55,-width*1.1,0x546276,kind==='transom'?width/2:0)}}));
+ size(width);return makeCollection(grid.edges.map(e=>{const kind=e.axis==='vertical'?'mullion':'transom';return {id:kind+'/'+e.id,source:e.id,kind,properties:{width,material:'metal',normalMethod:e.normalMethod},geometry:bar(e,width,width*1.55,-width*1.1,0x546276,kind==='transom'?width/2:0)}}));
 }
 export function fins(selection:Selection,depth:number):Value{
- size(depth);return makeCollection(selection.grid.edges.filter(e=>selection.ids.includes(e.id)).map(e=>({id:'fin/'+e.id,source:e.id,kind:'fin',properties:{depth,material:'metal'},geometry:bar(e,.032,depth,.012,0xb4602d)})));
+ size(depth);return makeCollection(selection.grid.edges.filter(e=>selection.ids.includes(e.id)).map(e=>({id:'fin/'+e.id,source:e.id,kind:'fin',properties:{depth,material:'metal',normalMethod:e.normalMethod},geometry:bar(e,.032,depth,.012,0xb4602d)})));
 }
 export function capping(grid:GuideGrid,width:number):Value{
  size(width);const edges=grid.edges.filter(e=>e.axis==='cross'&&e.id.endsWith('/'+grid.divisions.at(-1)!.id));
@@ -246,7 +253,7 @@ export function measureFlatness(panels:Value):Value{
  const rows=memberEntries(panels).filter(({member})=>member.kind==='panel'&&member.properties.material==='glazed').map(({member,path})=>{
   const q=member.geometry.find(p=>p.type==='quad')?.points as Quad|undefined;return {id:path.join('/'),flatnessMm:q?cornerFlatness(q):null};
  });
- return {kind:'table',properties:{rows,count:rows.length}};
+ return {kind:'table',properties:{rows,count:rows.length,method:'maximum corner deviation from best-fit plane (mm)'}};
 }
 export function assessFlatness(measurements:Value,thresholdMm:number):Value{
  if(!Number.isFinite(thresholdMm)||thresholdMm<0)throw Error('Nonnegative threshold required');
@@ -317,13 +324,14 @@ type Mapping={point:(p:V)=>V;direction:(p:V)=>V;scale:number};
 const finiteV=(v:V)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const geometryKinds=['point','curve','plane','surface','collection','selection','cell','panel','module','frame','profile','fixing','mullion','transom','fin','cap','vector'];
 function scaledProperties(p:Record<string,unknown>|undefined,s:number){
- if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;if(typeof p.areaM2==='number')out.areaM2=p.areaM2*s*s;if(typeof p.volumeM3==='number')out.volumeM3=p.volumeM3*s*s*s;return out;
+ if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;for(const key of ['areaM2','faceAreaM2','surfaceAreaApproxM2','sourceFaceAreaM2','sourceSurfaceAreaApproxM2'])if(typeof p[key]==='number')out[key]=Number(p[key])*s*s;if(typeof p.volumeM3==='number')out.volumeM3=p.volumeM3*s*s*s;return out;
 }
 function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
+function mapCellShape(c:Cell,m:Mapping){return {corners:c.corners.map(m.point) as Quad,normal:unit(m.direction(c.normal)),...(c.faceNormal?{faceNormal:unit(m.direction(c.faceNormal))}:{}),...(c.surfacePoint?{surfacePoint:m.point(c.surfacePoint)}:{}),...(c.surfaceFrame?{surfaceFrame:frame(m.point(c.surfaceFrame.origin),m.direction(c.surfaceFrame.x),m.direction(c.surfaceFrame.y))}:{})}}
 function mapMember(v:Member,m:Mapping):Member{
  if(v.kind==='curve'||v.kind==='surface'||v.kind==='plane'||v.kind==='cap')return {...v,...mapValue(v,m)} as Member;
  const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
- if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,corners:cell.corners.map(m.point) as Quad,normal:unit(m.direction(cell.normal))} as Cell}
+ if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,...mapCellShape(cell,m)} as Cell}
  return result;
 }
 function mapValue(v:Value,m:Mapping):Value{
@@ -336,8 +344,8 @@ function mapValue(v:Value,m:Mapping):Value{
  if(v.kind==='surface'){const s=v as Surface,def=mapSurfaceDefinition(surfaceDefinition(s),m.point,m.direction,m.scale);if(def.type==='loft'){const l=s as Loft,sections=(l.sections??[l.lower,l.upper]).filter(Boolean).map(c=>mapValue(c,m) as Curve);if(sections.length===def.sections.length)return multiSectionLoft(sections,[...def.stations])}return definedSurface(def)}
  const mapped:Value={...v,geometry:mapPrimitives(v.geometry,m),members:v.members?.map(x=>mapMember(x,m)),properties:scaledProperties(v.properties,m.scale)};
  if(v.kind==='cap'&&Array.isArray(v.properties?.normal)&&mapped.properties)mapped.properties.normal=unit(m.direction(v.properties.normal as V));
- if('corners' in v&&'normal' in v){const c=v as Cell;return {...mapped,corners:c.corners.map(m.point) as Quad,normal:unit(m.direction(c.normal))} as Cell}
- if('surface' in v&&'edges' in v){const g=v as GuideGrid;return {...mapped,surface:mapValue(g.surface,m) as Loft,edges:g.edges.map(e=>({...e,a:m.point(e.a),b:m.point(e.b),normal:unit(m.direction(e.normal))}))} as GuideGrid}
+ if('corners' in v&&'normal' in v){const c=v as Cell;return {...mapped,...mapCellShape(c,m)} as Cell}
+ if('surface' in v&&'edges' in v){const g=v as GuideGrid;return {...mapped,surface:mapValue(g.surface,m) as SurfaceInput,edges:g.edges.map(e=>({...e,a:m.point(e.a),b:m.point(e.b),normal:unit(m.direction(e.normal))}))} as GuideGrid}
  return mapped;
 }
 function applyMapping<T extends Value|Value[]>(objects:T,m:Mapping):T{
@@ -399,11 +407,11 @@ function adaptiveModule(cell:Cell,material:string,depth:number,width:number,fiel
  const c=recipeCenter(cell.corners),inset=(f:number)=>cell.corners.map(p=>add(c,mul(sub(p,c),f))) as Quad;
  const q=inset(.88),ring=inset(.93),normal=cell.normal;
  const panel:Member={id:'panel',kind:'panel',source:cell.id,properties:{
-  material,depthMm:depth*1000,width:length(sub(q[1],q[0])),height:length(sub(q[3],q[0])),fieldValue,fieldColor:blendColor(0xf8b65b,0x3b72b6,fieldValue)
+  material,depthMm:depth*1000,width:length(sub(q[1],q[0])),height:length(sub(q[3],q[0])),fieldValue,fieldColor:blendColor(0xf8b65b,0x3b72b6,fieldValue),normalMethod:cell.properties.normalMethod??'legacy face normal',sourceFaceAreaM2:cell.properties.faceAreaM2,sourceSurfaceAreaApproxM2:cell.properties.surfaceAreaApproxM2
  },geometry:extrudeQuad(q,normal,depth,material==='opaque'?0xd5c6a8:0x89b6c6)};
  const names=['bottom','right','top','left'];
  const rails:Member[]=ring.map((p,i)=>{
-  const e:Edge={id:names[i],a:p,b:ring[(i+1)%4],axis:i%2?'vertical':'cross',primary:false,normal};
+  const e:Edge={id:names[i],a:p,b:ring[(i+1)%4],axis:i%2?'vertical':'cross',primary:false,normal,normalMethod:cell.properties.normalMethod as string??'legacy face normal'};
   const rail:Member={id:names[i],kind:'frameProfile',properties:{material:'metal',length:length(sub(e.b,e.a)),width},geometry:bar(e,width,width*1.4,-width*.7,0x657484,width*.25)};
   if(i===3){
    rail.members=[.23,.77].map((t,j)=>{
@@ -417,11 +425,11 @@ function adaptiveModule(cell:Cell,material:string,depth:number,width:number,fiel
 export function adaptiveModules(assignments:Selection,field:Field,width:number,overrides:Record<string,number>):Value{
  size(width);const ids=new Set(assignments.grid.members.map(c=>c.id)),missing=Object.keys(overrides).filter(k=>!ids.has(k));
  const members=assignments.grid.members.map(cell=>{
-  const t=field.attractor?Math.min(1,length(sub(recipeCenter(cell.corners),field.attractor))/field.radius!):Number(cell.properties.u??0);
+  const t=field.attractor?Math.min(1,length(sub(cell.surfacePoint??recipeCenter(cell.corners),field.attractor))/field.radius!):Number(cell.properties.u??0);
   const depth=overrides[cell.id]===undefined?field.near+(field.far-field.near)*t:overrides[cell.id]/1000;
   return adaptiveModule(cell,assignments.ids.includes(cell.id)?'opaque':'glazed',size(depth),width,t);
  });
- return {kind:'collection',members,properties:{count:members.length,unresolved:[...missing,...(assignments.properties?.unresolved as string[]??[])]}};
+ return {kind:'collection',members,properties:{count:members.length,assignmentMethod:'computed field + explicit keyed overrides',unresolved:[...missing,...(assignments.properties?.unresolved as string[]??[])]}};
 }
 export const adaptiveCommands:Command[]=[
  {name:'adaptiveModules',icon:'Blocks',label:'Adaptive façade modules',category:'Project recipes',ports:[ref('Assignments','faceSet'),ref('Depth field','field'),num('Frame width',.045),{label:'Depth overrides (mm)',kind:'json',default:{}}],memberOverride:{argument:3,property:'depthMm',label:'Depth override (mm)'}}

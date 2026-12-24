@@ -44,3 +44,24 @@ test('oriented Coons boundaries, constructive extrusion and honest concave cap t
  const disk=extrudeClosedProfile(circle(plane(a,'XY',2,2),1),vector(0,0,2));assert(Math.abs(disk.volumeM3-2*Math.PI)<1e-10);
  const moved=move(open,vector(1,2,3));near(onLoft(moved,.3,.7),onLoft(open,.3,.7).map((x,i)=>x+[1,2,3][i]));assert.equal(surfaceDefinition(moved).type,'extrusion');
 });
+
+import {guideGrid,subdivide,panelize,makePanels,gradientField,summarizePanels,evaluateCellCenter,measureSurfaceArea} from '../portable-project/commands.ts';
+test('evaluated UV grid normals, independent area and explicit keyed vs resampled assignments',()=>{
+ const a=point(0,0,0),b=point(4,0,0),c=point(0,0,4),d=point(4,0,4),control=point(2,2,5);
+ const s=loft(line(a,b),rail(c,control,d)),coarse=definedSurface(surfaceDefinition(s),{uSegments:2,vSegments:1});
+ const cell=subdivide(s,1,1).members[0],coarseCell=subdivide(coarse,1,1).members[0];
+ near(cell.surfacePoint!,[2,.5,2.25]);assert.notDeepEqual(cell.normal,cell.faceNormal);near(cell.normal,evaluateSurfaceAt(s,.5,.5).normal!.p);
+ assert.deepEqual(cell.properties,coarseCell.properties);near(cell.normal,coarseCell.normal);assert(Number(cell.properties.surfaceAreaApproxM2)>Number(cell.properties.faceAreaM2));
+ near(evaluateCellCenter(cell).normal.p,cell.normal);near(evaluateCellCenter(cell).frame.frame.z,cell.normal);
+ assert.equal(measureSurfaceArea(plane(a,'XY',4,3)).areaM2,12);
+ const bays=Object.fromEntries(Array.from({length:13},(_,i)=>['b'+i,{at:i/12}])),divs={d0:{at:0},d1:{at:.5},d2:{at:1}};
+ const grid=guideGrid(s,bays,divs),key='F/b0/b1/d0/d1',overrides={[key]:350},field=gradientField(.1,.3);
+ assert.equal(grid.members.length,24);assert.equal(makePanels(grid,200,overrides).members!.find(m=>m.id===key)!.properties.depthMm,350);
+ const changed=guideGrid(loft(line(a,b),rail(c,point(2,3,5),d)),bays,divs);
+ assert.notDeepEqual(changed.members[0].normal,grid.members[0].normal);assert.notDeepEqual(panelize(changed,field).members![0].geometry,panelize(grid,field).members![0].geometry);
+ const reduced={...bays};delete reduced.b1;const next=guideGrid(s,reduced,divs);
+ assert.equal(next.members.length,22);assert.deepEqual(makePanels(next,200,overrides).properties!.unresolved,[key]);assert.equal(panelize(next,field).members!.length,22);
+ assert.notEqual(panelize(next,field).members![0].properties.fieldValue,panelize(grid,field).members![0].properties.fieldValue);
+ assert.equal(summarizePanels(makePanels(grid,200,{}),250).properties!.totalDepthMm,4800);
+ assert.equal(summarizePanels(panelize(grid,field),250).properties!.count,24);
+});
