@@ -391,7 +391,16 @@ export function pickMembers(target:Value,paths:MemberPath[]):MemberSelection{
  const unique=[...new Map(paths.map(p=>[pathKey(p),[...p]])).values()];
  const allowed=isMemberSelection(target)?target.paths:undefined;
  const valid=unique.filter(p=>!!memberAt(root,p)&&(!allowed||allowed.some(q=>containsPath(q,p))));
- return {kind:'selection',target:root,paths:valid,properties:{count:valid.length,paths:valid,unresolved:unique.filter(p=>!valid.some(q=>pathKey(q)===pathKey(p)))}};
+ // Expose the selected paths under their own binding. Keep actual leaves by reference.
+ function branch(parent:Value,prefix:MemberPath):Member[]{
+  return (parent.members??[]).flatMap(member=>{
+   const path=[...prefix,member.id];
+   if(!valid.some(p=>containsPath(path,p)))return [];
+   return valid.some(p=>p.length===path.length&&containsPath(path,p))?[member]:
+    [{...member,geometry:[],members:branch(member,path)}]
+  })
+ }
+ return {kind:'selection',target:root,paths:valid,members:branch(root,[]),properties:{count:valid.length,paths:valid,unresolved:unique.filter(p=>!valid.some(q=>pathKey(q)===pathKey(p)))}};
 }
 export function filterMembers(target:Value,property:string,match:unknown):MemberSelection{
  const root=isMemberSelection(target)?target.target:target;

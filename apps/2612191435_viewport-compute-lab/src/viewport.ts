@@ -86,12 +86,14 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   // Eligibility is resolved before geometric ranking; coincident visible aliases retain
   // the controller's occurrence identity. Faces use the existing depth-sorted raycast.
   const projected=(p:T.Vector3)=>{const q=p.clone().project(camera);return q.z< -1||q.z>1?undefined:{x:(q.x+1)*host.clientWidth/2,y:(1-q.y)*host.clientHeight/2,z:q.z}};
-  function hitAt(clientX:number,clientY:number):Hit|undefined{
+  function hitAt(clientX:number,clientY:number,alternate=false):Hit|undefined{
     const bounds=renderer.domElement.getBoundingClientRect(),x=clientX-bounds.left,y=clientY-bounds.top;
     camera.updateMatrixWorld();
     let best:{hit:Hit;distance:number;depth:number;priority:number}|undefined;
+    const hits=new Map<string,Hit>();
     const surfaces:T.Object3D[]=[];
     const consider=(hit:Hit,distance:number,depth:number,priority:number)=>{
+      if(alternate)hits.set(pickKey(hit),hit);
       const rank=(p:number,d:number)=>p===3?2:p===2&&d<=7?1:0;
       const candidate={hit,distance,depth,priority};
       if(!best){best=candidate;return}const r=rank(priority,distance)-rank(best.priority,best.distance);
@@ -113,14 +115,18 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
         }
       }else surfaces.push(obj);
     }
-    if(best)return best.hit;
+    if(best&&!alternate)return best.hit;
     pointer.set(2*x/bounds.width-1,1-2*y/bounds.height);ray.setFromCamera(pointer,camera);
-    return ray.intersectObjects(surfaces,false)[0]?.object.userData.hit as Hit|undefined;
+    const faces=ray.intersectObjects(surfaces,false);
+    const first=best?.hit??faces[0]?.object.userData.hit as Hit|undefined;
+    if(!first||!alternate)return first;
+    for(const face of faces){const h=face.object.userData.hit;hits.set(pickKey(h),h)}
+    return [...hits.values()].find(h=>pickKey(h)!==pickKey(first))??first;
   }
   function clearPreselection(){preselection.hidden=true;delete host.dataset.preselection;renderer.domElement.style.cursor=''}
   let hovered:{x:number;y:number;exact:boolean}|undefined,hoverFrame=0;
   function showPreselection(){hoverFrame=0;if(!hovered||placement||isDragging){clearPreselection();return}
-    const {x,y,exact}=hovered,hit=hitAt(x,y);if(!hit){clearPreselection();return}
+    const {x,y,exact}=hovered,hit=hitAt(x,y,exact);if(!hit){clearPreselection();return}
     const address=hit.handle!==undefined?'Edit handle':describePick?.(hit,exact)??hit.name;
     const rect=renderer.domElement.getBoundingClientRect();preselection.style.left=x-rect.left+'px';preselection.style.top=y-rect.top+'px';preselection.textContent=address;preselection.hidden=false;host.dataset.preselection=address;renderer.domElement.style.cursor='pointer';
   }
@@ -134,7 +140,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     const start=down;down=undefined;
     if(!start||Math.hypot(start.x-e.clientX,start.y-e.clientY)>6||e.button!==0||isDragging||performance.now()<swallowUntil)return;
     if(placement&&onGround){const hit=placementHit(e.clientX,e.clientY);if(hit){showPlacement(hit);onGround(hit)}else showPlacement();lastHit=undefined;return;}
-    const hit=hitAt(e.clientX,e.clientY);
+    const hit=hitAt(e.clientX,e.clientY,e.altKey);
     if(!hit){if(candidates&&onGround){const bounds=renderer.domElement.getBoundingClientRect();pointer.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);ray.setFromCamera(pointer,camera);const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround({point:point.toArray(),local:point.toArray(),reason:'Fixed XY point'});}else onEmpty?.();lastHit=undefined;return;}
     if(hit.handle!==undefined)onHandle(hit.handle);
     else {lastHit={name:hit.name,member:hit.member};lastExact=e.altKey;onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey,lastExact);}

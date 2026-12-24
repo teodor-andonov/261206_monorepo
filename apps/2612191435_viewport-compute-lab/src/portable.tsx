@@ -378,8 +378,7 @@ async function pumpDrag(){
   if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status(focusTarget?'Live preview - shared input; other outputs may change; release to commit':'Live preview - release to commit')}
  }catch{}finally{dragInFlight=false;if(dragPending)window.setTimeout(()=>void pumpDrag(),16)}
 }
-function viewportPick(p:Pick,exact=false):Pick{return exact||!!pickTarget?p:{name:p.name}}
-const viewport=makeViewport($('#viewport'),(p,additive,exact)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(viewportPick(p,exact),additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
+const viewport=makeViewport($('#viewport'),(p,additive,exact)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(p,additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
  if(phase==='start'){dragGeneration++;dragPlan=handles()[activeHandle];dragPending=undefined;return}
  if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();return}
  if(!dragPlan||!ready)return;
@@ -387,7 +386,7 @@ const viewport=makeViewport($('#viewport'),(p,additive,exact)=>{if(!pickTarget)$
   if(phase==='preview'){dragPending={text:next,session:dragGeneration};void pumpDrag()}
   else{dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;void commit(next,selection)}
  }catch(e){status(String(e),true)}
-},hit=>acceptPointPlacement(hit),()=>{if(!draft&&!pickTarget)clearSelection()},(p,exact)=>activateHandle(viewportPick(p,exact)),(p,exact)=>{const chosen=viewportPick(p,exact);const value=memberFor(chosen)??current(chosen.name);return (refForPick(chosen)??chosen.name)+(value?' · '+value.kind:'')});
+},hit=>acceptPointPlacement(hit),()=>{if(!draft&&!pickTarget)clearSelection()},(p,exact)=>activateHandle(p),(p,exact)=>{const chosen=p;const value=memberFor(chosen)??current(chosen.name);return (refForPick(chosen)??chosen.name)+(value?' · '+value.kind:'')});
 function onPickReference(name:string){
  const target=pickTarget!;if(draft&&target.port.accept?.includes('point')){const pending=draft.pending[name],value=current(name) as Point|undefined;if(pending)placementAnchor=pending.point;else if(value?.kind==='point'){placementAnchor=value.p;pointLastReason='Exact point reference: '+name}}
  if(target.port.kind==='objects'){
@@ -521,21 +520,11 @@ function inspectorContent(){
  return <>
  <Action variant="ghost" className="w-full min-w-0 justify-start px-1" aria-label={"Inspect "+selection.name} onClick={()=>choose({name:selection.name})}><CallIdentity name={selection.name} command={cmd} callee={def?.callee}/></Action>
  <h2 className="sr-only">{selection.name}</h2>
- <div id="inspector-inputs" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Inputs</h3>
- {<div id="edit-scope" className="grid gap-1 text-xs text-muted-foreground"><span>Owner: {selection.name}{def?.callee?' = '+def.callee+'()':''}</span>{member?<span>{override?'Member-local override: '+override.label+'; other inputs belong to the whole call.':'No writable member-local override. Edit the owning call or its upstream inputs.'}</span>:<span>Shared call or data inputs: changes may affect other outputs.</span>}{focusTarget&&!samePick(selection,focusTarget)&&<span>Editing input for {refForPick(focusTarget)??focusTarget.name} — changes may affect other outputs.</span>}{plan?.partial&&<><span data-testid="partial-dependencies">Partial dependencies: untraced values may also control this result.</span>{plan.unresolved.find(u=>u.name!==selection.name)&&(()=>{const u=plan.unresolved.find(u=>u.name!==selection.name)!;return <Action onClick={()=>focusSource(u.name,u.index,true)}>Open untraced input: {u.name}</Action>})()}</>}</div>}
-
- {def&&!cmd&&!def.value.editable&&<Action onClick={()=>focusSource(selection.name,undefined,true)}>Open expression in Script</Action>}
- {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
-
- {table&&<><div className="text-xs text-muted-foreground">Authored data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
-
- {def&&cmd&&<>{cmd.ports.map((p,i)=>def.args[i]&&<Fragment key={i}>{inspectorArgument(selection.name,p,def.args[i],[i],disabled,v.kind==='view',def.args[0]?.ref)}</Fragment>)}</>}
-
- {!cmd&&!table&&!def?.value.editable&&(!def||def.value.literal===undefined)&&<p className="text-xs text-muted-foreground">No directly editable inputs.</p>}
- </div><Separator/>
- <div id="inspector-used-by" className="grid min-w-0 gap-1"><h3 className="text-sm font-medium">Used by</h3>{consumers.length?consumers.map(n=><Action variant="ghost" key={n} className="w-full min-w-0 justify-start px-1" data-focus-role={visibleRole({name:n})} onClick={()=>choose({name:n},false,true)} aria-label={n}><CallIdentity name={n} callee={definitions(source()).get(n)?.callee} command={descriptor(n)}/></Action>):<p className="text-xs text-muted-foreground">No known downstream references.</p>}</div><Separator/>
- <div id="inspector-outputs" data-selected-path={selection.member??pathKey([])} className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Outputs <span className="text-xs font-normal text-muted-foreground">{shapeLabel(v)}</span></h3><OutputTree key={selection.name} name={selection.name} value={v} selection={selection} address={refForPick} canSelect={p=>!!p.name} roleFor={visibleRole} onSelect={(p,a)=>choose(p,a,true)}/></div><Separator/>
- <div id="inspector-properties" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Selected output properties</h3>
+ <div id="inspector-properties" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Selected result</h3>
+ {path.length>0&&<nav aria-label="Containment path" className="flex flex-wrap gap-1">{path.map((id,i)=>{
+  const parent={name:selection.name,member:pathKey(path.slice(0,i+1))};
+  return <Action key={i} aria-current={i===path.length-1?'true':undefined} onClick={()=>choose(parent,false,true)}>{id}</Action>
+ })}</nav>}
  <code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><p className="text-xs text-muted-foreground">{shapeLabel(member??v)}</p>
  {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{isPreviewed(selection)&&shown?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Shown through edit context · not saved here":"Hidden in saved view"}</p>}
  {member&&geometry&&<Choice name={"Show "+address+" in view"} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==="page"} onChange={show=>toggleVisibility(selection,show)}>Visible in view</Choice>}
@@ -553,12 +542,27 @@ function inspectorContent(){
 
  {!Object.keys(properties).length&&<p className="text-xs text-muted-foreground">{geometry?"No additional named properties.":"No additional named data."}</p>}
 <div className="flex flex-wrap gap-1.5">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div>
- </div></>
+ </div><Separator/>
+ <div id="inspector-inputs" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Inputs</h3>
+ {<div id="edit-scope" className="grid gap-1 text-xs text-muted-foreground"><span>Binding: {selection.name}{def?.callee?' = '+def.callee+'()':''}</span>{member?<span>{override?'Member-local override: '+override.label+'; other inputs belong to the whole call.':'No writable member-local override. Edit the owning call or its upstream inputs.'}</span>:<span>Shared call or data inputs: changes may affect other outputs.</span>}{focusTarget&&!samePick(selection,focusTarget)&&<span>Editing input for {refForPick(focusTarget)??focusTarget.name} — changes may affect other outputs.</span>}{plan?.partial&&<><span data-testid="partial-dependencies">Partial dependencies: untraced values may also control this result.</span>{plan.unresolved.find(u=>u.name!==selection.name)&&(()=>{const u=plan.unresolved.find(u=>u.name!==selection.name)!;return <Action onClick={()=>focusSource(u.name,u.index,true)}>Open untraced input: {u.name}</Action>})()}</>}</div>}
+
+ {def&&!cmd&&!def.value.editable&&<Action onClick={()=>focusSource(selection.name,undefined,true)}>Open expression in Script</Action>}
+ {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
+
+ {table&&<><div className="text-xs text-muted-foreground">Authored data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
+
+ {def&&cmd&&<>{cmd.ports.map((p,i)=>def.args[i]&&<Fragment key={i}>{inspectorArgument(selection.name,p,def.args[i],[i],disabled,v.kind==='view',def.args[0]?.ref)}</Fragment>)}</>}
+
+ {!cmd&&!table&&!def?.value.editable&&(!def||def.value.literal===undefined)&&<p className="text-xs text-muted-foreground">No directly editable inputs.</p>}
+ </div><Separator/>
+ <div id="inspector-used-by" className="grid min-w-0 gap-1"><h3 className="text-sm font-medium">Used by</h3>{consumers.length?consumers.map(n=><Action variant="ghost" key={n} className="w-full min-w-0 justify-start px-1" data-focus-role={visibleRole({name:n})} onClick={()=>choose({name:n},false,true)} aria-label={n}><CallIdentity name={n} callee={definitions(source()).get(n)?.callee} command={descriptor(n)}/></Action>):<p className="text-xs text-muted-foreground">No known downstream references.</p>}</div><Separator/>
+ <div id="inspector-outputs" data-selected-path={selection.member??pathKey([])} className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Outputs <span className="text-xs font-normal text-muted-foreground">{shapeLabel(v)}</span></h3><OutputTree key={selection.name} name={selection.name} value={v} selection={selection} address={refForPick} canSelect={p=>!!p.name} roleFor={visibleRole} onSelect={(p,a)=>choose(p,a,true)}/></div><Separator/>
+</>
 }
 let inspectorIdentity='',inspectorPickIdentity='';
 function renderInspector(){
  const host=$('#inspect'),identity=draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name;
- renderRegion(host,<><div className="text-sm font-semibold">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;if(selection.member&&!draft&&!multi.length)requestAnimationFrame(()=>{if(inspectorPickIdentity!==exact)return;const chosen=host.querySelector('#inspector-outputs [aria-current=true]');chosen?.scrollIntoView({block:'nearest'});host.querySelector('#inspector-outputs h3')?.scrollIntoView({block:'start'})})}
+ renderRegion(host,<><div className="text-sm font-semibold">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;host.scrollTop=0}
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};

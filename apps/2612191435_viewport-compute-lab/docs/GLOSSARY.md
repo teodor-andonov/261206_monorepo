@@ -1,6 +1,8 @@
 # Glossary
 
-Vocabulary for the #143 v0.9 experiment (2026-12-23).
+**Occurrence** means a binding and its exact containment path. A filtered panel and the same panel under an assembly share geometry but retain different addresses. A transformed copy has its own geometry.
+
+Click the hovered result. Alt picks an overlapping alternative, Ctrl toggles results in order, and Explorer selects whole bindings. Use the Inspector path to ascend and Outputs to descend. Script and Graph show the owning declaration and supported references.
 
 **Function**: Reusable code that computes data from inputs.
 

@@ -13,9 +13,9 @@ const address=()=>inspect.locator('.output-address').innerText();
 const edit=async text=>{await page.locator('.cm-content').focus();await page.keyboard.press('Control+a');await page.keyboard.insertText(text);await click('Run');await valid()};
 const hover=async(x,y)=>{await page.mouse.move(x,y);await page.waitForTimeout(45);return await page.locator('#viewport').getAttribute('data-preselection')};
 const pick=async(x,y,alt=false)=>{if(alt)await page.keyboard.down('Alt');try{await page.mouse.click(x,y)}finally{if(alt)await page.keyboard.up('Alt')}};
-const scanMembers=async()=>{const box=await canvas.boundingBox(),hits={};await page.keyboard.down('Alt');try{
+const scanMembers=async()=>{const box=await canvas.boundingBox(),hits={};
  for(let y=.12;y<.91;y+=.01){const x=box.x+box.width/2,q=box.y+box.height*y,text=await hover(x,q);const m=text?.match(/^(move1\[[01]\]) · curve$/);if(m&&!hits[m[1]])hits[m[1]]=[x,q];if(Object.keys(hits).length===2)break}
- }finally{await page.keyboard.up('Alt')}assert.equal(Object.keys(hits).length,2,JSON.stringify(hits));return hits};
+ assert.equal(Object.keys(hits).length,2,JSON.stringify(hits));return hits};
 try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();
  await row('division').click();assert.equal(await inspect.locator('[data-output-path]').count(),2,'Only root output rows initially');
@@ -27,13 +27,13 @@ try{
  const empty=await source(),model=empty.replace('export const display:string[]=[];','export const display:string[]=["curveA","curveB"];')+'\nexport const p1=point(-3,0,0);\nexport const p2=point(3,0,0);\nexport const p3=point(-3,0,4);\nexport const p4=point(3,0,4);\nexport const curveA=line(p1,p2);\nexport const curveB=line(p3,p4);\nexport const offset=vector(12,0,0);\n';
  await edit(model);await row('curveA').click();await row('curveB').click({modifiers:['Control']});assert.deepEqual(JSON.parse(await page.locator('#code').getAttribute('data-selected-addresses')),['curveA','curveB']);await click('Move');await page.getByLabel('Vector',{exact:true}).selectOption('offset');await click('Apply');await valid();
  await row('move1').click();await click('Zoom');await page.waitForTimeout(200);const hits=await scanMembers();
- await pick(...hits['move1[0]']);assert.equal(await address(),'move1');assert.equal(await row('move1').getAttribute('aria-selected'),'true');
- await pick(...hits['move1[1]'],true);assert.equal(await address(),'move1[1]');assert.equal(await outputRow(page,['1']).getAttribute('aria-current'),'true');
+ await pick(...hits['move1[0]']);assert.equal(await address(),'move1[0]');assert.equal(await row('move1').getAttribute('aria-selected'),'true');
+ await pick(...hits['move1[1]']);assert.equal(await address(),'move1[1]');assert.equal(await outputRow(page,['1']).getAttribute('aria-current'),'true');
  assert.equal(await page.locator('#code').getAttribute('data-selected-address'),'move1[1]');assert.equal(await page.locator('.cm-selected-binding').getAttribute('title'),'Selected output: move1[1]');
  await outputRow(page,['0']).click();assert.equal(await address(),'move1[0]');assert.match(await page.locator('#viewport .labels .strong').first().innerText(),/move1\[0\]/);
  await click('Graph');assert.equal(await page.locator('[data-node=move1]').getAttribute('data-selected-ref'),'move1[0]');assert((await page.locator('#graph-hint').innerText()).includes('move1[0]'));
  await click('Script');await page.screenshot({path:join(tmpdir(),'bobi-219-moved-inspector.png')});
- await row('move1').click();await click('Loft between curves');
+ await row('move1').click();assert.equal(await address(),'move1');await click('Loft between curves');
  // No modifier is required while a typed command requests an individual curve.
  await pick(...hits['move1[0]']);assert.equal(await page.getByLabel('First curve',{exact:true}).inputValue(),'move1[0]');
  await pick(...hits['move1[1]']);assert.equal(await page.getByLabel('Second curve',{exact:true}).inputValue(),'move1[1]');
