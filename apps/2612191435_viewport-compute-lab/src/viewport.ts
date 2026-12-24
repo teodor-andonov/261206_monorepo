@@ -4,7 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
 import {selectionBlue,selectionFillBlue,editableOrange} from './focus-colors.ts';
 import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
-export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
+export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 export type Pick={name:string,cell?:number,member?:string,output?:boolean};
 export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
 export const picksOverlap=(a:Pick,b:Pick)=>pickContains(a,b)||pickContains(b,a);
@@ -23,10 +23,11 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   host.prepend(renderer.domElement);
   const labels=document.createElement('div');labels.className='labels';host.append(labels);
  const snapMarker=document.createElement('div');snapMarker.className='snap-marker';snapMarker.hidden=true;host.append(snapMarker);
+ const handleReadout=document.createElement('div');handleReadout.className='handle-readout';handleReadout.hidden=true;host.append(handleReadout);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
   camera.up.set(0,0,1);
   const orbit=new OrbitControls(camera,renderer.domElement);
-  orbit.enableDamping=false;
+  orbit.enableDamping=false;orbit.zoomToCursor=true;
   orbit.target.set(0,0,1.4);
   camera.position.set(6.7,-10.4,5);
   orbit.update();
@@ -62,7 +63,12 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   if(config||placement)dirty=true;placement=config;showPlacement();
  }
   const report=(phase:'start'|'preview'|'end'|'cancel')=>{
-    drag(phase,proxy.position.toArray(),new T.Vector3(1,0,0).applyQuaternion(proxy.quaternion).toArray());
+    const position=proxy.position.toArray(),direction=new T.Vector3(1,0,0).applyQuaternion(proxy.quaternion).toArray(),fmt=(n:number)=>Number(n.toFixed(4));
+    handleReadout.hidden=phase==='end'||phase==='cancel'||!active;
+    if(active&&!handleReadout.hidden){const m=active.measure;const value=m&&active.direction?Math.max(m.minimum,v(position).sub(v(m.origin)).dot(v(active.direction))*m.factor):undefined;
+      handleReadout.textContent=active.label+' · '+(value!==undefined?fmt(value)+' m':active.mode==='vector'?direction.map(fmt).join(', ')+' unit direction':position.map(fmt).join(', ')+' m')
+    }
+    drag(phase,position,direction);
   };
   control.addEventListener('change',()=>{dirty=true});
   control.addEventListener('dragging-changed',event=>{orbit.enabled=!event.value;});

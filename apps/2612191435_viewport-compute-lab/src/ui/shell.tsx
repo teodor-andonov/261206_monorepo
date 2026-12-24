@@ -38,7 +38,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'0%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
    <section id="palette" className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto rounded-lg bg-card p-3">
     <h2 className="text-sm font-semibold">Commands</h2>
-    <Input id="filter" placeholder="Find command" aria-label="Find command"/>
+    <div className="flex gap-1"><Input id="filter" placeholder="Find command" aria-label="Find command"/><Button id="repeat-command" variant="outline" size="sm" title="Repeat last command (R)" disabled>Repeat</Button></div>
     <div id="choices" className="grid gap-3"/>
    </section>
    </ResizablePanel>
