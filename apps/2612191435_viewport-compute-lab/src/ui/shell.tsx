@@ -12,7 +12,6 @@ import {ResizablePanelGroup,ResizablePanel,ResizableHandle} from './shadcn/resiz
 import {createRef,useEffect,useState,type RefObject} from 'react';
 import type {PanelImperativeHandle} from 'react-resizable-panels';
 type Panels={commands:RefObject<PanelImperativeHandle|null>;inspector:RefObject<PanelImperativeHandle|null>;source:RefObject<PanelImperativeHandle|null>};
-const toggle=(ref:RefObject<PanelImperativeHandle|null>)=>{const p=ref.current;if(p)p.isCollapsed()?p.expand():p.collapse()};
 // Stock resizable handle, styled with workspace tokens and a larger invisible resting gap.
 function WorkspaceDivider({id}:{id:string}){return <ResizableHandle id={id} className="w-2 bg-muted hover:bg-border focus-visible:ring-2 dark:bg-background dark:hover:bg-border aria-[orientation=horizontal]:h-2"/>}
 
@@ -31,7 +30,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <Button variant="outline" size="sm" id="reference-rhino">Reference 3DM</Button><Button variant="outline" size="sm" id="refresh-rhino">Refresh 3DM</Button><Button variant="outline" size="sm" id="import-rhino">Import 3DM selection</Button><Button variant="outline" size="sm" id="import-rhino-proxy">Import proxies</Button><Button variant="outline" size="sm" id="export-rhino">Export 3DM native</Button><Button variant="outline" size="sm" id="export-rhino-mesh">Export 3DM + mesh</Button><span className="grow max-sm:hidden"/>
    <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
    <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Toggle Edit (Tab)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Edit</Button>
-   <Button variant="outline" size="sm" id="source-toggle" onClick={()=>toggle(panels.source)}>Source</Button><Button variant="outline" size="sm" id="command" onClick={()=>toggle(panels.commands)}>Commands</Button><Button variant="outline" size="sm" id="inspector-toggle" onClick={()=>toggle(panels.inspector)}>Inspector</Button>
+   <Button variant="outline" size="sm" id="source-toggle">Source</Button><Button variant="outline" size="sm" id="command">Commands</Button><Button variant="outline" size="sm" id="inspector-toggle">Inspector</Button>
   </header>
   <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
    <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'0%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
