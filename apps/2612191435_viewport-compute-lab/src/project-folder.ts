@@ -46,4 +46,3 @@ export async function writeFolder(folder:Folder,desired:ProjectFiles,previous:Pr
   await writer.write(typeof text==='string'?text:new Uint8Array(text));await writer.close();
  }
 }
-

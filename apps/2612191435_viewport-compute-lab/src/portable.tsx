@@ -1,3 +1,4 @@
+import {importPayload,type RhinoMember} from '../portable-project/rhino-reference.ts';
 import {decodeAssets} from './rhino-browser.ts';
 import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
@@ -183,7 +184,7 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
  if(!v||!cmd||!def||pick.member||multiple)return [];
  const coord=(target:string,p:V)=>{let next=source();for(let i=0;i<3;i++)next=editArgument(next,target,i,numeric(p[i]));return next};
  const position=(target:string):V|undefined=>{const value=current(target);return value?.geometry?.[0]?.points.at(-1)};
- const validCoords=(target:string)=>defs.get(target)?.args.length===3&&defs.get(target)!.args.every(a=>typeof a.literal==='number');
+ const validCoords=(target:string)=>(defs.get(target)?.args.length===3||defs.get(target)?.command==='importedPoint')&&defs.get(target)!.args.slice(0,3).every(a=>typeof a.literal==='number');
  const shape=v.geometry?.find(p=>p.type==='line'),origin=shape?.points[0],end=shape?.points.at(-1),direction=origin&&end&&length(sub(end,origin))>1e-9?unit(sub(end,origin)):undefined;
  const plans:HandlePlan[]=[];
  if(cmd.handle&&validCoords(name)&&position(name)){const pos=position(name)!;plans.push({label:cmd.handle==='point'?'Move point':'Rotate vector',mode:cmd.handle==='point'?'point':'vector',position:cmd.handle==='point'?pos:[0,0,0],direction:cmd.handle==='vector'?unit(pos):undefined,rewrite:(p,d)=>coord(name,cmd.handle==='point'?p:mul(d,length(pos)))})}
@@ -617,6 +618,31 @@ async function referenceRhino(refreshPath?:string){
  await applyFiles(next,false,submitted);selection={name};status(refreshPath?'Refreshed Rhino copy by GUID; missing members remain inspectable':'Referenced '+Object.keys(asset.objects).length+' Rhino objects ('+asset.units+')');viewport.frameAll();
  }catch(e){status(String(e),true)}finally{busy=false;render()}
 }
+async function importSelectedRhino(allowProxy=false){
+ if(!ready||busy||activity||mode()!=='normal')return;
+ const members=new Map<string,RhinoMember>();
+ for(const pick of selectedPicks()){
+  const value=memberFor(pick)??current(pick.name);if(!value)continue;
+  const addMember=(m:RhinoMember)=>{if(m.kind==='rhino-reference'||m.kind==='rhino-missing')members.set(String(m.source??m.id),m);else for(const child of m.members??[])addMember(child)};
+  if('id' in value)addMember(value as RhinoMember);else for(const m of value.members??[])addMember(m);
+ }
+ if(!members.size){status('Select Rhino reference objects or a reference collection first',true);return}
+ let text=source();const added:string[]=[],report:string[]=[];
+ if(!text.includes('rhinoImportCommands')){
+  text="import {importedPoint, importedCurve, importedMesh, rhinoImportCommands} from './rhino-reference.ts';\n"+text;
+  const d=definitions(text).get('commands');if(!d){status('Project has no command catalogue',true);return}
+  text=replaceSpan(text,d.value,'[...('+d.value.text+'), ...rhinoImportCommands]');
+ }
+ for(const member of members.values()){
+  try{const {command,args,fidelity}=importPayload(member,allowProxy),name=uniqueName(text,command);
+   text=appendCommand(text,name,command,args.map(a=>JSON.stringify(a)));added.push(name);report.push(String(member.properties.name??member.id)+': '+fidelity);
+  }catch(e){report.push(String(member.properties.name??member.id)+': '+String(e instanceof Error?e.message:e))}
+ }
+ if(!added.length){status(report.join(' | '),true);alert(report.join('\n'));return}
+ text=changeVisible(text,[...shownNames(),...added]);if(await commit(text,{name:added[0]})){status('Imported '+added.length+' editable object(s); original reference preserved');alert(report.join('\n'))}
+}
+$('#import-rhino').onclick=()=>void importSelectedRhino(false);
+$('#import-rhino-proxy').onclick=()=>void importSelectedRhino(true);
 $('#reference-rhino').onclick=()=>void referenceRhino();
 $('#refresh-rhino').onclick=()=>{const path=(memberFor(selection)??current(selection.name))?.properties?.asset;if(typeof path==='string')void referenceRhino(path);else status('Select a Rhino reference to refresh',true)};
 $('#save').onclick=()=>void(folder?syncProject():copyProject(true));
@@ -632,7 +658,3 @@ $('#focus-mode').onclick=()=>focusTarget?exitFocus():beginFocus();$('#focus-sele
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
 window.addEventListener('testlab:themechange',theme);theme();setFiles(starterFiles);void evaluate(true);
-
-
-
-

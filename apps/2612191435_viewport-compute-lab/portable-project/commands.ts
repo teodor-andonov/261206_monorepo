@@ -322,7 +322,7 @@ export function cornerFlatness(q:Quad):number|null{
 // Additive rigid/uniform transformations. Source objects remain unchanged.
 type Mapping={point:(p:V)=>V;direction:(p:V)=>V;scale:number};
 const finiteV=(v:V)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
-const geometryKinds=['point','curve','plane','surface','collection','selection','cell','panel','module','frame','profile','fixing','mullion','transom','fin','cap','vector'];
+const geometryKinds=['point','curve','plane','surface','mesh','collection','selection','cell','panel','module','frame','profile','fixing','mullion','transom','fin','cap','vector'];
 function scaledProperties(p:Record<string,unknown>|undefined,s:number){
  if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;for(const key of ['areaM2','faceAreaM2','surfaceAreaApproxM2','sourceFaceAreaM2','sourceSurfaceAreaApproxM2'])if(typeof p[key]==='number')out[key]=Number(p[key])*s*s;if(typeof p.volumeM3==='number')out.volumeM3=p.volumeM3*s*s*s;return out;
 }
@@ -337,7 +337,7 @@ function mapMember(v:Member,m:Mapping):Member{
 function mapValue(v:Value,m:Mapping):Value{
  if(isMemberSelection(v))return {kind:'collection',properties:{count:v.paths.length,unresolved:v.properties?.unresolved??[]},members:selectionEntries(v).map(({member,path})=>({...mapMember(member,m),id:pathKey(path),source:pathKey(path)}))};
  if(!geometryKinds.includes(v.kind)&&!v.geometry?.length&&!v.members?.length)throw Error('Choose geometric results.');
- if(v.kind==='point'){const p=v as Point;return {...v,...point(...m.point(p.p))}}
+ if(v.kind==='point'){const p=v as Point;const mapped=point(...m.point(p.p));return {...v,...mapped,properties:{...v.properties,...mapped.properties}}}
  if(v.kind==='vector'){const p=v as Vector;return vector(...m.direction(p.p))}
  if(v.kind==='curve'){const c=v as Curve;return c.definition?{...c,...definedCurve(mapCurveDefinition(c.definition,m.point)),properties:scaledProperties(c.properties,m.scale)} as Curve:{...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
  if(v.kind==='plane'){const p=v as Plane;return framedPlane(frame(m.point(p.p),m.direction(p.frame.x),m.direction(p.frame.y)),p.width*m.scale,p.height*m.scale)}

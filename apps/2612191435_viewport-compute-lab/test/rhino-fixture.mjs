@@ -18,6 +18,3 @@ export function refreshed(f){
  const d=r.File3dm.fromByteArray(f.bytes);d.objects().get(0).geometry().location=[5000,2000,3000];d.objects().delete(f.poly);
  const bytes=d.toByteArray();d.delete();return bytes;
 }
-
-
-

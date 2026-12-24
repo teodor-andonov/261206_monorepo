@@ -31,5 +31,3 @@ export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:R
  const values=collectValues(p);for(const v of Object.values(values))memberEntries(v);
  return {values,commands:Array.isArray(p.commands)?(p.commands as Command[]).filter(c=>c&&typeof c.name==="string"&&Array.isArray(c.ports)):[],display:Array.isArray(p.display)?p.display as string[]:Object.keys(values),groups:p.groups&&typeof p.groups==='object'?p.groups as Record<string,string[]>:{},visibility:p.visibility&&typeof p.visibility==='object'?p.visibility as Visibility:{}};
 }
-
-

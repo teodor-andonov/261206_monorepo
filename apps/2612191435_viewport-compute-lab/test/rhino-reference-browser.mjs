@@ -10,7 +10,7 @@ const edge=process.env['ProgramFiles(x86)']+'\\Microsoft\\Edge\\Application\\mse
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync(edge)?edge:undefined),args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(25000);page.on('dialog',d=>d.accept());page.on('pageerror',e=>console.error('Page error:',e));
 await page.addInitScript(()=>{window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle(window.__rhinoFolder??'rhino-test',{create:true})}});
-const click=n=>page.getByRole('button',{name:n,exact:true}).click(),status=pattern=>page.getByRole('status').filter({hasText:pattern}).waitFor();
+const click=n=>page.getByRole('button',{name:n,exact:true}).click(),status=async pattern=>{try{await page.getByRole('status').filter({hasText:pattern}).waitFor()}catch(e){console.log('Status:',await page.getByRole('status').innerText());throw e}};
 const fixture=synthetic();
 async function pickFile(label,bytes){const pending=page.waitForEvent('filechooser');await click(label);await(await pending).setFiles({name:'fixture.3dm',mimeType:'application/octet-stream',buffer:Buffer.from(bytes)})}
 const dir=mkdtempSync(join(tmpdir(),'rhino-portable-'));
@@ -23,15 +23,18 @@ try{
  await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:fixture.point,exact:true}).click();
  assert.match(await inspect.textContent(),/Fixture point/);assert.match(await inspect.textContent(),/Synthetic layer/);assert.match(await inspect.textContent(),/Fixture point/);
  await click('Zoom');const canvas=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(canvas.x+canvas.width/2,canvas.y+canvas.height/2);assert.match(await inspect.textContent(),/Fixture point/);
+ await page.locator('[data-name="rhinoReference1"] .entry').click();await click('Import 3DM selection');await status(/Imported 4 editable/);
+ const row=n=>page.locator('[data-name="'+n+'"] .entry'),form=page.locator('#command-form');
+ await row('importedPoint1').click();const x=inspect.getByLabel('X',{exact:true});await x.fill('3');await x.press('Tab');await status(/Valid executable/);assert(await inspect.getByRole('button',{name:'Move point',exact:true}).isVisible());
+ await click('Vector');await form.getByLabel('Z',{exact:true}).fill('3');await form.getByLabel('Z',{exact:true}).press('Tab');await click('Apply');await status(/Valid executable/);
+ await row('importedCurve2').click();await click('Move');await form.getByLabel('Vector',{exact:true}).selectOption('vector1');await click('Apply');await status(/Valid executable/);
+ await row('move1').click();await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:'0',exact:true}).click();await click('Loft through ordered sections');await form.getByLabel('Ordered sections importedCurve2',{exact:true}).check();await click('Apply');await status(/Valid executable/);
  await page.evaluate(()=>window.__rhinoFolder='rhino-export');await click('Export project');await status(/Exported runnable/);
  const files=await page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),folder=await root.getDirectoryHandle('rhino-export'),result={};for await(const item of folder.values()){if(item.kind==='file')result[item.name]=await(await item.getFile()).text();else if(item.name==='assets'){for await(const f of item.values())result['assets/'+f.name]=Array.from(new Uint8Array(await(await f.getFile()).arrayBuffer()))}}return result});
  mkdirSync(join(dir,'assets'));mkdirSync(join(dir,'node_modules'));symlinkSync(fileURLToPath(new URL('../../../node_modules/rhino3dm/',import.meta.url)),join(dir,'node_modules','rhino3dm'),'junction');
  for(const [name,value] of Object.entries(files))writeFileSync(join(dir,name),typeof value==='string'?value:Buffer.from(value));
- assert.deepEqual(Buffer.from(files['assets/fixture.3dm']),Buffer.from(fixture.bytes));const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(run.status,0,run.stderr);assert.equal(JSON.parse(run.stdout).rhinoReference1.members.length,5);
+ assert.deepEqual(Buffer.from(files['assets/fixture.3dm']),Buffer.from(fixture.bytes));const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(run.status,0,run.stderr);const result=JSON.parse(run.stdout);assert.equal(result.rhinoReference1.members.length,5);assert.deepEqual(result.importedPoint1.p,[3,2,3]);assert.equal(result.multiSectionLoft1.kind,'surface');assert.equal(result.importedCurve2.properties.rhino.guid,fixture.curve);
  await click('Open project');await status(/Opened project folder/);await page.locator('[data-name="rhinoReference1"] .entry').click();
  await pickFile('Refresh 3DM',refreshed(fixture));await status(/Refreshed Rhino copy/);await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:fixture.poly,exact:true}).click();assert.match(await inspect.textContent(),/Missing GUID/);
  console.log('Browser reference and GUID refresh, viewport pick, portable Node reopen passed.');
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true})}
-
-
-

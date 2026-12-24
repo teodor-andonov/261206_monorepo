@@ -16,4 +16,3 @@ export function newProjectFiles():Files{
  if(!commandRegistry)throw Error('Missing default command catalogue');
  return {...starterFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry+'\n'};
 }
-
