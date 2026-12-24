@@ -1,7 +1,7 @@
 // Small, browser-independent computational runtime. No DOM or app imports.
 export type V = [number, number, number];
 export type Quad = [V,V,V,V];
-export type Primitive = {type:'point'|'line'|'quad';points:V[];color?:number;opacity?:number};
+export type Primitive = {type:'point'|'line'|'triangle'|'quad';points:V[];color?:number;opacity?:number};
 export type Member = {access?:string|number;id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
 export type Value = {kind:string;geometry?:Primitive[];properties?:Record<string,unknown>;members?:Member[]};
 // Keys are arrays of explicit local identifiers; a slash inside an ID is not a hierarchy separator.
@@ -43,7 +43,9 @@ export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
 export type SurfaceDefinition=
  | {readonly type:'plane';readonly frame:Frame;readonly width:number;readonly height:number}
- | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]};
+ | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]}
+ | {readonly type:'coons';readonly bottom:CurveDefinition;readonly right:CurveDefinition;readonly top:CurveDefinition;readonly left:CurveDefinition}
+ | {readonly type:'extrusion';readonly profile:CurveDefinition;readonly displacement:V};
 export type Surface=Value&{kind:'surface';definition?:SurfaceDefinition};
 export type Loft=Surface&{lower:Curve;upper:Curve;sections?:Curve[]};
 export type SurfaceInput=Surface|Plane;
@@ -230,12 +232,30 @@ function loftInterval(def:Extract<SurfaceDefinition,{type:'loft'}>,v:number){
 export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
  u=normalizedParameter(u);v=normalizedParameter(v);
  if(def.type==='plane')return add(def.frame.origin,add(mul(def.frame.x,(u-.5)*def.width),mul(def.frame.y,(v-.5)*def.height)));
+ if(def.type==='extrusion')return add(evaluateCurve(def.profile,u),mul(def.displacement,v));
+ if(def.type==='coons'){
+  const b=evaluateCurve(def.bottom,u),t=evaluateCurve(def.top,u),l=evaluateCurve(def.left,v),r=evaluateCurve(def.right,v);
+  const c0=mix(evaluateCurve(def.bottom,0),evaluateCurve(def.bottom,1),u),c1=mix(evaluateCurve(def.top,0),evaluateCurve(def.top,1),u);
+  return sub(add(mix(b,t,v),mix(l,r,u)),mix(c0,c1,v))
+ }
  const {i,t}=loftInterval(def,v);return mix(evaluateCurve(def.sections[i],u),evaluateCurve(def.sections[i+1],u),t)
 }
 export type SurfacePartials={u?:V;v?:V;diagnostics:string[]};
 export function surfacePartials(def:SurfaceDefinition,u:number,v:number):SurfacePartials{
  u=normalizedParameter(u);v=normalizedParameter(v);
  if(def.type==='plane')return {u:mul(def.frame.x,def.width),v:mul(def.frame.y,def.height),diagnostics:[]};
+ if(def.type==='extrusion'){
+  const du=curveDerivative(def.profile,u);return {u:du,v:def.displacement,diagnostics:du?[]:['U tangent undefined at profile corner or seam']}
+ }
+ if(def.type==='coons'){
+  const blend=(a:V|undefined,b:V|undefined,t:number)=>t<=1e-9?a:t>=1-1e-9?b:a&&b?mix(a,b,t):undefined;
+  const bu=blend(curveDerivative(def.bottom,u),curveDerivative(def.top,u),v),lv=blend(curveDerivative(def.left,v),curveDerivative(def.right,v),u);
+  const p00=evaluateCurve(def.bottom,0),p10=evaluateCurve(def.bottom,1),p01=evaluateCurve(def.top,0),p11=evaluateCurve(def.top,1);
+  const du=bu?sub(add(bu,sub(evaluateCurve(def.right,v),evaluateCurve(def.left,v))),mix(sub(p10,p00),sub(p11,p01),v)):undefined;
+  const dv=lv?sub(add(lv,sub(evaluateCurve(def.top,u),evaluateCurve(def.bottom,u))),mix(sub(p01,p00),sub(p11,p10),u)):undefined;
+  const diagnostics:string[]=[];if(!du)diagnostics.push('U tangent undefined at boundary curve corner');if(!dv)diagnostics.push('V tangent undefined at boundary curve corner');
+  return {u:du,v:dv,diagnostics}
+ }
  const {i,t,span}=loftInterval(def,v),a=def.sections[i],b=def.sections[i+1],duA=curveDerivative(a,u),duB=curveDerivative(b,u);
  const du=t<=1e-9?duA:t>=1-1e-9?duB:duA&&duB?mix(duA,duB,t):undefined;
  const dv=mul(sub(evaluateCurve(b,u),evaluateCurve(a,u)),1/span),diagnostics:string[]=[];
@@ -246,13 +266,21 @@ export function surfacePartials(def:SurfaceDefinition,u:number,v:number):Surface
  return {u:du,v:dv,diagnostics}
 }
 export type SurfacePreviewQuality={uSegments?:number;vSegments?:number};
+function curveBreaks(def:CurveDefinition):number[]{
+ if(def.type==='polyline'){const p=pathVertices(def),total=pathLength(p);let sum=0;return p.slice(1,-1).map((q,i)=>(sum+=length(sub(q,p[i])))/total)}
+ if(def.type==='spline')return def.fit.slice(1,-1).map((_,i)=>(i+1)/(def.fit.length-1));
+ return []
+}
+const orderedParameters=(values:number[])=>[...values].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-10);
 export function tessellateSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
- const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??1;
+ const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??(def.type==='coons'?16:1);
  if(!Number.isInteger(nu)||nu<1||nu>128||!Number.isInteger(nv)||nv<1||nv>64)throw Error('Use U segments 1-128 and V subdivisions 1-64 per station interval');
- const stations=def.type==='loft'?def.stations:[0,1],out:Primitive[]=[];
+ const uCurves=def.type==='loft'?def.sections:def.type==='coons'?[def.bottom,def.top]:def.type==='extrusion'?[def.profile]:[];
+ const us=orderedParameters([...Array.from({length:nu+1},(_,i)=>i/nu),...uCurves.flatMap(curveBreaks)]);
+ const stations=def.type==='loft'?def.stations:def.type==='coons'?orderedParameters([0,1,...curveBreaks(def.left),...curveBreaks(def.right)]):[0,1],out:Primitive[]=[];
  for(let k=1;k<stations.length;k++)for(let j=0;j<nv;j++){
   const v0=stations[k-1]+(stations[k]-stations[k-1])*j/nv,v1=stations[k-1]+(stations[k]-stations[k-1])*(j+1)/nv;
-  for(let i=0;i<nu;i++)out.push({type:'quad',points:[evaluateSurface(def,i/nu,v0),evaluateSurface(def,(i+1)/nu,v0),evaluateSurface(def,(i+1)/nu,v1),evaluateSurface(def,i/nu,v1)],opacity:.25})
+  for(let i=1;i<us.length;i++)out.push({type:'quad',points:[evaluateSurface(def,us[i-1],v0),evaluateSurface(def,us[i],v0),evaluateSurface(def,us[i],v1),evaluateSurface(def,us[i-1],v1)],opacity:.25})
  }
  return out
 }
@@ -271,7 +299,74 @@ export function multiSectionLoft(sections:Curve[],stations:number[]=[]):Loft{
 export function loft(lower:Curve,upper:Curve):Loft{return multiSectionLoft([lower,upper])}
 export function mapSurfaceDefinition(def:SurfaceDefinition,mapPoint:(p:V)=>V,mapDirection:(p:V)=>V,scale:number):SurfaceDefinition{
  if(def.type==='plane')return {...def,frame:frame(mapPoint(def.frame.origin),mapDirection(def.frame.x),mapDirection(def.frame.y)),width:def.width*scale,height:def.height*scale};
- return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]}
+ if(def.type==='loft')return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]};
+ if(def.type==='coons')return {...def,bottom:mapCurveDefinition(def.bottom,mapPoint),right:mapCurveDefinition(def.right,mapPoint),top:mapCurveDefinition(def.top,mapPoint),left:mapCurveDefinition(def.left,mapPoint)};
+ return {...def,profile:mapCurveDefinition(def.profile,mapPoint),displacement:mul(mapDirection(def.displacement),scale)}
+}
+export const surfaceTolerance=1e-7;
+export function coonsPatch(bottom:Curve,right:Curve,top:Curve,left:Curve):Surface{
+ const def:SurfaceDefinition={type:'coons',bottom:curveDefinition(bottom),right:curveDefinition(right),top:curveDefinition(top),left:curveDefinition(left)};
+ const check=(a:V,b:V,name:string)=>{if(length(sub(a,b))>surfaceTolerance)throw Error('Patch corner mismatch at '+name+'; check boundary directions')};
+ check(sample(bottom,0),sample(left,0),'bottom-left');check(sample(bottom,1),sample(right,0),'bottom-right');
+ check(sample(top,0),sample(left,1),'top-left');check(sample(top,1),sample(right,1),'top-right');
+ if([bottom,right,top,left].some(c=>length(sub(sample(c,0),sample(c,1)))<=surfaceTolerance))throw Error('Patch boundary must have distinct endpoints');
+ return definedSurface(def)
+}
+export function fourCornerPatch(a:Point,b:Point,c:Point,d:Point):Surface{return coonsPatch(line(a,b),line(b,c),line(d,c),line(a,d))}
+export function extrusionSurface(profile:Curve,displacement:V):Surface{
+ if(length(displacement)<=curveTolerance||!displacement.every(Number.isFinite))throw Error('Extrusion vector must be finite and nonzero');
+ const def:SurfaceDefinition={type:'extrusion',profile:curveDefinition(profile),displacement:copyPoint(displacement)};
+ if(![.13,.37,.61,.89].some(u=>{const d=surfacePartials(def,u,.5).u;return d&&length(d)>curveTolerance&&length(cross(unit(d),unit(displacement)))>curveTolerance}))throw Error('Extrusion is degenerate; profile and vector are parallel');
+ return definedSurface(def)
+}
+export function isClosedCurve(c:Curve){
+ const def=curveDefinition(c);return def.type==='polyline'&&def.closed||def.type==='arc'&&Math.abs(Math.abs(def.sweep)-2*Math.PI)<=1e-9
+}
+type P2=[number,number];
+const area2=(a:P2,b:P2,c:P2)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function capPolygon(profile:Curve){
+ const def=curveDefinition(profile);
+ if(!isClosedCurve(profile))throw Error('Closed extrusion needs a closed polyline or full circle');
+ const vertices=def.type==='polyline'?[...def.vertices]:Array.from({length:32},(_,i)=>evaluateCurve(def,i/32));
+ const origin=vertices[0],x=unit(sub(vertices[1],origin));let n:V|undefined;
+ for(const p of vertices.slice(2)){const q=cross(x,sub(p,origin));if(length(q)>surfaceTolerance){n=unit(q);break}}
+ if(!n)throw Error('Closed profile has no planar area');
+ if(vertices.some(p=>Math.abs(dot(sub(p,origin),n!))>surfaceTolerance))throw Error('Closed profile is non-planar');
+ const y=cross(n,x),points=vertices.map(p=>[dot(sub(p,origin),x),dot(sub(p,origin),y)] as P2);
+ const eps=surfaceTolerance*Math.max(surfaceTolerance,...vertices.map((p,i)=>length(sub(p,vertices[(i+1)%vertices.length]))));
+ if(vertices.some((p,i)=>vertices.slice(i+1).some(q=>length(sub(p,q))<=surfaceTolerance)))throw Error('Closed profile has repeated vertices');
+ const on=(a:P2,b:P2,p:P2)=>Math.abs(area2(a,b,p))<=eps&&p[0]>=Math.min(a[0],b[0])-surfaceTolerance&&p[0]<=Math.max(a[0],b[0])+surfaceTolerance&&p[1]>=Math.min(a[1],b[1])-surfaceTolerance&&p[1]<=Math.max(a[1],b[1])+surfaceTolerance;
+ const intersects=(a:P2,b:P2,c:P2,d:P2)=>{const ac=area2(a,b,c),ad=area2(a,b,d),ca=area2(c,d,a),cb=area2(c,d,b);return (ac>eps&&ad< -eps||ac< -eps&&ad>eps)&&(ca>eps&&cb< -eps||ca< -eps&&cb>eps)||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b)};
+ const count=points.length;
+ for(let i=0;i<count;i++)for(let j=i+1;j<count;j++)if(j!==i+1&&!(i===0&&j===count-1)&&intersects(points[i],points[(i+1)%count],points[j],points[(j+1)%count]))throw Error('Closed profile self-crosses or touches a nonadjacent edge');
+ const signed=points.reduce((sum,p,i)=>sum+p[0]*points[(i+1)%count][1]-p[1]*points[(i+1)%count][0],0)/2;
+ if(Math.abs(signed)<=eps)throw Error('Closed profile has zero area');
+ const profileNormal=signed>0?n:mul(n,-1),remaining=Array.from({length:count},(_,i)=>i);if(signed<0)remaining.reverse();
+ // Remove redundant collinear triangulation vertices only; the original side retains all profile vertices.
+ for(let changed=true;changed&&remaining.length>3;){changed=false;for(let i=0;i<remaining.length;i++){const a=points[remaining[(i+remaining.length-1)%remaining.length]],b=points[remaining[i]],c=points[remaining[(i+1)%remaining.length]];if(on(a,c,b)){remaining.splice(i,1);changed=true;break}}}
+ const triangles:number[][]=[];
+ while(remaining.length>3){let found=false;
+  for(let i=0;i<remaining.length;i++){const a=remaining[(i+remaining.length-1)%remaining.length],b=remaining[i],c=remaining[(i+1)%remaining.length],pa=points[a],pb=points[b],pc=points[c];if(area2(pa,pb,pc)<=eps)continue;
+   if(remaining.some(j=>j!==a&&j!==b&&j!==c&&area2(pa,pb,points[j])>=-eps&&area2(pb,pc,points[j])>=-eps&&area2(pc,pa,points[j])>=-eps))continue;
+   triangles.push([a,b,c]);remaining.splice(i,1);found=true;break
+  }
+  if(!found)throw Error('Closed profile could not be triangulated; check simple planar boundary')
+ }
+ triangles.push([...remaining]);
+ const area=def.type==='arc'?Math.PI*def.radius*def.radius:Math.abs(signed);
+ return {vertices,triangles,area,basisNormal:n,profileNormal,method:def.type==='arc'?'analytic circle (32-sided cap preview)':'planar polygon shoelace and ear-clipped triangles'}
+}
+export function closedExtrusion(profile:Curve,displacement:V){
+ const cap=capPolygon(profile),height=dot(cap.profileNormal,displacement);
+ if(!displacement.every(Number.isFinite)||Math.abs(height)<=surfaceTolerance)throw Error('Closed extrusion vector must have nonzero component normal to profile');
+ const sideReversed=height<0,side=extrusionSurface(sideReversed?reverseCurve(profile):profile,displacement);
+ const direction=dot(cap.basisNormal,displacement)>0;
+ function makeCap(end:boolean):Value{
+  const forward=end?direction:!direction,normal=forward?cap.basisNormal:mul(cap.basisNormal,-1);
+  const geometry:Primitive[]=cap.triangles.map(indices=>({type:'triangle',points:(forward?indices:[...indices].reverse()).map(i=>end?add(cap.vertices[i],displacement):copyPoint(cap.vertices[i]))}));
+  return {kind:'cap',geometry,properties:{areaM2:cap.area,normal,method:cap.method}}
+ }
+ return {side,startCap:makeCap(false),endCap:makeCap(true),profileAreaM2:cap.area,volumeM3:cap.area*Math.abs(height),sideReversed,method:cap.method}
 }
 export function grid(surface:Loft,guides:Guide[]):Grid{
  if(guides.length<2||guides.length>100||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>!g.id||/[\/]/.test(g.id)||!Number.isFinite(g.at)||g.at<0||g.at>1||(i>0&&g.at<=guides[i-1].at)))throw Error('Guides must have unique IDs and increasing positions in [0,1]');

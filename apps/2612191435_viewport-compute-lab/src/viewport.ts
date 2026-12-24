@@ -127,11 +127,11 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       if(!sameRefs(entry.refs,refs)){updateBuffer(entry,ps.flat());entry.refs=refs}
       appearance(entry.object,c,opacity,!overlay,opacity===1&&!overlay,overlay?8:0);put(entry.object,hit,1)
     }
-    type Batch={hit:Pick;color:number;opacity:number;quads:Quad[];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean};
+    type Batch={hit:Pick;color:number;opacity:number;quads:V[][];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean};
     const batches=new Map<string,Batch>(),selectedPicks=[...(pick?[pick]:[]),...multi];
     for(const {pick:hit,primitive:p,sourcePrimitive,provenance,label:title,focusRole,selectable,selected:markSelected} of marks){
       const selected=focusRole!=='context'&&selectable!==false&&(markSelected||selectedPicks.some(p=>pickContains(p,hit)));
-      const c=selected?(p.type==='quad'?selectionFillBlue:selectionBlue):eligible&&allowed(eligible,hit)&&!focusRole?color.text:p.color??color.text;
+      const c=selected?((p.type==='quad'||p.type==='triangle')?selectionFillBlue:selectionBlue):eligible&&allowed(eligible,hit)&&!focusRole?color.text:p.color??color.text;
       const opacity=selected||focusRole==='target'?1:p.opacity??1;
       const hitTarget=focusRole==='context'||selectable===false?undefined:hit;
       const base=JSON.stringify([p.type,(provenance??[hit]).map(pickKey),sourcePrimitive?.color,sourcePrimitive?.opacity]);
@@ -140,7 +140,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
         if(p.type==='point')dot(key,p.points[0],c,hitTarget,.085,content,opacity,focusRole==='handles');
         else stroke(key,p.points,c,hitTarget,opacity,focusRole==='handles'||focusRole==='inputs'||focusRole==='derived')
       }
-      if(p.type==='quad'){
+      if(p.type==='quad'||p.type==='triangle'){
         // The usual case is one appearance per occurrence class; preserve separate rendering
         // for an exceptional mixed projection rather than assigning the wrong hit or color.
         let key=base,part=0,batch=batches.get(key);
@@ -148,7 +148,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
           key=base+':'+ ++part;batch=batches.get(key)
         }
         if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}
-        batch.quads.push(p.points as Quad)
+        batch.quads.push(p.points)
       }
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole)
     }
@@ -157,8 +157,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       if(!mesh||!edgesMesh||!sameRefs(mesh.refs,quads)){
         const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
         for(const q of quads){
-          const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2,i,i+2,i+3);
-          for(let j=0;j<4;j++){const a=q[j],b=q[(j+1)%4],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
+          const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2);if(q.length===4)indices.push(i,i+2,i+3);
+          for(let j=0;j<q.length;j++){const a=q[j],b=q[(j+1)%q.length],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
         }
         if(mesh){updateBuffer(mesh,positions,indices);mesh.refs=quads}else mesh=retain(key+':faces',()=>({object:new T.Mesh(buffers(positions,indices),new T.MeshBasicMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),refs:quads}));
         if(edgesMesh){updateBuffer(edgesMesh,edges);edgesMesh.refs=quads}else edgesMesh=retain(key+':edges',()=>({object:new T.LineSegments(buffers(edges),new T.LineBasicMaterial()),refs:quads}));

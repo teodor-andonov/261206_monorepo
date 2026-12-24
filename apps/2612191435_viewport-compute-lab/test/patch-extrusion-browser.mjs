@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(20000);page.on('dialog',d=>d.accept());
+await page.addInitScript(()=>{window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle('patch-extrusion',{create:true})}});
+const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=async()=>{try{await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor()}catch(e){console.log(await page.getByRole('status').innerText());throw e}};
+const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};const row=n=>page.locator('[data-name="'+n+'"] .entry'),form=page.locator('#command-form'),inspect=page.locator('#inspect');
+const field=async(label,value,host=form)=>{const input=host.getByLabel(label,{exact:true});await input.fill(String(value));await input.press('Tab')};
+const apply=async()=>{await form.getByRole('button',{name:'Apply',exact:true}).click();await valid()};
+const create=async(name,nums={},refs={})=>{await click(name);for(const [k,v] of Object.entries(nums))await field(k,v);for(const [k,v] of Object.entries(refs))await form.getByLabel(k,{exact:true}).selectOption(v);await apply()};
+const child=async n=>{await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+const runSaved=async()=>{const files=await page.evaluate(async()=>{const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle('patch-extrusion'),files={};for await(const item of dir.values())if(item.kind==='file')files[item.name]=await(await item.getFile()).text();return files});assert.equal(files['project.ts'],await source());const directory=mkdtempSync(join(tmpdir(),'patch-extrusion-'));try{for(const [name,text] of Object.entries(files))writeFileSync(join(directory,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8'});assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout)}finally{rmSync(directory,{recursive:true,force:true})}};
+try{
+ await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
+ for(const [X,Y,Z] of [[0,0,0],[4,0,0],[4,3,1],[0,3,0],[4,3,0]])await create('Point',{X,Y,Z});
+ for(const [Start,End] of [['point1','point2'],['point2','point3'],['point4','point3'],['point1','point4']])await create('Line through points',{}, {Start,End});
+ const refs={'Bottom (U forward)':'line1','Right (V forward)':'line2','Top (U forward)':'line3','Left (V forward)':'line4'};
+ await create('Four-boundary patch',{},refs);await create('Four-corner patch',{}, {'Bottom left':'point1','Bottom right':'point2','Top right':'point3','Top left':'point4'});
+ await create('Evaluate surface UV',{U:.5,V:.5},{Surface:'coonsPatch1'});await row('evaluateSurfaceAt1').click();await child('point');assert.match(await inspect.textContent(),/z\s*0.25/);
+ await row('point3').click();await field('Z',2,inspect);await valid();await row('evaluateSurfaceAt1').click();await child('point');assert.match(await inspect.textContent(),/z\s*0.5/);
+ await create('Vector',{X:0,Y:0,Z:2});await create('Extrude open curve',{}, {Profile:'line1',Displacement:'vector1'});
+ await row('point1').click();for(const n of ['point2','point5','point4'])await row(n).click({modifiers:['Control']});
+ await create('Polyline',{}, {Closure:'closed'});await create('Extrude closed profile',{}, {Profile:'polyline1',Displacement:'vector1'});
+ await row('extrudeClosedProfile1').click();await child('endCap');assert.equal(await inspect.locator('.output-address').innerText(),'extrudeClosedProfile1.endCap');
+ await click('Isolate');await click('Zoom');await page.waitForTimeout(250);const b=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+ assert.equal(await inspect.locator('.output-address').innerText(),'extrudeClosedProfile1.endCap');await click('Exit isolation');
+ await create('Move',{}, {Vector:'vector1'});assert.match(await source(),/move\(\[extrudeClosedProfile1.endCap\], vector1\)/);
+ await create('Evaluate surface UV',{U:.1,V:.5},{Surface:'extrudeClosedProfile1.side'});
+ await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();const result=await runSaved();
+ assert.equal(result.coonsPatch1.definition.type,'coons');assert.equal(result.extrudeOpenCurve1.definition.type,'extrusion');
+ const closed=result.extrudeClosedProfile1.members;assert.equal(closed.find(m=>m.id==='volumeM3').properties.value,24);assert(closed.find(m=>m.id==='endCap').geometry.every(g=>g.type==='triangle'));
+ assert(result.move1.members[0].geometry.every(g=>g.points.every(p=>p[2]===4)));console.log('Blank Coons/corner patch, shared corner edit, open and capped extrusion, real triangle cap pick + Move, typed side evaluation and independent Node passed');
+}finally{await browser.close()}

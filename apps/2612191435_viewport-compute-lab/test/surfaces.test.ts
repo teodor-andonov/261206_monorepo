@@ -19,3 +19,28 @@ test('ordered loft preserves exact sections, normalized derivatives and transfor
  near(onLoft(scale(s,a,2),.3,.6),onLoft(s,.3,.6).map(n=>n*2));
  const target=plane(point(0,0,8),'XZ',4,2);near(onLoft(orient(s,xy,target),0,0),[0,0,8]);
 });
+
+import {coonsPatch,fourCornerPatch,closedExtrusion,polyline,circle,arc,dot,cross,sub,length} from '../portable-project/core.ts';
+import {extrudeOpenCurve,extrudeClosedProfile} from '../portable-project/commands.ts';
+test('oriented Coons boundaries, constructive extrusion and honest concave cap triangles',()=>{
+ const a=point(0,0,0),b=point(4,0,0),c=point(4,3,1),d=point(0,3,0);
+ const bottom=rail(a,point(2,-.4,.5),b),right=line(b,c),top=rail(d,point(2,3,2),c),left=line(a,d);
+ const s=coonsPatch(bottom,right,top,left);
+ for(const t of [0,.17,.5,.9,1]){near(onLoft(s,t,0),sample(bottom,t));near(onLoft(s,t,1),sample(top,t));near(onLoft(s,0,t),sample(left,t));near(onLoft(s,1,t),sample(right,t))}
+ const edited=coonsPatch(rail(a,point(2,-.4,1),b),right,top,left);assert.notDeepEqual(onLoft(s,.5,.4),onLoft(edited,.5,.4));
+ assert.throws(()=>coonsPatch(bottom,line(c,b),top,left),/bottom-right/);
+ const simple=fourCornerPatch(a,b,c,d);near(onLoft(simple,.5,.5),[2,1.5,.25]);assert(evaluateSurfaceAt(s,.5,.5).normal);
+ const open=extrudeOpenCurve(bottom,vector(0,0,2));for(const t of [0,.4,1])near(onLoft(open,t,1),sample(bottom,t).map((x,i)=>x+(i===2?2:0)));
+ assert.throws(()=>extrudeOpenCurve(line(a,b),vector(2,0,0)),/parallel/);
+ const rect=polyline([a,b,point(4,3,0),d],'closed'),prism=extrudeClosedProfile(rect,vector(0,0,2));assert.equal(prism.profileAreaM2,12);assert.equal(prism.volumeM3,24);
+ assert.equal(prism.startCap.geometry!.length,2);assert(prism.startCap.geometry!.every(p=>p.type==='triangle'&&p.points.length===3));
+ near(prism.startCap.properties!.normal as number[],[0,0,-1]);near(prism.endCap.properties!.normal as number[],[0,0,1]);near(evaluateSurfaceAt(prism.side,.1,.5).normal!.p,[0,-1,0]);
+ const below=extrudeClosedProfile(rect,vector(0,0,-2));assert(below.sideReversed);near(below.startCap.properties!.normal as number[],[0,0,1]);assert.equal(below.volumeM3,24);
+ const concave=polyline([a,b,point(4,3,0),point(2,1,0),d],'closed'),shell=closedExtrusion(concave,[0,0,3]);assert.equal(shell.profileAreaM2,8);assert.equal(shell.volumeM3,24);
+ const area=shell.startCap.geometry!.reduce((sum,g)=>sum+length(cross(sub(g.points[1],g.points[0]),sub(g.points[2],g.points[0])))/2,0);assert.equal(area,8);
+ const bow=polyline([a,point(4,3,0),b,d],'closed');assert.throws(()=>extrudeClosedProfile(bow,vector(0,0,1)),/self-crosses/);
+ assert.throws(()=>extrudeClosedProfile(polyline([a,b,c,d],'closed'),vector(0,0,1)),/non-planar/);
+ assert.throws(()=>extrudeClosedProfile(rect,vector(2,0,0)),/normal/);
+ const disk=extrudeClosedProfile(circle(plane(a,'XY',2,2),1),vector(0,0,2));assert(Math.abs(disk.volumeM3-2*Math.PI)<1e-10);
+ const moved=move(open,vector(1,2,3));near(onLoft(moved,.3,.7),onLoft(open,.3,.7).map((x,i)=>x+[1,2,3][i]));assert.equal(surfaceDefinition(moved).type,'extrusion');
+});

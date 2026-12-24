@@ -1,5 +1,5 @@
-import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,multiSectionLoft,surfaceDefinition,evaluateSurface,surfacePartials,definedSurface,mapSurfaceDefinition,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Surface,type SurfaceInput,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
-export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,multiSectionLoft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
+import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,multiSectionLoft,surfaceDefinition,evaluateSurface,surfacePartials,definedSurface,mapSurfaceDefinition,coonsPatch,fourCornerPatch,extrusionSurface,closedExtrusion,isClosedCurve,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Surface,type SurfaceInput,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,multiSectionLoft,coonsPatch,fourCornerPatch,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
 export type Vector=Value&{kind:'vector';p:V};
 export function vector(x:number,y:number,z:number):Vector{
@@ -46,6 +46,11 @@ export function divideCurveAtParameters(curve:Curve,parameters:number[]){
  if(!Array.isArray(parameters)||!parameters.length||parameters.length>1001)throw Error('Use 1-1001 normalized parameters');
  return parameters.map(parameter=>{const t=normalizedParameter(parameter),p=point(...sample(curve,t));return {...p,properties:{...p.properties,parameter:t}}})
 }
+export function extrudeOpenCurve(profile:Curve,direction:Vector):Surface{
+ if(isClosedCurve(profile))throw Error('Use Extrude closed profile for a closed curve');
+ return extrusionSurface(profile,direction.p)
+}
+export function extrudeClosedProfile(profile:Curve,direction:Vector){return closedExtrusion(profile,direction.p)}
 export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
  if(!Number.isFinite(distance)||distance<=0)throw Error('Positive length required');
  const result=line(origin,point(...add(origin.p,mul(unit(direction.p),distance))));
@@ -153,6 +158,10 @@ export const geometryCommands:Command[]=[
  {name:'intersection',icon:'Shapes',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
  {name:'multiSectionLoft',icon:'Layers',label:'Loft through ordered sections',category:'Geometry',ports:[{label:'Ordered sections',kind:'objects',accept:['curve'],default:[]},{label:'V stations (empty = uniform)',kind:'json',default:[]}]},
  {name:'evaluateSurfaceAt',icon:'Frame',label:'Evaluate surface UV',category:'Geometry',ports:[ref('Surface','surface','plane'),num('U',.5),num('V',.5),num('Frame width',1),num('Frame height',1)]},
+ {name:'coonsPatch',icon:'Square',label:'Four-boundary patch',category:'Geometry',ports:[ref('Bottom (U forward)','curve'),ref('Right (V forward)','curve'),ref('Top (U forward)','curve'),ref('Left (V forward)','curve')]},
+ {name:'fourCornerPatch',icon:'Square',label:'Four-corner patch',category:'Geometry',ports:[ref('Bottom left','point'),ref('Bottom right','point'),ref('Top right','point'),ref('Top left','point')]},
+ {name:'extrudeOpenCurve',icon:'Layers',label:'Extrude open curve',category:'Geometry',ports:[ref('Profile','curve'),ref('Displacement','vector')]},
+ {name:'extrudeClosedProfile',icon:'Box',label:'Extrude closed profile',category:'Geometry',ports:[ref('Profile','curve'),ref('Displacement','vector')]},
  {name:'loft',icon:'Layers',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
  {name:'grid',icon:'Grid2X2',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
 ];
@@ -308,11 +317,11 @@ type Mapping={point:(p:V)=>V;direction:(p:V)=>V;scale:number};
 const finiteV=(v:V)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const geometryKinds=['point','curve','plane','surface','collection','selection','cell','panel','module','frame','profile','fixing','mullion','transom','fin','cap','vector'];
 function scaledProperties(p:Record<string,unknown>|undefined,s:number){
- if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;return out;
+ if(!p)return p;const out={...p};for(const key of ['width','height','length','distance','depth','depthMm','span'])if(typeof p[key]==='number')out[key]=Number(p[key])*s;if(typeof p.areaM2==='number')out.areaM2=p.areaM2*s*s;if(typeof p.volumeM3==='number')out.volumeM3=p.volumeM3*s*s*s;return out;
 }
 function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
 function mapMember(v:Member,m:Mapping):Member{
- if(v.kind==='curve'||v.kind==='surface'||v.kind==='plane')return {...v,...mapValue(v,m)} as Member;
+ if(v.kind==='curve'||v.kind==='surface'||v.kind==='plane'||v.kind==='cap')return {...v,...mapValue(v,m)} as Member;
  const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
  if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,corners:cell.corners.map(m.point) as Quad,normal:unit(m.direction(cell.normal))} as Cell}
  return result;
@@ -326,6 +335,7 @@ function mapValue(v:Value,m:Mapping):Value{
  if(v.kind==='plane'){const p=v as Plane;return framedPlane(frame(m.point(p.p),m.direction(p.frame.x),m.direction(p.frame.y)),p.width*m.scale,p.height*m.scale)}
  if(v.kind==='surface'){const s=v as Surface,def=mapSurfaceDefinition(surfaceDefinition(s),m.point,m.direction,m.scale);if(def.type==='loft'){const l=s as Loft,sections=(l.sections??[l.lower,l.upper]).filter(Boolean).map(c=>mapValue(c,m) as Curve);if(sections.length===def.sections.length)return multiSectionLoft(sections,[...def.stations])}return definedSurface(def)}
  const mapped:Value={...v,geometry:mapPrimitives(v.geometry,m),members:v.members?.map(x=>mapMember(x,m)),properties:scaledProperties(v.properties,m.scale)};
+ if(v.kind==='cap'&&Array.isArray(v.properties?.normal)&&mapped.properties)mapped.properties.normal=unit(m.direction(v.properties.normal as V));
  if('corners' in v&&'normal' in v){const c=v as Cell;return {...mapped,corners:c.corners.map(m.point) as Quad,normal:unit(m.direction(c.normal))} as Cell}
  if('surface' in v&&'edges' in v){const g=v as GuideGrid;return {...mapped,surface:mapValue(g.surface,m) as Loft,edges:g.edges.map(e=>({...e,a:m.point(e.a),b:m.point(e.b),normal:unit(m.direction(e.normal))}))} as GuideGrid}
  return mapped;

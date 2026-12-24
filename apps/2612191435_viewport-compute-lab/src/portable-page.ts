@@ -33,7 +33,7 @@ function projectMarks(e:Evaluation,settings:ViewSettings):Mark[]{
     for(const entry of memberEntries(member,path))for(const p of entry.member.geometry)put(owners.length?{name:owner,member:pathKey(entry.path)}:{name},p,undefined,owner+'/'+entry.path.join('/'),name);
    }}return;
   }
-  for(const [i,p] of (v.geometry??[]).entries())put({name},p,p.type!=='quad'&&i===0?name:undefined);
+  for(const [i,p] of (v.geometry??[]).entries())put({name},p,p.type!=='quad'&&p.type!=='triangle'&&i===0?name:undefined);
   for(const {path,member} of memberEntries(v))for(const p of member.geometry)put({name,member:pathKey(path)},p,undefined,name+'/'+path.join('/'));
  };
  // Draw actual named occurrences before alias selections, so picking preserves physical provenance.
@@ -51,7 +51,7 @@ export function drawViewSvg(marks:Mark[],camera:string,onPick?:(p:Pick,occurrenc
  for(const {m,p} of projected.sort((a,b)=>a.p.reduce((s,v)=>s+v[2],0)/a.p.length-b.p.reduce((s,v)=>s+v[2],0)/b.p.length)){
  const color='#'+(m.primitive.color??0x67717d).toString(16).padStart(6,'0');const pts=p.map(x=>pos(x).join(',')).join(' ');let shape:SVGElement;
  if(m.primitive.type==='point'){const [x,y]=pos(p[0]);shape=svgEl('circle',{cx:x,cy:y,r:3,fill:color})}
- else if(m.primitive.type==='quad')shape=svgEl('polygon',{points:pts,fill:color,'fill-opacity':m.primitive.opacity??1,stroke:'#5f6873','stroke-width':.7});
+ else if(m.primitive.type==='quad'||m.primitive.type==='triangle')shape=svgEl('polygon',{points:pts,fill:color,'fill-opacity':m.primitive.opacity??1,stroke:'#5f6873','stroke-width':.7});
  else shape=svgEl('polyline',{points:pts,fill:'none',stroke:color,'stroke-width':1.5});
  if(onPick){shape.style.cursor='pointer';shape.addEventListener('click',()=>onPick(m.pick,markOccurrences(m)))}svg.append(shape);
  }return svg;
