@@ -8,8 +8,6 @@
 .labels span[data-focus-role=target] { font-weight:600; }
 .labels span.strong { color:var(--focus); }
 #pickbar { position:absolute; z-index:3; left:12px; right:12px; top:40px; }
-#focus-bar { position:absolute; left:8px; top:32px; right:auto; bottom:auto; max-width:calc(100% - 16px); z-index:4; }
-#pickbar:not([hidden])~#focus-bar { top:80px; }
 #graph-scroll { overflow:auto; flex:1; min-height:0; position:relative; background:var(--background); background-image:radial-gradient(var(--border) .65px, transparent .65px); background-size:18px 18px; cursor:grab; touch-action:none; }
 #graph-scroll.panning { cursor:grabbing; }
 .graph-space { position:relative; overflow:hidden; }

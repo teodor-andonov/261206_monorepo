@@ -1,5 +1,6 @@
 import {memberAt,type Command,type Member,type Port} from '../portable-project/core.ts';
-import type {Argument,Definition} from './portable-source.ts';
+import {dataReferences,compatibleValue} from './data-references.ts';
+import {definitions,rewireInput,type Argument,type Definition} from './portable-source.ts';
 import type {Evaluation} from './portable-eval.ts';
 // A member override is local by the project command's explicit contract, not by selection depth.
 export function memberOverrideScope(cmd:Command|undefined,def:Definition|undefined,member:Member|undefined,path:string[]){
@@ -10,7 +11,6 @@ export function memberOverrideScope(cmd:Command|undefined,def:Definition|undefin
 export function writableInput(port:Port,arg:Argument){
  return arg.editable&&(port.kind==='reference'?!!arg.ref:port.kind==='objects'?!!arg.refs||!!arg.ref:arg.literal!==undefined)
 }
-
 
 // Follow only explicit selection and assembly relationships. The same exact
 // returned panel must survive every step, including the producer boundary.
@@ -36,4 +36,15 @@ export function panelScope(model:Evaluation,defs:Map<string,Definition>,binding:
   name=matches[0];
  }
  return {name,reason:'Cannot trace one generating call through the known references.'}
+}
+
+export function connectedSource(source:string,model:Evaluation,consumer:string,index:number,reference:string,insert?:{name:string;vector:string}){
+ const def=definitions(source).get(consumer);
+ const port=model.commands.find(c=>c.name===def?.command)?.ports[index];
+ const refs=dataReferences(model.values),input=refs.resolve(reference);
+ if(!input||port?.kind!=='reference'||!compatibleValue(input.value,port.accept))throw Error('Choose a compatible direct reference for '+(port?.label??consumer));
+ if(!insert)return rewireInput(source,consumer,index,input.expression,input.pick.name);
+ const vector=refs.resolve(insert.vector);
+ if(!vector||vector.value.kind!=='vector'||input.value.kind!=='curve')throw Error('Insert Move requires one curve and one vector.');
+ return rewireInput(source,consumer,index,input.expression,input.pick.name,{name:insert.name,vector:vector.expression,vectorRoot:vector.pick.name})
 }

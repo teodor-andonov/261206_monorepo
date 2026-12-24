@@ -236,7 +236,7 @@ test('shared geometry retains exact addresses independently of saved view order'
  assert.equal(hidden.length,1);assert.deepEqual(hidden[0].occurrences,[{name:'occurrenceB'}]);assert.equal(hidden[0].provenance?.length,3);
 });
 
-import {panelScope,memberOverrideScope,writableInput} from '../src/edit-scope.ts';
+import {connectedSource,panelScope,memberOverrideScope,writableInput} from '../src/edit-scope.ts';
 test('edit scope only exposes an explicit writable member override; partial dependencies remain unknown',()=>{
  const e=evaluate(files),source=files['project.ts'],defs=definitions(source),cmd=e.commands.find(c=>c.name==='makePanels');
  const member=e.values.panels.members![0];
@@ -292,4 +292,17 @@ test('panel edits require an exact selection route to one writable generator',()
  assert.match(panelScope(e,ambiguous,'assembly',path)?.reason??'',/trace/);
  const copy=structuredClone(e.values.assembly);
  assert(!panelScope({...e,values:{...e.values,assembly:copy}},defs,'assembly',path)?.override)
+});
+
+test('direct reference edits preserve declaration order, types and other uses',()=>{
+ const text=files['project.ts'],model=evaluate(files);
+ const edit=(ref:string,vector?:string)=>connectedSource(text,model,'movedLoft',0,ref,vector?{name:'move1',vector}:undefined);
+ assert.equal(edit('lower'),text.replace('loft(movedCurves[0],','loft(lower,'));
+ assert.equal(edit('movedCurves[0]','east'),text.replace('export const movedLoft=loft(movedCurves[0],','export const move1 = move(movedCurves[0], east);\nexport const movedLoft=loft(move1,'));
+ assert.throws(()=>edit('P1'),/compatible/);
+ assert.throws(()=>edit('movedCurves[0]','P1'),/vector/);
+ assert.throws(()=>edit('scaled'),/before/);
+ assert.throws(()=>connectedSource(text,model,'reverseArc',0,'reverseArc'),/cycle/);
+ const expr=text.replace('loft(movedCurves[0],','loft(true ? lower : upper,');
+ assert.throws(()=>connectedSource(expr,model,'movedLoft',0,'upper'),/computed/);
 });

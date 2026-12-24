@@ -16,3 +16,9 @@ The Inspector's point-placement controls appear only while a draft is awaiting a
 ### Handles, repeat and navigation
 Ordered spline fit points and polyline vertices expose individual editable upstream handles. Arc/circle radius and bounded plane width/height expose dimensional handles; only literal writable input coordinates or scalar values receive a handle. Wall/door/window descriptors can expose handles on their baseline/placement input, including nested known calls and named input references. Wall placement planes expose signed station and sill offsets; a computed station expression remains read-only. A drag previews the evaluated geometry and shows coordinates/dimension in metres (vector rotation shows unit direction), while source changes once upon release; Escape cancels and Undo restores one accepted change.
 Repeat (R or the command panel button) starts the last successfully applied command with its accepted scalar defaults, but uses fresh references and current compatible preselection. Orbit/pan remain available while drafting; mouse-wheel zoom moves toward the cursor, and F frames without rotating the camera. Escape cancels the active draft and returns to its starting camera/mode.
+
+### Create, replace or insert
+
+Choose a design command to create a new binding. For example, Ctrl-select two curves in order, choose Move and a vector, then pick the two returned curves for Loft.
+
+To replace a direct input, choose its reference or use Pick in the Inspector. Review the preview and Apply or Cancel. To add an operation on a curve input, choose **Insert Move** beside that input. Give it a unique name and choose a vector declared earlier than the consumer. Apply inserts the call and rewires only that input. One Undo restores both. If an expression cannot be traced, open it in Script.

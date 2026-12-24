@@ -100,7 +100,7 @@ try{
  // Compact definition Explorer; traverse real containment, then create a source-backed reference.
  await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member[data-ref^="memberAt(nestedPanels"]').count(),0);
  await child('Module A');await child('middle/right');await click('Zoom');await page.waitForTimeout(150);
- const memberBox=await page.locator('#viewport canvas').boundingBox();await page.keyboard.down('Alt');await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);await page.keyboard.up('Alt');
+ const memberBox=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);
  assert.match(await page.locator('#inspect .output-address').innerText(),/middle\/right/);
  assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));
  await click('Pick members');assert((await page.locator('#inspect').innerText()).includes('Module A / middle/right'));await click('Apply');await valid();

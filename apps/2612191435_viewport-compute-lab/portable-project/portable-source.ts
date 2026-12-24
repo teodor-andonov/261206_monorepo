@@ -66,3 +66,24 @@ export function editVisibility(source:string,value:Record<string,unknown>){
  if(!d.value.editable||typeof d.value.literal!=='object')throw Error('Visibility settings are not directly editable in source');
  return replaceSpan(source,d.value,JSON.stringify(value));
 }
+
+// An insertion may split only at a top-level statement boundary. Never move
+// existing declarations to satisfy an input chosen later in the file.
+export function rewireInput(source:string,consumer:string,index:number,reference:string,root:string,insert?:{name:string;vector:string;vectorRoot:string}){
+ const defs=definitions(source),target=defs.get(consumer),arg=target?.args[index];
+ if(!target||!arg?.ref||!arg.editable)throw Error('Choose a direct reference input. Edit computed expressions in Script.');
+ function earlier(binding:string){
+  if(binding===consumer)throw Error('This would create a cycle through '+consumer);
+  const prerequisite=defs.get(binding);
+  if(!prerequisite||prerequisite.to>target!.from)throw Error(binding+' must be declared before '+consumer+'. Check for a cycle or choose an earlier input.');
+ }
+ earlier(root);
+ if(!insert)return editArgument(source,consumer,index,reference);
+ if(reference!==arg.ref)throw Error('The selected input changed. Select it again.');
+ earlier(insert.vectorRoot);
+ const {name,vector}=insert;
+ if(!/^[A-Za-z_$][\w$]*$/.test(name)||defs.has(name)||new RegExp('(^|[^\\w$])'+name.replaceAll('$','\\$')+'([^\\w$]|$)').test(source))throw Error('Choose an unused operation name.');
+ const declaration='export const '+name+' = move('+arg.text+', '+vector+');\n';
+ const text=replaceSpan(source,arg,name);
+ return ensureMemberImport(text.slice(0,target.from)+declaration+text.slice(target.from),vector)
+}

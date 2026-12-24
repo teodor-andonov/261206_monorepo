@@ -34,7 +34,7 @@ import {isRowRecord} from './record-table.ts';
 import {mountWorkspace,showSyncDialog} from './ui/shell.tsx';
 import {renderRegion} from './ui/mount.tsx';
 import {ExplorerView,CommandPalette,CallIdentity,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
-import {memberOverrideScope,writableInput,panelScope} from './edit-scope';
+import {memberOverrideScope,writableInput,panelScope,connectedSource} from './edit-scope';
 import {Fragment,type ReactNode} from 'react';
 import {Action,Field,Choice} from './ui/fields';
 import {OutputTree} from './ui/output-tree';
@@ -50,7 +50,7 @@ let visibleOnly=false;
 const workspacePanels=mountWorkspace(root,v=>{visibleOnly=v;renderExplorer()},active=>setGraph(active));
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
-type Draft={change?:{text:string;label:string;pick:Pick};descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
+type Draft={insert?:{consumer:string;index:number};change?:{text:string;label:string;pick:Pick};descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
 type PickTarget={port:Port;index:number;edit?:string;path?:number[]};
 let representation='';
 let focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
@@ -170,7 +170,6 @@ function visibleRole(p:Pick):ContextRole|undefined{
  return samePick(p,selection)?'target':isPreviewed(p)?'derived':'context'
 }
 function referenceRole(ref:string){const r=references.resolve(ref);return r?visibleRole(r.pick):undefined}
-function hasBinding(p:Pick){return !!p.name}
 function recordDrawn(draw:Mark[]){drawnByName=new Map();drawnSources=new Set();drawnSelected=[];const seen=new Set<string>(),selected=new Set<string>();for(const m of draw){drawnSources.add(m.sourcePrimitive??m.primitive);const key=pickKey(m.pick);if(m.selected&&!selected.has(key)){selected.add(key);drawnSelected.push(m.pick)}for(const p of markOccurrences(m)){const k=pickKey(p);if(seen.has(k))continue;seen.add(k);const items=drawnByName.get(p.name)??[];items.push(p);drawnByName.set(p.name,items)}}}
 function isAddressDrawn(p:Pick){return expandedPick(p).some(q=>drawnByName.get(q.name)?.some(t=>picksOverlap(q,t)))}
 function* geometrySources(p:Pick,e:Evaluation=model):Generator<Primitive>{for(const q of expandedPick(p)){const root=e.values[q.name],value=q.member&&root?memberAt(root,keyPath(q.member)):root;if(!value)continue;yield* value.geometry??[];for(const {member} of memberEntries(value))yield* member.geometry}}
@@ -179,10 +178,10 @@ function isPreviewed(p:Pick){return [...revealed].some(ref=>{const q=references.
 function selectionMarks(draw:Mark[],e:Evaluation){const byGeometry=new Map<Primitive,Pick>(),entries=visualPicks().map(p=>({p,paths:expandedPick(p)}));for(const {p} of entries)for(const g of geometrySources(p,e))if(!byGeometry.has(g))byGeometry.set(g,p);return draw.map(m=>{const picked=entries.find(x=>x.paths.some(q=>pickContains(q,m.pick)))?.p??byGeometry.get(m.sourcePrimitive??m.primitive);return picked?{...m,selected:true,selectedAddress:picked}:m})}
 function savedVisible(p:Pick){const rules=actualVisibleRules();return visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick))}
 function previewHidden(p:Pick){if(draft||pickTarget||!hasGeometry(memberFor(p)??current(p.name)!))return false;const ref=refForPick(p);if(!ref)return false;
- const inScope=hasBinding(p),drawn=isAddressDrawn(p);if(inScope&&drawn&&savedVisible(p))return false;
+ if(isAddressDrawn(p)&&savedVisible(p))return false;
  if(revealed.has(ref))return false;revealed.add(ref);return true}
 function frameSelection(){let changed=false;for(const p of selectedPicks())changed=previewHidden(p)||changed;if(changed)render();viewport.frameAll(drawnSelected.length?drawnSelected:expandedPicks())}
-function choose(p:Pick,additive=false,explicit=false){if(busy||(!explicit||pickTarget)&&!hasBinding(p)||activity&&!pickTarget)return;if(pickTarget){const port=pickTarget.port;
+function choose(p:Pick,additive=false,explicit=false){if(busy||!p.name||activity&&!pickTarget)return;if(pickTarget){const port=pickTarget.port;
  if(port.kind==='memberKeys'){
   const target=pickTarget,owner=target.edit?definitions(source()).get(target.edit)?.args[0]?.ref:draft?.args[0];
   if(!p.member||p.name!==owner){status('Pick a member of '+owner,true);return}
@@ -203,12 +202,12 @@ function namedWorkplane(){return pointPlane.startsWith('ref:')?pointPlane.slice(
 function pointFrame():Frame|undefined{
  const name=namedWorkplane();if(!name)return worldWorkplane(pointPlane);
  const ref=references.resolve(name),value=ref?.value as Plane|undefined;
- return ref&&hasBinding(ref.pick)&&value?.kind==='plane'?value.frame:undefined
+ return ref&&value?.kind==='plane'?value.frame:undefined
 }
 function supportsCommand(name:string){return model.commands.some(c=>c.name===name)}
 function pointConfig(draw:Mark[]=[]):PointPlacement|undefined{
  if(!draft||!pickTarget?.port.accept?.includes('point'))return;const frame=pointFrame();if(!frame)return;
- const visible=new Map<string,Pick>();for(const m of draw)for(const p of markOccurrences(m))if(hasBinding(p))visible.set(pickKey(p),p);
+ const visible=new Map<string,Pick>();for(const m of draw)for(const p of markOccurrences(m))visible.set(pickKey(p),p);
  const preferred=visualPicks(),snaps:PointSnap[]=[],savedRules=actualVisibleRules();
  for(const p of [...visible.values()].sort((a,b)=>(references.order.get(pickKey(a))??Infinity)-(references.order.get(pickKey(b))??Infinity))){
   const ref=references.pick(p);if(!ref)continue;const selected=preferred.some(q=>pickContains(q,p)),visible=visibleAt(savedRules,p);
@@ -239,7 +238,7 @@ function placeNumeric(distance=false){
 }
 function placementControls(){
  if(!draft||!pickTarget?.port.accept?.includes('point'))return null;
- const f=pointFrame(),planes=referenceCandidates(references,['plane']).filter(r=>hasBinding(r.pick)),named=namedWorkplane();
+ const f=pointFrame(),planes=referenceCandidates(references,['plane']),named=namedWorkplane();
  const number=(value:string,set:(v:number)=>void)=>{const n=Number(value);if(Number.isFinite(n)){set(n);render()}else status('Enter finite local metres',true)};
  return <div className="grid gap-2 rounded-md border p-2"><Label>Point placement</Label>
  <NativeSelect aria-label="Workplane" value={pointPlane} onChange={e=>{pointPlane=e.target.value;render()}}><NativeSelectOption value="XY">World XY</NativeSelectOption><NativeSelectOption value="XZ">World XZ</NativeSelectOption><NativeSelectOption value="YZ">World YZ</NativeSelectOption>{planes.map(r=><NativeSelectOption key={r.expression} value={'ref:'+r.expression}>{r.expression}</NativeSelectOption>)}{named&&!planes.some(r=>r.expression===named)&&<NativeSelectOption value={pointPlane}>{named} (unavailable in scope)</NativeSelectOption>}</NativeSelect>
@@ -266,9 +265,9 @@ function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const setting
 function scopedMarks(draw:Mark[],candidates?:Set<string>){
  const selected=visualPicks(),rules=candidates?actualVisibleRules():[];
  return draw.map(m=>{
-  const projected=markOccurrences(m).filter(hasBinding);
+  const projected=markOccurrences(m);
   // Explicitly selected hidden aliases remain pickable without changing saved visibility.
-  const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickContains(q,p))&&hasBinding(p));
+  const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickContains(q,p)));
   const occurrences=[...projected,...chosen].sort((a,b)=>candidates?Number(visibleAt(rules,b))-Number(visibleAt(rules,a)):0);
   const preferred=[...selected,...selected.flatMap(q=>occurrences.filter(p=>pickContains(q,p)))];const pick=resolveOccurrence(occurrences,preferred,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
   return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick};
@@ -380,7 +379,7 @@ function onPickReference(name:string){
   name=referenceList(refs);
  }
  preview=undefined;draftError=undefined;
- if(target.edit){pickTarget=undefined;try{void commitReference(editArgumentPath(source(),target.edit,target.path??[target.index],name),target.edit)}catch(e){status(String(e),true)}}
+ if(target.edit){pickTarget=undefined;try{if(target.port.kind==='reference'&&(target.path?.length??1)===1){cancelActivity();replaceInput(target.edit,target.index,name);render();return}void commitReference(editArgumentPath(source(),target.edit,target.path??[target.index],name),target.edit)}catch(e){status(String(e),true)}}
  else if(draft){draft.args[target.index]=name;if(!target.port.ordered)nextPick();render();queuePreview()}
 }
 function donePicking(){if(!draft||!pickTarget?.port.ordered)return;if(!portReady(pickTarget.port,draft.args[pickTarget.index])){status('Pick at least '+(pickTarget.port.minItems??1)+' '+pickTarget.port.label.toLowerCase(),true);return}pickTarget=undefined;nextPick();render();queuePreview()}
@@ -425,20 +424,20 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  const disabled=!opts.editable, label=port.label;
  let body:ReactNode;
  if(port.kind==='reference'){
-  const names=[...new Set([...compatibleRefs(port).filter(r=>hasBinding(r.pick)).slice(0,180).map(r=>r.expression),...(opts.pending??[])])];
+  const names=[...new Set([...compatibleRefs(port).slice(0,180).map(r=>r.expression),...(opts.pending??[])])];
   body=<><NativeSelect className="w-full" aria-label={label} data-focus-role={referenceRole(value)} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><NativeSelectOption value="">Choose.</NativeSelectOption>{names.map(n=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}{value&&!names.includes(value)&&<NativeSelectOption value={value}>{value} (expression)</NativeSelectOption>}</NativeSelect><div className="flex flex-wrap gap-1.5">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action data-focus-role={referenceRole(value)} onClick={opts.follow}>Follow {label}</Action>}</div></>;
  }else if(port.kind==='memberKeys'){
   let paths:string[][]=[];try{paths=JSON.parse(value)||[]}catch{}if(!Array.isArray(paths))paths=[];
   const owner=opts.memberRoot?current(opts.memberRoot):undefined;
   body=<>{paths.map((path,i)=><div key={JSON.stringify(path)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs"><span className={owner&&!memberAt(owner,path)?'text-destructive break-all':'break-all'}>{path.join(' / ')}</span><Action disabled={disabled} onClick={()=>update(JSON.stringify(paths.filter((_,j)=>i!==j)))}>Remove</Action></div>)}<Action disabled={disabled||!owner} onClick={opts.pick}>Pick member</Action>{!paths.length&&<small className="text-sm text-muted-foreground">Pick generated members in the viewport.</small>}</>;
  }else if(port.kind==='objects'&&port.ordered){
-  const refs=listReferences(value),eligible=compatibleRefs(port).filter(r=>hasBinding(r.pick)).slice(0,180).map(r=>r.expression),emit=(items:string[])=>update(referenceList(items));
+  const refs=listReferences(value),eligible=compatibleRefs(port).slice(0,180).map(r=>r.expression),emit=(items:string[])=>update(referenceList(items));
   body=<><p className="text-xs text-muted-foreground">{refs.length} ordered {port.accept?.join('/')??'references'} {port.repeat?'(repeats allowed)':''}</p>{refs.map((ref,i)=><div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-1 text-xs"><span>{i+1}.</span><div className="min-w-0"><code data-focus-role={referenceRole(ref)} className="break-all">{ref}</code>{opts.followRef&&<Action aria-label={'Follow '+label+' '+ref} onClick={()=>opts.followRef?.(ref)}>Follow</Action>}</div><Action aria-label={'Move '+label+' '+(i+1)+' up'} disabled={disabled||i===0} onClick={()=>emit(reorderList(refs,i,i-1))}>↑</Action><Action aria-label={'Move '+label+' '+(i+1)+' down'} disabled={disabled||i===refs.length-1} onClick={()=>emit(reorderList(refs,i,i+1))}>↓</Action><Action aria-label={'Remove '+label+' '+(i+1)} disabled={disabled} onClick={()=>emit(refs.filter((_,j)=>j!==i))}>×</Action></div>)}<NativeSelect aria-label={'Add '+label} value="" disabled={disabled} onChange={e=>{if(e.target.value)emit(appendList(refs,e.target.value,!!port.repeat))}}><NativeSelectOption value="">Add reference…</NativeSelectOption>{eligible.filter(ref=>port.repeat||!refs.includes(ref)).map(ref=><NativeSelectOption key={ref} value={ref}>{ref}</NativeSelectOption>)}</NativeSelect><Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action></>;
  }else if(port.kind==='objects'||port.kind==='references'){
   const objects=port.kind==='objects';let refs:string[]=[];let single=false;
   if(objects){const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];refs=parsed?.refs??(parsed?.ref?[parsed.ref]:[]);single=!!parsed?.ref}
   else{try{refs=JSON.parse(value)}catch{}if(!Array.isArray(refs))refs=[]}
-  const chosen=new Set(refs),names=objects?[...new Set([...chosen,...compatibleRefs(port).filter(r=>hasBinding(r.pick)).slice(0,180).map(r=>r.expression)])]:Object.entries(model.values).filter(([n,v])=>hasGeometry(v)&&hasBinding({name:n})).map(([n])=>n);
+  const chosen=new Set(refs),names=objects?[...new Set([...chosen,...compatibleRefs(port).slice(0,180).map(r=>r.expression)])]:Object.entries(model.values).filter(([,v])=>hasGeometry(v)).map(([n])=>n);
   body=<>{objects&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{names.map(n=><Choice key={n} name={label+' '+n} checked={chosen.has(n)} disabled={disabled} onChange={checked=>{const next=new Set(chosen);if(checked)next.add(n);else next.delete(n);update(objects?(single&&next.size===1?[...next][0]:'['+[...next].join(', ')+']'):JSON.stringify([...next]))}}>{<span data-focus-role={referenceRole(n)}>{' '+n}</span>}</Choice>)}</>;
  }else if(port.kind==='guides'){
   let guides:{id:string;at:number}[]=[];try{guides=JSON.parse(value)}catch{}if(!Array.isArray(guides))guides=[];
@@ -478,12 +477,23 @@ function batchInspector(){
  }
  return <><h2 className="text-base font-medium break-words text-[var(--focus)]">{picks.length} selected</h2><p className="text-sm text-muted-foreground">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="grid min-w-0 gap-2"><div className="text-sm font-medium">Common editable inputs</div>{fields.length?fields:<p className="text-sm text-muted-foreground">No common supported inputs.</p>}</div></>
 }
+function insertMove(consumer:string,index:number,reference:string){
+ const move=model.commands.find(c=>c.name==='move');
+ if(!move||activity||busy||!ready)return;
+ activity=beginActivity('draft',captureInteraction());
+ draft={descriptor:move,name:uniqueName(source(),'move'),pending:{},args:[reference,''],insert:{consumer,index}};
+ preview=undefined;draftError=undefined;nextPick();render()
+}
+function replaceInput(name:string,index:number,ref:string){
+ const text=connectedSource(source(),model,name,index,ref);
+ previewChange(text,name+' · '+descriptor(name)!.ports[index].label+' ← '+ref,{name})
+}
 function inspectorArgument(name:string,port:Port,arg:Argument,path:number[],disabled:boolean,isView=false,memberRoot?:string):ReactNode{
  if(isView&&port.kind==='references')return <p className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;
  const nested=arg.call&&!arg.ref?model.commands.find(c=>c.name===arg.call!.command):undefined;
  if(nested&&arg.call&&path.length<=3)return <div className="grid min-w-0 gap-2 border-l pl-2"><Label>{port.label}: {nested.label}</Label>{nested.ports.map((p,i)=>arg.call!.args[i]&&<Fragment key={i}>{inspectorArgument(name,p,arg.call!.args[i],[...path,i],disabled)}</Fragment>)}</div>;
  const supported=writableInput(port,arg),editable=!disabled&&supported;
- return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
+ return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{if(port.kind==='reference'&&path.length===1)replaceInput(name,path[0],s);else void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true);render()}},{editable,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{path.length===1&&port.kind==='reference'&&arg.ref&&current(arg.ref)?.kind==='curve'&&supported&&supportsCommand('move')&&<Action disabled={disabled} onClick={()=>insertMove(name,path[0],arg.ref!)}>Insert Move · {port.label}</Action>}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
 }
 function previewChange(text:string,label:string,pick:Pick){
  if(activity||busy||!ready||text===source())return;
@@ -498,14 +508,14 @@ function inspectorContent(){
   {draftError&&<p role="alert">{draftError}</p>}
   <Action disabled={!preview||busy} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action>
  </div>;
- if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/>{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!!d.insert&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
  const address=refForPick(selection)??selection.name;
  const alternatives=new Map<string,Pick>();
  for(const primitive of (member??v).geometry??[])for(const p of references.occurrences.get(primitive)??[]){
-  if(pickKey(p)!==pickKey(selection)&&hasBinding(p))alternatives.set(pickKey(p),p)
+  if(pickKey(p)!==pickKey(selection))alternatives.set(pickKey(p),p)
  }
  const literal=def&&!def.callee&&isRowRecord(def.value.literal)?def.value.literal:undefined;
  const table=literal;
@@ -521,7 +531,7 @@ function inspectorContent(){
   }catch(e){status(String(e),true)}
  }
  const plan=selection.name?dependencyPlan(selection):undefined;
- const disabled=!ready||busy,temporary=!!trail.length,geometry=hasGeometry(member??v),shown=isDrawn(selection);
+ const disabled=!ready||busy,geometry=hasGeometry(member??v),shown=isDrawn(selection);
  return <>
  <Action variant="ghost" className="w-full min-w-0 justify-start px-1" aria-label={"Inspect "+selection.name} onClick={()=>choose({name:selection.name})}><CallIdentity name={selection.name} command={cmd} callee={def?.callee}/></Action>
  <h2 className="sr-only">{selection.name}</h2>
@@ -531,7 +541,7 @@ function inspectorContent(){
   return <Action key={i} aria-current={i===path.length-1?'true':undefined} onClick={()=>choose(parent,false,true)}>{id}</Action>
  })}</nav>}
  <code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><p className="text-xs text-muted-foreground">{shapeLabel(member??v)}</p>
- {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{isPreviewed(selection)&&shown?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Shown through edit context · not saved here":"Hidden in saved view"}</p>}
+ {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{isPreviewed(selection)&&shown?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Temporarily shown":"Hidden in saved view"}</p>}
  {member&&geometry&&<Choice name={"Show "+address+" in view"} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==="page"} onChange={show=>toggleVisibility(selection,show)}>Visible in view</Choice>}
  {graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}
  {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p,false,true)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
@@ -575,7 +585,7 @@ function inspectorContent(){
 let inspectorIdentity='',inspectorPickIdentity='';
 function renderInspector(){
  const host=$('#inspect'),identity=draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name;
- renderRegion(host,<><div className="text-sm font-semibold">{draft?.change?'Preview':draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;host.scrollTop=0}
+ renderRegion(host,<><div className="text-sm font-semibold">{draft?.change?'Preview':draft?.insert?'Insert':draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;host.scrollTop=0}
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
@@ -595,7 +605,7 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   $('#explorer-mode-note').textContent='Calls and data · saved visibility';
   const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
   const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=visibleRole(p),visible=visibleAt(rules,p);
-   return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:isDrawn(p)&&isPreviewed(p),selectDisabled:!!pickTarget&&!hasBinding(p),hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!!activity||!ready||busy||current(representation)?.kind==='page',
+   return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:isDrawn(p)&&isPreviewed(p),selectDisabled:false,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!!activity||!ready||busy||current(representation)?.kind==='page',
     onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await (selected?toggleVisibilityMany(chosen,show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
@@ -620,7 +630,7 @@ function renderGraphPanel(){
  const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphWire?graphWire.from.expression+' → '+graphWire.to+(graphWire.index+1):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Pick an output port, then an input';
  $('#graph-apply').hidden=!graphWire;$('#graph-cancel').hidden=!graphOutput&&!graphWire;
  drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!activity,roleFor:name=>visibleRole({name}),onNode:name=>{if(pickTarget){choose({name});return}if(activity)return;choose({name},false,true)},onOutput:r=>{if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;graphWire=undefined;choose(r.pick,false,true)},onInput:(node,input)=>{
-  if(activity||!hasBinding({name:node.name}))return;
+  if(activity)return;
   if(input.partial){choose({name:node.name});focusSource(node.name,input.index,true);return}
   if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
    graphWire={from:graphOutput,to:node.name,index:input.index};renderGraphPanel();
@@ -644,7 +654,7 @@ const graphHost=$('#graph-scroll');
  graphHost.onpointermove=e=>{if(graphPan?.id===e.pointerId)graphHost.scrollTo(graphPan.left+graphPan.x-e.clientX,graphPan.top+graphPan.y-e.clientY)};
  const stopPan=()=>{graphPan=undefined;graphHost.classList.remove('panning')};graphHost.onpointerup=stopPan;graphHost.onpointercancel=stopPan;
  $('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
-$('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy||activity||!hasBinding({name:graphWire.to})||!hasBinding(graphWire.from.pick))return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=editArgument(source(),w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
+$('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy||activity)return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=connectedSource(source(),model,w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
 let commandCursor=0;
 const commandSearch=$<HTMLInputElement>('#filter');
 function designCommands():Command[]{return model.commands}
@@ -687,7 +697,7 @@ function render(){
   const def=definitions(source()).get(pageName),cmd=descriptor(pageName),index=cmd?.ports.findIndex(p=>p.kind==='placements')??-1;
   const editable=!previewPage&&ready&&!busy&&index>=0&&Array.isArray(def?.args[index]?.literal);
   const selectPlacement=(i:number)=>{if(busy||activity)return;selection={name:pageName};multi=[];placementSelection=i;render()};
-  renderPage($('#review'),previewPage?preview!:model,pageName,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},(p,occurrences)=>choose(resolveOccurrence(occurrences??[p],selectedPicks(),hasBinding)??p),editable?{
+  renderPage($('#review'),previewPage?preview!:model,pageName,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},(p,occurrences)=>choose(resolveOccurrence(occurrences??[p],selectedPicks())??p),editable?{
    selected:placementSelection,select:selectPlacement,edit:(i,item)=>{
     try{const items=[...def!.args[index].literal as PageItem[]];items[i]=item;selection={name:pageName};multi=[];placementSelection=i;void commit(editArgument(source(),pageName,index,JSON.stringify(items)),selection).then(success=>{if(!success)render()})}catch(e){status(String(e),true);render()}
    }
@@ -695,13 +705,14 @@ function render(){
  }
  const related=new Set((draft?draftAddresses().filter(a=>current(a)):definitions(source()).get(selection.name)?.args.flatMap(a=>a.ref?[a.ref]:a.refs??[])??[]).map(rootForRef));
  const owner=pickTarget?.port.kind==='memberKeys'?(pickTarget.edit?definitions(source()).get(pickTarget.edit)?.args[0]?.ref:draft?.args[0]):undefined;
- const eligibleRefs=pickTarget&&!owner?compatibleRefs(pickTarget.port).filter(r=>hasBinding(r.pick)):[];
+ const eligibleRefs=pickTarget&&!owner?compatibleRefs(pickTarget.port):[];
  const candidates=pickTarget?new Set(owner?[owner]:eligibleRefs.map(r=>pickKey(r.pick))):undefined;
  const candidateRoots=owner?[owner]:eligibleRefs.map(r=>r.pick.name);
- const selected=visualPicks().flatMap(expandedPick),drawModel=draft?.change&&preview?preview:dragPreview??model;
+ const selected=visualPicks().flatMap(expandedPick),drawModel=(draft?.change||draft?.insert)&&preview?preview:dragPreview??model;
  const extra=[...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
  let draw=normalScene(drawModel,[...revealed,...extra]);
- if(preview&&draft&&!draft.change){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
+ if(preview&&draft?.insert){const name=draft.insert.consumer;draw=draw.map<Mark>(m=>m.pick.name===name?{...m,focusRole:'downstream'}:m).concat(marks(preview,[draft.name],true))}
+ else if(preview&&draft&&!draft.change){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint&&!activity&&ready?rules[activeHandle]:undefined;
  draw=explorationMarks(draw);
@@ -737,13 +748,16 @@ async function commit(next:string,select=selection,accept?:()=>boolean){
  try{const result=await runFiles(changed);requireCurrent(submitted);if(accept&&!accept()){busy=false;render();return false}undoStack.push({source:submitted.files});redoStack=[];const changedSelection=!samePick(selection,select);setFiles(changed,'project.ts');lastRun={...changed};if(changedSelection)multi=[];selection=select;busy=false;showResult(result);return true}
  catch(e){busy=false;status(String(e),true);render();return false}
 }
-function draftSource(){const d=draft!;return d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
+function draftSource(){
+ const d=draft!;
+ if(d.insert)return connectedSource(source(),model,d.insert.consumer,d.insert.index,d.args[0],{name:d.name,vector:d.args[1]});
+ return d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change){
+async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change||draft.insert){
   if(!preview)return;
-  const d=draft,change=draft.change;
-  await commit(change.text,change.pick,()=>{if(draft!==d)return false;finishActivity();return true});return
+  const d=draft,pick=d.change?.pick??{name:d.insert!.consumer};
+  await commit(draftSource(),pick,()=>{if(draft!==d)return false;finishActivity();return true});return
  }
  try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=d.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(d.args[d.descriptor.replaceDisplayArgument])?.pick;const names=[...shownNames().filter(n=>!replaced||!pickContains(replaced,pickForRef(n))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
 async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
@@ -892,7 +906,7 @@ const canEdit=()=>designIdle()&&!!selection.name&&!multi.length&&current(represe
 // invocation and eligibility adapters. Portable operations remain headless.
 const actions:ActionCommand[]=[
  {name:'commandSearch',label:'Find command',category:'App actions',icon:'Search',shortcut:{key:' ',label:'Space',scope:'workspace'},enabled:()=>!draft&&!pickTarget&&!activity,run:openCommandSearch},
- {name:'showInputs',label:'Show inputs',category:'App actions',icon:'SquareDashedMousePointer',controls:['focus-mode'],shortcut:{key:'Tab',label:'Tab',scope:'tab'},terms:'construction dependencies',enabled:canEdit,run:showInputs},
+ {name:'showInputs',label:'Show inputs',category:'App actions',icon:'SquareDashedMousePointer',controls:['show-inputs'],shortcut:{key:'Tab',label:'Tab',scope:'tab'},terms:'construction dependencies',enabled:canEdit,run:showInputs},
  {name:'frame',label:'Zoom',category:'App actions',icon:'Frame',controls:['zoom'],shortcut:{key:'f',label:'F',scope:'non-input'},terms:'frame selection fit all',enabled:()=>ready,run:frameSelection},
  {name:'hide',label:'Hide selection',category:'App actions',icon:'EyeOff',shortcut:{key:'h',label:'H'},enabled:()=>designIdle()&&hasSelection(),run:()=>toggleVisibilityMany(selectedPicks(),false)},
  {name:'escape',label:'Cancel / deselect',category:'App actions',icon:'X',shortcut:{key:'Escape',label:'Esc',scope:'escape'},enabled:()=>!!activity||!!dragPlan||(!busy&&hasSelection()),run:escapeInteraction},

@@ -6,7 +6,7 @@ This is an authoring exercise, not a finished demo or a port of 4393. Start from
 
 1. Add four Points at (-3,0,0), (3,0,0), (-3,0,4), (3,0,4). Use **Line through points** twice, picking the two points of each line via the Explorer or Inspector. Add a **Vector** (12,0,0).
 2. Ctrl-select both lines and choose **Move**; select the vector and Apply. Select the result and Zoom (F). Launch **Loft between curves** and pick the two actual moved curves in the viewport, not the originals. The Inspector/reference and source must say `move1[0]` and `move1[1]` (either order), not merely `move1`.
-3. Select the loft and press Tab. Its upstream points, lines, vector and moved results become identifiable. Select point1 in Explorer, edit X to -4, and observe the derived geometry change. Undo and check that its X is -3 again. Tab exits Edit. Open Graph and inspect the Loft input ports; open Script and check that the same two exact addresses are present.
+3. Select the loft and press Tab. Follow a moved section and press Tab again to see its inputs. Select point1 in Explorer, edit X to -4, and observe the derived geometry change. Undo and check that its X is -3 again. Press Esc to step back through the input path. Open Graph and inspect the Loft input ports; open Script and check that the same two exact addresses are present.
 4. To extend the project, append this ordinary TypeScript to project.ts and Run:
 
    ```ts

@@ -17,7 +17,7 @@ try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await status('Valid executable project');
  const catalogue=await page.locator('#choices [data-command]').evaluateAll(nodes=>nodes.map(n=>n.dataset.command));
  assert.equal(catalogue.length,new Set(catalogue).size);assert(catalogue.includes('point'));assert(catalogue.includes('action:run'));assert(catalogue.includes('action:sourcePanel'));
- for(const [id,label] of [['commandSearch','Space'],['editMode','Tab'],['hide','H'],['frame','F'],['repeat','R'],['undo','Ctrl/⌘ Z'],['redo','Ctrl/⌘ ⇧ Z']]){
+ for(const [id,label] of [['commandSearch','Space'],['showInputs','Tab'],['hide','H'],['frame','F'],['repeat','R'],['undo','Ctrl/⌘ Z'],['redo','Ctrl/⌘ ⇧ Z']]){
   assert.equal(await cmd('action:'+id).locator('kbd').innerText(),label);assert(await cmd('action:'+id).locator('[data-command-icon]').count());
  }
  await search.fill('App actions');await page.screenshot({path:join(tmpdir(),'bobi-221-catalogue.png')});await search.fill('');await search.blur();
