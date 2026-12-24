@@ -1,3 +1,4 @@
+import {targetOnly} from './mode-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync,symlinkSync,existsSync} from 'node:fs';
@@ -17,8 +18,8 @@ try{
  await page.goto(process.argv[2]??'http://127.0.0.1:4383/');await status(/Valid executable/);
  await publish('drawing-before','before');
  const before=await page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),d=await root.getDirectoryHandle('drawing-before'),e=await d.getDirectoryHandle('exports'),f=await e.getFileHandle('before-facadeSchedulePage.svg');return (await f.getFile()).text()});
- await row('facadeAttractor').click();const x=page.locator('#inspect').getByLabel('X',{exact:true});await x.fill('18');await x.press('Tab');await status(/Valid executable/);await click('Isolate');
- await publish('drawing-after','study');await click('Exit isolation');
+ await row('facadeAttractor').click();const x=page.locator('#inspect').getByLabel('X',{exact:true});await x.fill('18');await x.press('Tab');await status(/Valid executable/);await targetOnly(page);
+ await publish('drawing-after','study');await click('Exit Edit (Tab)');
  const artifacts=await readFolder('drawing-after'),svg=Buffer.from(artifacts['exports/study-facadeSchedulePage.svg']).toString();assert.notEqual(svg,before.replace('before','study'));assert.match(svg,/width="420mm" height="297mm"/);assert.match(svg,/Façade glazing schedule/);assert(!svg.includes('Commands'));
  const legend=Buffer.from(artifacts['exports/study-facadeSheet.svg']).toString();assert.match(legend,/Within limit/);assert.match(legend,/#4e9e95/);
  const png=Buffer.from(artifacts['exports/study-facadeSheet.png']);assert.equal(png.readUInt32BE(16),2480);assert.equal(png.readUInt32BE(20),1754);assert.equal(png.toString('ascii',37,41),'pHYs');assert.equal(png.readUInt32BE(41),5906);

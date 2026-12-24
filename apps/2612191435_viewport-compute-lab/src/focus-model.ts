@@ -1,13 +1,16 @@
-import {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-colors.ts';
+import {selectionBlue,editableOrange,derivedGreen,downstreamPink,contextGray} from './focus-colors.ts';
 import type {Evaluation} from './portable-eval.ts';
 import {computeGraph} from './compute-graph.ts';
 import {dataReferences} from './data-references.ts';
 import {viewMarks,mergeMarks,markOccurrences,type Mark,type ViewSettings} from './portable-page.ts';
-import type {Pick} from './viewport.ts';
-import type {Primitive} from '../portable-project/core.ts';
-export type FocusRole='handles'|'inputs'|'derived';
-export type FocusPlan={target:Pick;roles:Map<string,FocusRole>;partial:boolean;unresolved:{name:string;index:number}[]};
-export function upstreamFocus(source:string,evaluation:Evaluation,target:Pick,classify:(name:string)=>FocusRole):FocusPlan{
+import {pickContains,picksOverlap,type Pick} from '../portable-project/occurrence.ts';
+import {isMemberSelection,selectionEntries,pathKey} from '../portable-project/core.ts';
+export type FocusRole='handles'|'derived'|'downstream';
+export type ContextRole=FocusRole|'target'|'context';
+export type FocusPlan={target:Pick;targetOccurrences:Pick[];roles:Map<string,FocusRole>;partial:boolean;unresolved:{name:string;index:number}[]};
+export type EditContext={handles:boolean;derived:boolean;downstream:boolean;context:boolean;interact:boolean;opacity:number};
+export const defaultEditContext=():EditContext=>({handles:true,derived:true,downstream:true,context:true,interact:false,opacity:.18});
+export function upstreamFocus(source:string,evaluation:Evaluation,target:Pick,classify:(name:string)=>'handles'|'derived'):FocusPlan{
  const graph=new Map(computeGraph(source,evaluation).map(n=>[n.name,n])),roles=new Map<string,FocusRole>(),visited=new Set<string>();let partial=false;const unresolved:FocusPlan["unresolved"]=[];
  function visit(name:string){
   if(visited.has(name))return;visited.add(name);
@@ -18,34 +21,43 @@ export function upstreamFocus(source:string,evaluation:Evaluation,target:Pick,cl
    if(!roles.has(parent))roles.set(parent,classify(parent));visit(parent)
   }
  }
- visit(target.name);return {target,roles,partial,unresolved}
+ visit(target.name);
+ // Start at the exact anchor; after the first hop, dependent calls are the known consumers.
+ const downstream=new Set([target.name]);let changed=true;
+ while(changed){changed=false;for(const n of graph.values())if(!downstream.has(n.name)&&n.inputs.some(i=>i.refs.some(r=>downstream.has(r.pick.name)&&(r.pick.name!==target.name||picksOverlap(target,r.pick))))){downstream.add(n.name);if(!roles.has(n.name))roles.set(n.name,'downstream');partial ||=n.partial;changed=true}}
+ return {target,targetOccurrences:contextOccurrences(evaluation,target),roles,partial,unresolved}
 }
-export {selectionBlue,editableOrange,derivedGreen,contextGray} from './focus-colors.ts';
-export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSettings,plan:FocusPlan):Mark[]{
+export {selectionBlue,editableOrange,derivedGreen,downstreamPink,contextGray};
+export function contextOccurrences(evaluation:Evaluation,p:Pick):Pick[]{
+ const value=evaluation.values[p.name];if(!value||p.member||!isMemberSelection(value))return [p];
+ const owners=Object.entries(evaluation.values).filter(([,v])=>v===value.target).map(([name])=>name);
+ return owners.length?owners.flatMap(name=>selectionEntries(value).map(({path})=>({name,member:pathKey(path)}))):[p];
+}
+export function contextRole(plan:FocusPlan,p:Pick):ContextRole{
+ return picksOverlap(plan.target,p)||plan.targetOccurrences.some(q=>pickContains(q,p))?'target':plan.roles.get(p.name)??'context'
+}
+export function roleShown(role:ContextRole,c:EditContext){return role==='target'||c[role]}
+export function roleInteractive(role:ContextRole,c:EditContext){return roleShown(role,c)&&(role!=='context'||c.interact)}
+export function focusMarks(evaluation:Evaluation,normal:Mark[],settings:ViewSettings,plan:FocusPlan,c:EditContext=defaultEditContext(),revealed:Pick[]=[],suppressed:Pick[]=[]):Mark[]{
  const index=dataReferences(evaluation.values),target=index.pick(plan.target);
  if(!target)return normal;
  const marks:Mark[]=[];
- const add=(m:Mark,role:'target'|'context'|FocusRole)=>{
-  marks.push(interactionMark(m,role))
+ const revealPaths=revealed.flatMap(p=>contextOccurrences(evaluation,p)),hidePaths=suppressed.flatMap(p=>contextOccurrences(evaluation,p));
+ const explicit=(p:Pick)=>revealPaths.some(q=>picksOverlap(q,p));
+ // A saved Hide suppresses temporary revelation in this edit session until explicitly selected again.
+ const allowed=(p:Pick)=>explicit(p)||!hidePaths.some(q=>pickContains(q,p));
+ const add=(m:Mark)=>{
+  const eligible=markOccurrences(m).filter(p=>allowed(p)&&(explicit(p)||roleShown(contextRole(plan,p),c)));
+  if(!eligible.length)return;
+  const pick=eligible.includes(m.pick)?m.pick:eligible[0],role=contextRole(plan,pick);
+  marks.push({...m,pick,occurrences:eligible,focusRole:role,contextOpacity:c.opacity,label:role==='context'?undefined:m.label})
  };
- // Target first: an assembly can refer to the same primitives as the calls that compute its parts.
- // Keep those primitives once, then reveal distinct upstream and ordinary context geometry.
- for(const m of viewMarks(evaluation,{...settings,objects:[target.expression],temporary:true}))add(m,'target');
- const upstream=[...plan.roles.keys()].sort((a,b)=>(plan.roles.get(a)==='handles'?0:1)-(plan.roles.get(b)==='handles'?0:1));
- for(const m of viewMarks(evaluation,{...settings,objects:upstream,temporary:true}))add(m,plan.roles.get(m.pick.name)??'derived');
- for(const m of normal)add(m,'context');
+ // Explicit reveals and anchor have priority over shared aliases; geometry exists only once.
+ const reveal= revealed.flatMap(p=>{const r=index.pick(p);return r?[r.expression]:[]});
+ if(reveal.length)for(const m of viewMarks(evaluation,{...settings,objects:reveal,temporary:true}))add(m);
+ for(const m of viewMarks(evaluation,{...settings,objects:[target.expression],temporary:true}))add(m);
+ const related=[...plan.roles.keys()].filter(n=>roleShown(plan.roles.get(n)!,c));
+ for(const m of viewMarks(evaluation,{...settings,objects:related,temporary:true}))add(m);
+ for(const m of normal)add(m);
  return mergeMarks(marks,index.order);
-}
-
-// Normal mode annotates only already-visible upstream geometry; Edit additionally reveals it.
-// In Edit, an unselected anchor uses opaque neutral tones so original orange/green/blue
-// materials cannot masquerade as editable, derived or selected geometry.
-function neutralTarget(color=0x9ca3af){const y=.2126*(color>>>16&255)+.7152*(color>>>8&255)+.0722*(color&255),gray=Math.round(90+y*.55);return gray*0x010101}
-export function interactionMark(m:Mark,role:'target'|'context'|FocusRole):Mark{
- const color=role==='target'?neutralTarget(m.primitive.color):role==='context'?contextGray:role==='handles'||role==='inputs'?editableOrange:derivedGreen;
- const opacity=role==='target'||role==='handles'?1:role==='inputs'?.72:role==='context'?.14:.28;
- return {...m,focusRole:role,primitive:{...m.primitive,color,opacity},label:role==='context'?undefined:m.label};
-}
-export function normalMarks(marks:Mark[],roles:Map<string,FocusRole>):Mark[]{
- return marks.map(m=>{const role=roles.get(m.pick.name);return role?interactionMark(m,role):m})
 }

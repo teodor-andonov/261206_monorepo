@@ -1,3 +1,4 @@
+import {sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -33,7 +34,7 @@ try{
  await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();const initial=await runSaved();near(initial.evaluateCurveAt1.members.find(m=>m.id==='point').p,[.5,.75,0]);near(initial.evaluateCurveFrame1.members.find(m=>m.id==='frame').p,[.5,.75,0]);
  await row('point2').click();await field('Y',3,inspect);await valid();
  await click('Save project');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();const changed=await runSaved();near(changed.evaluateCurveAt1.members.find(m=>m.id==='point').p,[.5,1.125,0]);assert.notDeepEqual(initial.vectorLine1.geometry,changed.vectorLine1.geometry);assert.notDeepEqual(initial.orient1.members[0].geometry,changed.orient1.members[0].geometry);assert.notEqual(initial.measureCurveLength1.properties.value,changed.measureCurveLength1.properties.value);assert.equal(changed.divideCurve1.members.length,5);
- const changedSource=await source();await click('Undo');await valid();assert.equal(await source(),before);await click('Redo');await valid();assert.equal(await source(),changedSource);
+ const changedSource=await source();await sourceHistory(page);assert.equal(await source(),before);await sourceHistory(page,'Redo');assert.equal(await source(),changedSource);
  await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();assert.equal(await source(),changedSource);
  console.log('Blank typed evaluation point/tangent real pick, oriented frame, graph/source, downstream edit/Undo/Redo + independent saved Node passed');
 }finally{await browser.close()}

@@ -1,3 +1,4 @@
+import {sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -16,6 +17,6 @@ try{
  const before=await source();assert.match(before,/lineToVector\(line1\)/);assert.match(before,/move\(\[point1\], lineToVector1\)/);
  await row('lineToVector1').click();await inspect.getByLabel('Line',{exact:true}).selectOption('line2');await valid();
  await row('move1').click();await chooseOutput(page,'0');assert.match(await inspect.textContent(),/x\s*-2/);assert.match(await inspect.textContent(),/y\s*-2/);
- await click('Undo');await valid();assert.match(await source(),/lineToVector\(line1\)/);
+ await sourceHistory(page);assert.match(await source(),/lineToVector\(line1\)/);
  console.log('Blank line displacement, reverse direction, exact moved member and Undo passed');
 }finally{await browser.close()}

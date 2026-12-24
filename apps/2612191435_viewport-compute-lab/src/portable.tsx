@@ -14,8 +14,9 @@ import {renderPage,AddressedTable} from './ui/page-view';
 import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
 import {EditorState,StateEffect,StateField} from '@codemirror/state';
-import {EditorView,lineNumbers,highlightActiveLine,Decoration,type DecorationSet} from '@codemirror/view';
+import {EditorView,lineNumbers,highlightActiveLine,Decoration,keymap,type DecorationSet} from '@codemirror/view';
 import {javascript} from '@codemirror/lang-javascript';
+import {defaultKeymap} from '@codemirror/commands';
 import {syntaxHighlighting,HighlightStyle} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
 import {dataReferences,referenceCandidates,pickKey,compatibleValue,resolveOccurrence} from './data-references.ts';
@@ -23,7 +24,7 @@ import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} fr
 import {computeGraph,graphLayout,type PendingWire} from './compute-graph.ts';
 import type {DataReference} from './data-references.ts';
 import {renderGraph as drawGraph} from './ui/graph-view';
-import {upstreamFocus,focusMarks,normalMarks,type FocusRole,type FocusPlan} from './focus-model.ts';
+import {upstreamFocus,focusMarks,contextRole,contextOccurrences,roleInteractive,roleShown,defaultEditContext,type ContextRole,type EditContext,type FocusPlan} from './focus-model.ts';
 import {editableOrange} from './focus-colors.ts';
 import {listReferences,referenceList,appendList,reorderList,portReady,draftReady} from './command-session.ts';
 import {worldWorkplane,localCoordinates,worldCoordinates,constrainLocal,snapParameters,type AxisLock,type PointSnap,type PointPlacement,type PlacementHit} from './point-placement.ts';
@@ -51,17 +52,25 @@ const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x
 type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
 type PickTarget={port:Port;index:number;edit?:string};
 let representation='';
-let focusTarget:Pick|undefined,focusBefore:{picks:Pick[];selected:Pick[];revealed:string[];isolated:boolean}|undefined,focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
+let focusTarget:Pick|undefined,editContext=defaultEditContext(),suppressed=new Set<string>(),focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
 let placementSelection:number|undefined;
-type InteractionSnapshot={selected:Pick[];target:Pick|undefined;focusBefore:typeof focusBefore;isolated:boolean;isolatedPicks:Pick[];isolatedBindings:Pick[];revealed:string[];camera:ReturnType<typeof viewport.cameraSnapshot>;movePoint:boolean;activeHandle:number;rangeAnchor:string};
+type SessionSnapshot={selected:Pick[];target:Pick|undefined;editContext:EditContext;revealed:string[];suppressed:string[];rangeAnchor:string;representation:string;placementSelection:number|undefined};
+type HistoryEntry={session:SessionSnapshot;source?:Files};
+type InteractionSnapshot=SessionSnapshot&{camera:ReturnType<typeof viewport.cameraSnapshot>;movePoint:boolean;activeHandle:number};
 let activity:Activity<InteractionSnapshot>|undefined,referenceBefore:ReturnType<typeof viewport.cameraSnapshot>|undefined,referenceExpanded=false,referenceArgBefore:string|undefined,referencePendingBefore:Record<string,PendingPoint>|undefined,referenceAnchorBefore:V|undefined;
-function mode():InteractionMode{return focusTarget?'edit':isolated?'isolate':'normal'}
+function mode():InteractionMode{return focusTarget?'edit':'normal'}
 function activeMode(){return effectiveMode(mode(),activity)}
-function captureInteraction():InteractionSnapshot{return {selected:selectedPicks().map(p=>({...p})),target:focusTarget,focusBefore,isolated,isolatedPicks:[...isolatedPicks],isolatedBindings:[...isolatedBindings],revealed:[...revealed],camera:viewport.cameraSnapshot(),movePoint,activeHandle,rangeAnchor}}
-function restoreInteraction(snapshot:InteractionSnapshot){
- focusTarget=snapshot.target;focusBefore=snapshot.focusBefore;focusCached=undefined;isolated=snapshot.isolated;isolatedPicks=snapshot.isolatedPicks;isolatedBindings=snapshot.isolatedBindings;revealed=new Set(snapshot.revealed);
- selection=snapshot.selected[0]??{name:''};multi=snapshot.selected.slice(1);movePoint=snapshot.movePoint;activeHandle=snapshot.activeHandle;rangeAnchor=snapshot.rangeAnchor;viewport.restoreCamera(snapshot.camera)
+function captureSession():SessionSnapshot{return {selected:selectedPicks().map(p=>({...p})),target:focusTarget?{...focusTarget}:undefined,editContext:{...editContext},revealed:[...revealed],suppressed:[...suppressed],rangeAnchor,representation,placementSelection}}
+function restoreSession(snapshot:SessionSnapshot){
+ focusTarget=snapshot.target;editContext={...snapshot.editContext};focusCached=undefined;revealed=new Set(snapshot.revealed);suppressed=new Set(snapshot.suppressed);representation=snapshot.representation;placementSelection=snapshot.placementSelection;
+ selection=snapshot.selected[0]??{name:''};multi=snapshot.selected.slice(1);movePoint=false;activeHandle=0;rangeAnchor=snapshot.rangeAnchor;
 }
+function recordSession(before:SessionSnapshot){
+ if(JSON.stringify(before)!==JSON.stringify(captureSession())){undoStack.push({session:before});redoStack=[]}
+}
+function captureInteraction():InteractionSnapshot{return {...captureSession(),camera:viewport.cameraSnapshot(),movePoint,activeHandle}}
+function restoreInteraction(snapshot:InteractionSnapshot){restoreSession(snapshot);movePoint=snapshot.movePoint;activeHandle=snapshot.activeHandle;viewport.restoreCamera(snapshot.camera)}
+
 function captureReference(target:PickTarget){
  referenceAnchorBefore=placementAnchor;
  referenceBefore=viewport.cameraSnapshot();referenceExpanded=!!activity?.expanded;referenceArgBefore=draft?.args[target.index];referencePendingBefore=draft?{...draft.pending}:undefined;pickTarget=target;
@@ -72,37 +81,37 @@ function finishActivity(){placementAnchor=undefined;pointLastReason='';activity=
 function cancelActivity(){const before=activity?.before;finishActivity();if(before)restoreInteraction(before)}
 function cancelReference(){if(!draft){cancel();return}if(pickTarget?.port.ordered&&referenceArgBefore!==undefined){draft.args[pickTarget.index]=referenceArgBefore;if(referencePendingBefore)draft.pending=referencePendingBefore;preview=undefined;draftError=undefined}placementAnchor=referenceAnchorBefore;pickTarget=undefined;if(referenceBefore)viewport.restoreCamera(referenceBefore);referenceBefore=undefined;if(activity)activity={...activity,expanded:referenceExpanded};render();queuePreview()}
 function escapeInteraction(){switch(escapeAction({reference:!!pickTarget||activity?.kind==='reference',draft:!!draft,drag:!!dragPlan,mode:mode()})){
- case 'cancel-reference':cancelReference();break;case 'cancel-command':cancel();break;case 'cancel-drag':viewport.cancel();break;case 'exit-edit':exitFocus();break;case 'exit-isolate':clearIsolation();render();break;case 'clear-selection':viewport.cancel();clearSelection();break
+ case 'cancel-reference':cancelReference();break;case 'cancel-command':cancel();break;case 'cancel-drag':viewport.cancel();break;case 'clear-selection':viewport.cancel();clearSelection();break
 }}
-let isolatedPicks:Pick[]=[],isolatedBindings:Pick[]=[];
 let pointPlane='XY',pointObjectSnap=true,pointGridSnap=false,pointGridStep=.1,pointAxis:AxisLock='none',pointU=0,pointV=0,pointDistance=0,pointAssociate=false,placementAnchor:V|undefined,pointLastReason='';
 let drawnByName=new Map<string,Pick[]>(),drawnSources=new Set<Primitive>(),drawnSelected:Pick[]=[];
 let multi:Pick[]=[];
 let files:Files={...starterProjectFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,sourceRevision=0,ready=false,first=true,busy=false;
-let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated=false,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
+let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),movePoint=false,undoStack:HistoryEntry[]=[],redoStack:HistoryEntry[]=[],lastRun:Files={...files};
 const code=$('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
 let syncingEditor=false;
-type SourceMarker={from:number;address:string};
+type SourceMarker={from:number;address:string;selected?:boolean;role?:ContextRole};
 const setSourceMarker=StateEffect.define<SourceMarker[]>();
 const sourceMarker=StateField.define<DecorationSet>({
  create:()=>Decoration.none,update:(value,tr)=>{value=value.map(tr.changes);for(const effect of tr.effects)if(effect.is(setSourceMarker)){
-  const lines=new Map<number,string[]>();for(const m of effect.value){const from=tr.state.doc.lineAt(m.from).from,addresses=lines.get(from)??[];addresses.push(m.address);lines.set(from,addresses)}
-  value=Decoration.set([...lines].map(([from,addresses])=>Decoration.line({attributes:{class:'cm-selected-binding',title:'Selected output: '+addresses.join(', ')}}).range(from)),true)
+  const lines=new Map<number,SourceMarker[]>();for(const m of effect.value){const from=tr.state.doc.lineAt(m.from).from,marks=lines.get(from)??[];marks.push(m);lines.set(from,marks)}
+   value=Decoration.set([...lines].map(([from,marks])=>Decoration.line({attributes:{class:marks.some(m=>m.selected)?'cm-selected-binding':'cm-context-binding','data-focus-role':marks[0].role??'',title:marks[0].selected?'Selected output: '+marks.filter(m=>m.selected).map(m=>m.address).join(', '):marks.map(m=>m.address).join(', ')}}).range(from)),true)
  }return value},provide:f=>EditorView.decorations.from(f)
 });
 let markerIdentity='',sourceMarkerQueued=false;
 function syncSourceMarker(){
  if(sourceMarkerQueued)return;sourceMarkerQueued=true;queueMicrotask(()=>{sourceMarkerQueued=false;
-  const defs=definitions(source()),markers:SourceMarker[]=filename==='project.ts'?visualPicks().flatMap(p=>{const d=defs.get(p.name);return d?[{from:d.from,address:refForPick(p)??p.name}]:[]}):[];
+  const defs=definitions(source()),selectedMarkers:SourceMarker[]=filename==='project.ts'?visualPicks().flatMap(p=>{const d=defs.get(p.name);return d?[{from:d.from,address:refForPick(p)??p.name,selected:true}]:[]}):[];
+   const plan=activeMode()==='edit'?currentFocusPlan():undefined,markers=[...selectedMarkers];if(plan&&filename==='project.ts')for(const [name,d] of defs){const role=visibleRole({name});if(role)markers.push({from:d.from,address:name,role})}
   const id=JSON.stringify([markers,sourceRevision,filename]);
-  code.dataset.selectedAddress=markers[0]?.address??'';code.dataset.selectedAddresses=JSON.stringify(markers.map(m=>m.address));
-  if(id!==markerIdentity){markerIdentity=id;const effects:StateEffect<unknown>[]=[setSourceMarker.of(markers)];if(markers[0]&&!graphActive&&!editor.hasFocus)effects.push(EditorView.scrollIntoView(markers[0].from,{y:'nearest'}));editor.dispatch({effects})}
+  code.dataset.selectedAddress=selectedMarkers[0]?.address??'';code.dataset.selectedAddresses=JSON.stringify(selectedMarkers.map(m=>m.address));
+  if(id!==markerIdentity){markerIdentity=id;const effects:StateEffect<unknown>[]=[setSourceMarker.of(markers)];if(selectedMarkers[0]&&!graphActive&&!editor.hasFocus)effects.push(EditorView.scrollIntoView(selectedMarkers[0].from,{y:'nearest'}));editor.dispatch({effects})}
  })
 }
 function selectSourceAt(position:number){if(filename!=='project.ts'||draft||pickTarget||!ready||busy)return;
  const definition=[...definitions(source()).values()].find(d=>position>=d.from&&position<=d.to);if(!definition||!current(definition.name))return;
  const arg=definition.args.find(a=>position>=a.from&&position<=a.to&&a.ref);const reference=arg?.ref?references.resolve(arg.ref):undefined;
- const picked=reference?.pick??{name:definition.name};if(!samePick(selection,picked)&&inModeScope(picked))choose(picked)
+ const picked=reference?.pick??{name:definition.name};if(!samePick(selection,picked))choose(picked,false,true)
 }
 const projectHighlight=HighlightStyle.define([
  {tag:[tags.keyword,tags.operatorKeyword,tags.modifier],color:'var(--syntax-keyword)'},
@@ -114,7 +123,7 @@ const projectHighlight=HighlightStyle.define([
  {tag:[tags.variableName,tags.propertyName,tags.name],color:'var(--foreground)'},
  {tag:[tags.operator,tags.punctuation,tags.bracket],color:'var(--muted-foreground)'}
 ]);
-const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename] as string,extensions:[lineNumbers(),highlightActiveLine(),sourceMarker,javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}else if(u.selectionSet&&u.state.selection.main.empty&&!syncingEditor&&u.transactions.some(tr=>tr.isUserEvent('select.pointer'))){const position=u.state.selection.main.head;queueMicrotask(()=>selectSourceAt(position))}})]})});
+const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename] as string,extensions:[keymap.of(defaultKeymap),lineNumbers(),highlightActiveLine(),sourceMarker,javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}else if(u.selectionSet&&u.state.selection.main.empty&&!syncingEditor&&u.transactions.some(tr=>tr.isUserEvent('select.pointer'))){const position=u.state.selection.main.head;queueMicrotask(()=>selectSourceAt(position))}})]})});
 function updateEditor(value:string){syncingEditor=true;markerIdentity='';editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value},effects:setSourceMarker.of([])});syncingEditor=false;syncSourceMarker()}
 const source=()=>files['project.ts'] as string;
 function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'truncate text-destructive':'truncate text-muted-foreground'}
@@ -135,7 +144,7 @@ function toggleVisibility(p:Pick,show:boolean){
  return toggleVisibilityMany(picks,show)
 }
 async function toggleVisibilityMany(picks:Pick[],show:boolean){
- if(focusTarget||isolated)return;revealed.clear();
+ if(activity||busy||!ready||current(representation)?.kind==='page')return;
  const all={...model.visibility},old=all[representation]??{},names=[...shownNames()];let next:VisibilityOverride={show:[...(old.show??[])],hide:[...(old.hide??[])]},directChanged=false;
  for(const p of picks.filter(p=>refForPick(p)&&hasGeometry(memberFor(p)??current(p.name)!))){
   const ref=refForPick(p)!,child=(n:string)=>{const r=references.resolve(n);return !!r&&pickContains(p,r.pick)};
@@ -147,34 +156,43 @@ async function toggleVisibilityMany(picks:Pick[],show:boolean){
  let text=source();if(directChanged)text=changeVisible(text,names);
  if(next.show?.length||next.hide?.length)all[representation]=next;else delete all[representation];
  if(JSON.stringify(all)!==JSON.stringify(model.visibility??{}))text=editVisibility(text,all);
- if(!await commit(text,selection))render();
+ const affected=picks.filter(p=>refForPick(p)&&hasGeometry(memberFor(p)??current(p.name)!));
+ const remaining=selectedPicks();
+ const after=()=>{for(const p of affected){const ref=refForPick(p)!;for(const r of [...revealed])if(picksOverlap(p,pickForRef(r)))revealed.delete(r);if(focusTarget){if(show){for(const r of [...suppressed])if(picksOverlap(p,pickForRef(r)))suppressed.delete(r)}else suppressed.add(ref)}}selection=remaining[0]??{name:''};multi=remaining.slice(1);movePoint=false;};
+ if(text===source()){const before=captureSession();after();recordSession(before);render();return}
+ if(!await commit(text,remaining[0]??{name:''},()=>{after();return true}))render();
 }
-function openRepresentation(name:string){if(activity){status('Cancel the active command or pick before switching views',true);render();return}clearFocus();placementSelection=undefined;representation=name;clearIsolation();revealed.clear();movePoint=false;if(name&&current(name)){selection={name};multi=[]}render();const view=activeView();if(view)viewport.setCamera(view.camera)}
+function openRepresentation(name:string){if(activity||busy){status('Cancel the active command or pick before switching views',true);render();return}const before=captureSession();clearFocus();placementSelection=undefined;representation=name;revealed.clear();movePoint=false;if(name&&current(name)){selection={name};multi=[]}recordSession(before);render();const view=activeView();if(view)viewport.setCamera(view.camera)}
 function descriptor(name:string){const def=definitions(source()).get(name);return model.commands.find(c=>c.name===def?.command)}
 const samePick=(a:Pick,b:Pick)=>a.name===b.name&&a.member===b.member;
 function selectedPicks(){return selection.name?[selection,...multi]:[]}
 function draftAddresses(){return draft?draft.args.flatMap((a,i)=>draft!.descriptor.ports[i].kind==='reference'?(a?[a]:[]):draft!.descriptor.ports[i].kind==='objects'?listReferences(a):[]):[]}
 function visualPicks(){return draft?draftAddresses().flatMap(ref=>{const p=references.resolve(ref)?.pick;return p?[p]:[]}):selectedPicks()}
-function clearSelection(){if(!canClearOnEmpty(activeMode(),!!activity))return;rangeAnchor='';selection={name:''};multi=[];movePoint=false;if(!isolated)revealed.clear();render()}
+function clearSelection(){if(busy||!canClearOnEmpty(activeMode(),!!activity))return;const before=captureSession();rangeAnchor='';selection={name:''};multi=[];movePoint=false;revealed.clear();recordSession(before);render()}
+function roleFor(p:Pick){const plan=activeMode()==='edit'?currentFocusPlan():undefined;return plan?contextRole(plan,p):undefined}
+function visibleRole(p:Pick){const role=roleFor(p);return role&&(isPreviewed(p)||roleShown(role,editContext))?role:undefined}
+function referenceRole(ref:string){const r=references.resolve(ref);return r?visibleRole(r.pick):undefined}
 function inModeScope(p:Pick){
  if(!p.name)return false;
- if(activity?.expanded)return true;
- if(focusTarget){const target=expandedPick(focusTarget);return picksOverlap(p,focusTarget)||target.some(t=>picksOverlap(p,t))||!!currentFocusPlan()?.roles.has(p.name)}
- if(isolated)return isolatedBindings.some(t=>picksOverlap(p,t))||isolatedPicks.some(t=>picksOverlap(p,t));return true;
+ const role=roleFor(p);if(!role)return true;
+ if(isPreviewed(p))return true;
+ if([...suppressed].some(ref=>contextOccurrences(model,pickForRef(ref)).some(q=>pickContains(q,p))))return false;
+ return roleInteractive(role,editContext)
 }
+
 function recordDrawn(draw:Mark[]){drawnByName=new Map();drawnSources=new Set();drawnSelected=[];const seen=new Set<string>(),selected=new Set<string>();for(const m of draw){drawnSources.add(m.sourcePrimitive??m.primitive);const key=pickKey(m.pick);if(m.selected&&!selected.has(key)){selected.add(key);drawnSelected.push(m.pick)}for(const p of markOccurrences(m)){const k=pickKey(p);if(seen.has(k))continue;seen.add(k);const items=drawnByName.get(p.name)??[];items.push(p);drawnByName.set(p.name,items)}}}
 function isAddressDrawn(p:Pick){return expandedPick(p).some(q=>drawnByName.get(q.name)?.some(t=>picksOverlap(q,t)))}
 function* geometrySources(p:Pick,e:Evaluation=model):Generator<Primitive>{for(const q of expandedPick(p)){const root=e.values[q.name],value=q.member&&root?memberAt(root,keyPath(q.member)):root;if(!value)continue;yield* value.geometry??[];for(const {member} of memberEntries(value))yield* member.geometry}}
 function isDrawn(p:Pick){return isAddressDrawn(p)||[...geometrySources(p)].some(g=>drawnSources.has(g))}
-function isPreviewed(p:Pick){return [...revealed].some(ref=>{const q=references.resolve(ref)?.pick;return q&&picksOverlap(p,q)})}
-function selectionMarks(draw:Mark[],e:Evaluation){const byGeometry=new Map<Primitive,Pick>(),entries=visualPicks().map(p=>({p,paths:expandedPick(p)}));for(const {p} of entries)for(const g of geometrySources(p,e))if(!byGeometry.has(g))byGeometry.set(g,p);return draw.map(m=>{const picked=entries.find(x=>x.paths.some(q=>pickContains(q,m.pick)))?.p??byGeometry.get(m.sourcePrimitive??m.primitive);return picked&&m.focusRole!=='context'?{...m,selected:true,selectedAddress:picked}:m})}
+function isPreviewed(p:Pick){return [...revealed].some(ref=>{const q=references.resolve(ref)?.pick;return q&&contextOccurrences(model,q).some(r=>picksOverlap(p,r))})}
+function selectionMarks(draw:Mark[],e:Evaluation){const byGeometry=new Map<Primitive,Pick>(),entries=visualPicks().map(p=>({p,paths:expandedPick(p)}));for(const {p} of entries)for(const g of geometrySources(p,e))if(!byGeometry.has(g))byGeometry.set(g,p);return draw.map(m=>{const picked=entries.find(x=>x.paths.some(q=>pickContains(q,m.pick)))?.p??byGeometry.get(m.sourcePrimitive??m.primitive);return picked?{...m,selected:true,selectedAddress:picked}:m})}
 function savedVisible(p:Pick){const rules=actualVisibleRules();return visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick))}
-function previewHidden(p:Pick){if(focusTarget||isolated||draft||pickTarget||isDrawn(p)||!hasGeometry(memberFor(p)??current(p.name)!))return false;const ref=refForPick(p);if(!ref)return false;revealed.add(ref);return true}
+function previewHidden(p:Pick){if(draft||pickTarget||!hasGeometry(memberFor(p)??current(p.name)!))return false;const ref=refForPick(p);if(!ref)return false;
+ const inScope=inModeScope(p),drawn=isAddressDrawn(p);if(inScope&&drawn&&savedVisible(p))return false;
+ if(revealed.has(ref))return false;revealed.add(ref);return true}
 function frameSelection(){let changed=false;for(const p of selectedPicks())changed=previewHidden(p)||changed;if(changed)render();viewport.frameAll(drawnSelected.length?drawnSelected:expandedPicks())}
-function activateHandle(p:Pick=selection,index=0){if(!inModeScope(p)||draft||pickTarget)return;choose(p);const available=handles();if(!available.length)return;previewHidden(p);activeHandle=Math.min(index,available.length-1);movePoint=true;render()}
-function clearIsolation(){isolated=false;isolatedPicks=[];isolatedBindings=[]}
-function toggleIsolation(){if(focusTarget||draft||pickTarget||current(representation)?.kind==='page')return;if(isolated)clearIsolation();else{if(!selection.name)return;isolatedPicks=expandedPicks().filter(p=>hasGeometry(memberFor(p)??current(p.name)!));if(!isolatedPicks.length){status('Select geometry to isolate',true);return}isolatedBindings=selectedPicks().filter(p=>hasGeometry(memberFor(p)??current(p.name)!));isolated=true}movePoint=false;render()}
-function choose(p:Pick,additive=false){if(!inModeScope(p)||activity&&!pickTarget)return;if(pickTarget){const port=pickTarget.port;
+function activateHandle(p:Pick=selection,index=0,explicit=false){if(busy||(!explicit&&!inModeScope(p))||draft||pickTarget)return;choose(p,false,explicit);const available=handles();if(!available.length)return;previewHidden(p);activeHandle=Math.min(index,available.length-1);movePoint=true;render()}
+function choose(p:Pick,additive=false,explicit=false){if(busy||(!explicit||pickTarget)&&!inModeScope(p)||activity&&!pickTarget)return;if(pickTarget){const port=pickTarget.port;
  if(port.kind==='memberKeys'){
   const target=pickTarget,owner=target.edit?definitions(source()).get(target.edit)?.args[0]?.ref:draft?.args[0];
   if(!p.member||p.name!==owner){status('Pick a member of '+owner,true);return}
@@ -183,9 +201,13 @@ function choose(p:Pick,additive=false){if(!inModeScope(p)||activity&&!pickTarget
   pickTarget=undefined;if(target.edit){void commitReference(editArgument(source(),target.edit,target.index,JSON.stringify(paths)),target.edit)}
   else if(draft){updateDraftArg(draft,target.index,JSON.stringify(paths))}return
  }
- const address=refForPick(p);if(address&&compatible(address,port)){onPickReference(address);return}status('Choose a compatible '+port.label,true);return}if(additive){const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);if(!selection.name&&focusTarget)selection=focusTarget;if(!focusTarget&&!isolated)revealed=new Set([...revealed].filter(ref=>{const q=references.resolve(ref)?.pick;return q&&selectedPicks().some(p=>picksOverlap(p,q))}))}
-else{selection=p;multi=[];rangeAnchor=p.name;if(!focusTarget)revealed.clear();showPath(p);if(graphActive&&graphScope&&!computeGraph(source(),model,graphScope).some(n=>n.name===p.name))graphScope=Object.entries(model.groups).find(([,names])=>names.includes(p.name))?.[0]??''}
-activeHandle=0;movePoint=false;render();$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
+ const address=refForPick(p);if(address&&compatible(address,port)){onPickReference(address);return}status('Choose a compatible '+port.label,true);return}
+ const before=captureSession();
+ if(additive){rangeAnchor=p.name;const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);revealed=new Set([...revealed].filter(ref=>{const q=references.resolve(ref)?.pick;return q&&selectedPicks().some(p=>picksOverlap(p,q))}))}
+ else{selection=p;multi=[];rangeAnchor=p.name;revealed.clear();showPath(p);if(graphActive&&graphScope&&!computeGraph(source(),model,graphScope).some(n=>n.name===p.name))graphScope=Object.entries(model.groups).find(([,names])=>names.includes(p.name))?.[0]??''}
+ if(explicit&&selectedPicks().some(q=>samePick(q,p)))previewHidden(p);
+ activeHandle=0;movePoint=false;recordSession(before);render();$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
+
 function compatible(name:string,port:Port){return compatibleValue(current(name),port.accept);}
 function namedWorkplane(){return pointPlane.startsWith('ref:')?pointPlane.slice(4):undefined}
 function pointFrame():Frame|undefined{
@@ -196,7 +218,7 @@ function pointFrame():Frame|undefined{
 function supportsCommand(name:string){return model.commands.some(c=>c.name===name)}
 function pointConfig(draw:Mark[]=[]):PointPlacement|undefined{
  if(!draft||!pickTarget?.port.accept?.includes('point'))return;const frame=pointFrame();if(!frame)return;
- const visible=new Map<string,Pick>();for(const m of draw)if(m.focusRole!=='context')for(const p of markOccurrences(m))if(inModeScope(p))visible.set(pickKey(p),p);
+ const visible=new Map<string,Pick>();for(const m of draw)for(const p of markOccurrences(m))if(inModeScope(p))visible.set(pickKey(p),p);
  const preferred=visualPicks(),snaps:PointSnap[]=[],savedRules=actualVisibleRules();
  for(const p of [...visible.values()].sort((a,b)=>(references.order.get(pickKey(a))??Infinity)-(references.order.get(pickKey(b))??Infinity))){
   const ref=references.pick(p);if(!ref)continue;const selected=preferred.some(q=>pickContains(q,p)),visible=visibleAt(savedRules,p);
@@ -242,18 +264,15 @@ function placementControls(){
  {pointAxis!=='none'&&<><Label>Signed distance from last point (m)<Field aria-label="Placement distance (m)" type="number" step="any" value={String(pointDistance)} commit={s=>number(s,n=>pointDistance=n)}/></Label><Action disabled={!f} onClick={()=>placeNumeric(true)}>Place distance</Action></>}
  {pointLastReason&&<p className="text-xs text-muted-foreground" id="last-placement">{pointLastReason}</p>}</div>
 }
-function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();let targetLabel=false;return draw.map(m=>{const pick=m.focusRole==='context'||m.selectable===false?undefined:m.selectedAddress??picks.find(p=>pickContains(p,m.pick));let label=focusTarget&&m.focusRole&&m.focusRole!=='context'?m.label:undefined;if(!pick&&focusTarget&&m.focusRole==='target'&&!targetLabel){targetLabel=true;label=(refForPick(focusTarget)??focusTarget.name)+' · Edit target'}if(!pick)return {...m,label};const id=pickKey(pick);if(done.has(id))return {...m,label};done.add(id);const exact=refForPick(pick)??pick.name;return {...m,label:pick.member&&exact.startsWith('memberAt(')?pick.name+' · '+keyPath(pick.member).join(' / '):exact}})}
+function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();let targetLabel=false;return draw.map(m=>{const pick=m.selectedAddress??picks.find(p=>pickContains(p,m.pick));let label=focusTarget&&m.focusRole&&m.focusRole!=='context'?m.label:undefined;if(!pick&&focusTarget&&m.focusRole==='target'&&!targetLabel){targetLabel=true;label=(refForPick(focusTarget)??focusTarget.name)+' · Edit target'}if(!pick)return {...m,label};const id=pickKey(pick);if(done.has(id))return {...m,label};done.add(id);const exact=refForPick(pick)??pick.name;return {...m,label:pick.member&&exact.startsWith('memberAt(')?pick.name+' · '+keyPath(pick.member).join(' / '):exact}})}
 
 function marks(evaluation:Evaluation,visible:string[],temporary=false){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{},name:representation,temporary})}
 function memberFor(p:Pick){const v=current(p.name);return v&&p.member?memberAt(v,keyPath(p.member)):undefined}
-function expandedPick(p:Pick){
- const v=current(p.name);if(!v||!isMemberSelection(v)||p.member)return [p];
- const owner=Object.entries(model.values).find(([,value])=>value===v.target)?.[0];return owner?selectionEntries(v).map(({path})=>({name:owner,member:pathKey(path)})):[p];
-}
+function expandedPick(p:Pick){return contextOccurrences(model,p)}
 function expandedPicks(){return selectedPicks().flatMap(expandedPick)}
 function sceneSettings(e:Evaluation){return viewSettings(e.values[representation],representation)??{objects:e.display,camera:'axon',colors:{},name:representation}}
 function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const settings=sceneSettings(e),base=viewMarks(e,settings),additional=[...extra];return additional.length?mergeMarks([...base,...viewMarks(e,{...settings,objects:additional,temporary:true})],dataReferences(e.values).order):base.slice()}
-function isolateScene(e:Evaluation,picks:Pick[]=isolatedPicks){const settings=sceneSettings(e),index=dataReferences(e.values);return viewMarks(e,{...settings,objects:picks.flatMap(p=>{const ref=index.pick(p);return ref?[ref.expression]:[]}),temporary:true}).flatMap(m=>{const occurrences=markOccurrences(m).filter(q=>picks.some(p=>pickContains(p,q)));return occurrences.length?[{...m,pick:occurrences[0],occurrences}]:[]})}
+
 function scopedMarks(draw:Mark[],candidates?:Set<string>){
  const selected=visualPicks(),scope=activeMode()!=='normal',rules=candidates?actualVisibleRules():[];
  return draw.map(m=>{
@@ -262,7 +281,7 @@ function scopedMarks(draw:Mark[],candidates?:Set<string>){
   const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickContains(q,p))&&inModeScope(p));
   const occurrences=scope?[...projected].sort((a,b)=>Number(pickKey(b)===pickKey(m.pick))-Number(pickKey(a)===pickKey(m.pick))):[...projected,...chosen].sort((a,b)=>candidates?Number(visibleAt(rules,b))-Number(visibleAt(rules,a)):0);
   const preferred=[...selected,...selected.flatMap(q=>occurrences.filter(p=>pickContains(q,p)))];const pick=resolveOccurrence(occurrences,preferred,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
-  return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick&&m.focusRole!=='context'};
+  return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick};
  })
 }
 type HandlePlan=Gizmo&{rewrite:(p:V,d:V)=>string};
@@ -292,41 +311,39 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
  return plans
 }
 function currentFocusPlan(){return focusTarget?dependencyPlan(focusTarget):undefined}
-function normalPlan(){return !focusTarget&&!draft&&!pickTarget&&selection.name&&!multi.length?dependencyPlan(selection):undefined}
 function dependencyPlan(target:Pick){
  const text=ready?source():lastRun['project.ts'] as string;
- if(focusCached?.model===model&&focusCached.source===text&&focusCached.name===target.name)return {...focusCached.plan,target};
+ const id=pickKey(target);if(focusCached?.model===model&&focusCached.source===text&&focusCached.name===id)return focusCached.plan;
  const defs=definitions(text);
- const classify=(name:string):FocusRole=>{
-  if(handlePlans({name},defs).length)return 'handles';
-  const def=defs.get(name),cmd=model.commands.find(c=>c.name===def?.command);
-  if(!def?.callee&&(isRowRecord(def?.value.literal)||def?.value.editable&&['number','string','boolean'].includes(typeof def.value.literal)))return 'inputs';
-  if(cmd?.ports.some((port,i)=>{const arg=def?.args[i];return !!arg?.editable&&(port.kind!=='reference'&&port.kind!=='objects'&&arg.literal!==undefined)}))return 'inputs';
-  return 'derived'
+ const classify=(name:string):'handles'|'derived'=>{
+  const def=defs.get(name),cmd=model.commands.find(c=>c.name===def?.command),plans=handlePlans({name},defs);
+  // Only actual direct viewport handles. Inspector-only inputs and derived curves driven by point references stay green.
+  return plans.length&&(cmd?.handle||cmd?.handles?.some(rule=>typeof def?.args[rule.argument]?.literal==='number'&&plans.some(h=>h.label===rule.label)))?'handles':'derived'
  };
- const plan=upstreamFocus(text,model,target,classify);focusCached={model,source:text,name:target.name,plan};return plan;
+ const plan=upstreamFocus(text,model,target,classify);focusCached={model,source:text,name:id,plan};return plan;
 }
-function clearFocus(){focusTarget=undefined;focusBefore=undefined;focusCached=undefined;}
+function clearFocus(){focusTarget=undefined;focusCached=undefined;suppressed.clear()}
 function beginFocus(p:Pick=selection){
- if(!p.name||!current(p.name)||!inModeScope(p)||activity||draft||pickTarget||current(representation)?.kind==='page')return;
- if(!focusTarget)focusBefore={picks:isolated?isolatedPicks:expandedPicks(),selected:selectedPicks(),revealed:[...revealed],isolated};
- focusTarget={...p};selection={...p};multi=[];focusCached=undefined;graphOutput=undefined;graphWire=undefined;movePoint=false;render();$('#inspect').scrollTop=0
+ if(!p.name||!current(p.name)||activity||draft||pickTarget||busy||current(representation)?.kind==='page'||focusTarget)return;
+ const before=captureSession();focusTarget={...p};focusCached=undefined;graphOutput=undefined;graphWire=undefined;movePoint=false;recordSession(before);render()
 }
-function exitFocus(){if(!focusTarget||activity)return;const before=focusBefore,target=focusTarget;clearFocus();selection=target;multi=[];if(before){isolated=before.isolated;revealed=new Set(before.revealed);if(isolated){isolatedPicks=before.picks.filter(p=>!!references.pick(p));if(!isolatedPicks.length)clearIsolation();else{const picks=before.selected.filter(p=>!!references.pick(p)&&inModeScope(p));selection=picks[0]??{name:''};multi=picks.slice(1)}}}movePoint=false;render()}
+function exitFocus(){if(!focusTarget||activity||busy)return;const before=captureSession();clearFocus();movePoint=false;revealed.clear();for(const p of selectedPicks())previewHidden(p);recordSession(before);render()}
 function focusDraw(evaluation:Evaluation,plan:FocusPlan){
- const before=focusBefore,settings=sceneSettings(evaluation);
- const normal=before?.isolated?isolateScene(evaluation,before.picks):normalScene(evaluation,before?.revealed??[]);
- return focusMarks(evaluation,normal,settings,plan)
+ const settings=sceneSettings(evaluation),index=dataReferences(evaluation.values);
+ const picks=(refs:Iterable<string>)=>[...refs].flatMap(ref=>{const r=index.resolve(ref);return r?[r.pick]:[]});
+ return focusMarks(evaluation,normalScene(evaluation,[]),settings,plan,editContext,picks(revealed),picks(suppressed))
 }
 function reportFocusMarks(draw:ReturnType<typeof viewMarks>){$('#viewport').dataset.focusMarks=JSON.stringify(draw.reduce<Record<string,number>>((a,m)=>{const key=m.focusRole??'normal';a[key]=(a[key]??0)+1;return a},{}))}
+function changeContext(change:Partial<EditContext>){if(!focusTarget||activity||busy)return;const before=captureSession();editContext={...editContext,...change};recordSession(before);render()}
 function renderFocusBar(plan:FocusPlan|undefined){
- const bar=$('#focus-bar');bar.hidden=!plan;$<HTMLButtonElement>('#focus-exit').disabled=!!activity;$('#focus-mode').setAttribute('aria-pressed',String(!!plan));$<HTMLButtonElement>('#focus-mode').disabled=!!draft||!!pickTarget||!selection.name||current(representation)?.kind==='page';
+ const bar=$('#focus-bar');bar.hidden=!plan;$<HTMLButtonElement>('#focus-exit').disabled=!!activity||busy;$('#focus-mode').setAttribute('aria-pressed',String(!!focusTarget));$<HTMLButtonElement>('#focus-mode').disabled=!!activity||busy||(!focusTarget&&!selection.name)||current(representation)?.kind==='page';
  if(!plan)return;
  $('#focus-target').textContent='Edit: '+(refForPick(plan.target)??plan.target.name);
- $<HTMLButtonElement>('#focus-selected').disabled=!selection.name||samePick(selection,plan.target)||!!draft;
- $('#focus-note').textContent=[plan.partial?'Partial dependencies: gray may be untraced, not independent':'Gray: outside known edit scope',plan.target.member?'Call-level dependencies':''].filter(Boolean).join(' · ');$('#focus-context-legend').title=plan.partial?'Untraced context is locked; unknown links may exist.':'Outside the known upstream scope; locked while editing.';
+ $('#focus-note').textContent=[plan.partial?'Partial dependencies: gray may be untraced, not independent':'Gray: unrelated context',plan.target.member?'Call-level dependencies':''].filter(Boolean).join(' · ');
  bar.dataset.partial=String(plan.partial);bar.dataset.target=refForPick(plan.target)??plan.target.name;
+ renderRegion($('#focus-options'),<><Choice name="Show editable upstream" checked={editContext.handles} disabled={!!activity} onChange={v=>changeContext({handles:v})}><span className="text-[var(--focus-editable)]">Editable</span></Choice><Choice name="Show other upstream" checked={editContext.derived} disabled={!!activity} onChange={v=>changeContext({derived:v})}><span className="text-[var(--focus-derived)]">Upstream</span></Choice><Choice name="Show downstream" checked={editContext.downstream} disabled={!!activity} onChange={v=>changeContext({downstream:v})}><span className="text-[var(--focus-downstream)]">Downstream</span></Choice><Choice name="Show unrelated context" checked={editContext.context} disabled={!!activity} onChange={v=>changeContext({context:v})}>Context</Choice><Choice name="Interact with unrelated context" checked={editContext.interact} disabled={!!activity||!editContext.context} onChange={v=>changeContext({interact:v})}>Pick context</Choice><Label className="gap-1 text-xs">Context opacity <NativeSelect size="sm" value={String(editContext.opacity)} aria-label="Context opacity" disabled={!!activity||!editContext.context} onChange={e=>changeContext({opacity:Number(e.target.value)})}>{[.05,.18,.35,.6,1].map(v=><NativeSelectOption key={v} value={String(v)}>{Math.round(v*100)}%</NativeSelectOption>)}</NativeSelect></Label></>)
 }
+
 let dragWorker:Worker|undefined,dragInFlight=false,dragPending:{text:string;session:number}|undefined;
 function dragEvaluate(next:Files):Promise<Evaluation>{
  const finishWorker=noteWorker();
@@ -339,8 +356,7 @@ function dragEvaluate(next:Files):Promise<Evaluation>{
  });
 }
 function paintDrag(result:Evaluation){
- const selected=expandedPicks();let draw=isolated?isolateScene(result):normalScene(result);
- const focus=currentFocusPlan();if(focus){draw=focusDraw(result,focus).map(m=>m.focusRole==='context'?{...m,primitive:{...m.primitive,opacity:.32}}:m);reportFocusMarks(draw)}else{const plan=normalPlan();if(plan)draw=normalMarks(draw,plan.roles)}
+ const selected=expandedPicks(),focus=activeMode()==='edit'?currentFocusPlan():undefined;const draw=focus?focusDraw(result,focus):normalScene(result);reportFocusMarks(draw);
  viewport.drawPrimitives(selectedLabels(selectionMarks(scopedMarks(draw),result),selected),selected[0],undefined,[],undefined,selected.slice(1),result);$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics);
 }
 async function pumpDrag(){
@@ -350,7 +366,7 @@ async function pumpDrag(){
   if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status(focusTarget?'Live preview - shared input; other outputs may change; release to commit':'Live preview - release to commit')}
  }catch{}finally{dragInFlight=false;if(dragPending)window.setTimeout(()=>void pumpDrag(),16)}
 }
-function viewportPick(p:Pick,exact=false):Pick{return exact||!!pickTarget||activeMode()!=='normal'?p:{name:p.name}}
+function viewportPick(p:Pick,exact=false):Pick{return exact||!!pickTarget?p:{name:p.name}}
 const viewport=makeViewport($('#viewport'),(p,additive,exact)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(viewportPick(p,exact),additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
  if(phase==='start'){dragGeneration++;dragPlan=handles()[activeHandle];dragPending=undefined;return}
  if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();return}
@@ -388,13 +404,13 @@ function captureSource():SourceRevision{return {revision:sourceRevision,files:{.
 function requireCurrent(snapshot:SourceRevision){if(snapshot.revision!==sourceRevision)throw Error('Source changed during operation - newer text retained. Run or retry.')}
 function acceptEvaluation(snapshot:SourceRevision,result:Evaluation,frame=false,record=false){
  requireCurrent(snapshot);
- if(record&&!sameFiles(lastRun,snapshot.files)){undoStack.push(lastRun);redoStack=[]}
+ if(record&&!sameFiles(lastRun,snapshot.files)){undoStack.push({source:{...lastRun},session:captureSession()});redoStack=[]}
  lastRun={...snapshot.files};showResult(result,frame)
 }
 function queuePreview(){clearTimeout(previewTimer);const generation=++previewGeneration;if(draft&&draftReady(draft.descriptor.ports,draft.args))previewTimer=window.setTimeout(()=>void previewDraft(generation),100)}
 let lastCommand:{name:string;scalars:Record<number,string>}|undefined;
 function repeatCommand(){const c=model.commands.find(c=>c.name===lastCommand?.name);if(c&&!activity&&ready&&!busy)start(c,lastCommand?.scalars)}
-function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;const picks=selectedPicks();if(c.name==='__recordTable'){if(mode()!=='normal'){status('Exit the temporary mode before creating a data table',true);return}const name=uniqueName(source(),'data');void commit(source().trimEnd()+'\nexport const '+name+' = {row1:{value:0}};\n',{name});return}activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
+function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;const picks=selectedPicks();if(c.name==='__recordTable'){const name=uniqueName(source(),'data');void commit(source().trimEnd()+'\nexport const '+name+' = {row1:{value:0}};\n',{name});return}activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
  if(repeatDefaults)for(const [i,port] of c.ports.entries())if((port.kind==='number'||port.kind==='string')&&repeatDefaults[i]!==undefined)draft.args[i]=repeatDefaults[i];
  {const used=new Set<string>();for(const [i,port] of c.ports.entries())if(port.kind==='reference'){const ref=picks.map(refForPick).find((x):x is string=>!!x&&!used.has(x)&&compatible(x,port));if(ref){draft.args[i]=ref;used.add(ref)}}for(const [i,port] of c.ports.entries())if(port.kind==='objects')draft.args[i]=referenceList(picks.map(refForPick).filter((x):x is string=>!!x&&!used.has(x)&&compatible(x,port)))}
  const keys=c.ports.findIndex(p=>p.kind==='memberKeys');
@@ -414,20 +430,20 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  let body:ReactNode;
  if(port.kind==='reference'){
   const names=[...new Set([...compatibleRefs(port).filter(r=>inModeScope(r.pick)).slice(0,180).map(r=>r.expression),...(opts.pending??[])])];
-  body=<><NativeSelect className="w-full" aria-label={label} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><NativeSelectOption value="">Choose.</NativeSelectOption>{names.map(n=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}{value&&!names.includes(value)&&<NativeSelectOption value={value}>{value} (expression)</NativeSelectOption>}</NativeSelect><div className="flex flex-wrap gap-1.5">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action onClick={opts.follow}>Follow {label}</Action>}</div></>;
+  body=<><NativeSelect className="w-full" aria-label={label} data-focus-role={referenceRole(value)} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><NativeSelectOption value="">Choose.</NativeSelectOption>{names.map(n=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}{value&&!names.includes(value)&&<NativeSelectOption value={value}>{value} (expression)</NativeSelectOption>}</NativeSelect><div className="flex flex-wrap gap-1.5">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action data-focus-role={referenceRole(value)} onClick={opts.follow}>Follow {label}</Action>}</div></>;
  }else if(port.kind==='memberKeys'){
   let paths:string[][]=[];try{paths=JSON.parse(value)||[]}catch{}if(!Array.isArray(paths))paths=[];
   const owner=opts.memberRoot?current(opts.memberRoot):undefined;
   body=<>{paths.map((path,i)=><div key={JSON.stringify(path)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs"><span className={owner&&!memberAt(owner,path)?'text-destructive break-all':'break-all'}>{path.join(' / ')}</span><Action disabled={disabled} onClick={()=>update(JSON.stringify(paths.filter((_,j)=>i!==j)))}>Remove</Action></div>)}<Action disabled={disabled||!owner} onClick={opts.pick}>Pick member</Action>{!paths.length&&<small className="text-sm text-muted-foreground">Pick generated members in the viewport.</small>}</>;
  }else if(port.kind==='objects'&&port.ordered){
   const refs=listReferences(value),eligible=compatibleRefs(port).filter(r=>inModeScope(r.pick)).slice(0,180).map(r=>r.expression),emit=(items:string[])=>update(referenceList(items));
-  body=<><p className="text-xs text-muted-foreground">{refs.length} ordered {port.accept?.join('/')??'references'} {port.repeat?'(repeats allowed)':''}</p>{refs.map((ref,i)=><div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-1 text-xs"><span>{i+1}.</span><div className="min-w-0"><code className="break-all">{ref}</code>{opts.followRef&&<Action aria-label={'Follow '+label+' '+ref} onClick={()=>opts.followRef?.(ref)}>Follow</Action>}</div><Action aria-label={'Move '+label+' '+(i+1)+' up'} disabled={disabled||i===0} onClick={()=>emit(reorderList(refs,i,i-1))}>↑</Action><Action aria-label={'Move '+label+' '+(i+1)+' down'} disabled={disabled||i===refs.length-1} onClick={()=>emit(reorderList(refs,i,i+1))}>↓</Action><Action aria-label={'Remove '+label+' '+(i+1)} disabled={disabled} onClick={()=>emit(refs.filter((_,j)=>j!==i))}>×</Action></div>)}<NativeSelect aria-label={'Add '+label} value="" disabled={disabled} onChange={e=>{if(e.target.value)emit(appendList(refs,e.target.value,!!port.repeat))}}><NativeSelectOption value="">Add reference…</NativeSelectOption>{eligible.filter(ref=>port.repeat||!refs.includes(ref)).map(ref=><NativeSelectOption key={ref} value={ref}>{ref}</NativeSelectOption>)}</NativeSelect><Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action></>;
+  body=<><p className="text-xs text-muted-foreground">{refs.length} ordered {port.accept?.join('/')??'references'} {port.repeat?'(repeats allowed)':''}</p>{refs.map((ref,i)=><div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-1 text-xs"><span>{i+1}.</span><div className="min-w-0"><code data-focus-role={referenceRole(ref)} className="break-all">{ref}</code>{opts.followRef&&<Action aria-label={'Follow '+label+' '+ref} onClick={()=>opts.followRef?.(ref)}>Follow</Action>}</div><Action aria-label={'Move '+label+' '+(i+1)+' up'} disabled={disabled||i===0} onClick={()=>emit(reorderList(refs,i,i-1))}>↑</Action><Action aria-label={'Move '+label+' '+(i+1)+' down'} disabled={disabled||i===refs.length-1} onClick={()=>emit(reorderList(refs,i,i+1))}>↓</Action><Action aria-label={'Remove '+label+' '+(i+1)} disabled={disabled} onClick={()=>emit(refs.filter((_,j)=>j!==i))}>×</Action></div>)}<NativeSelect aria-label={'Add '+label} value="" disabled={disabled} onChange={e=>{if(e.target.value)emit(appendList(refs,e.target.value,!!port.repeat))}}><NativeSelectOption value="">Add reference…</NativeSelectOption>{eligible.filter(ref=>port.repeat||!refs.includes(ref)).map(ref=><NativeSelectOption key={ref} value={ref}>{ref}</NativeSelectOption>)}</NativeSelect><Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action></>;
  }else if(port.kind==='objects'||port.kind==='references'){
   const objects=port.kind==='objects';let refs:string[]=[];let single=false;
   if(objects){const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];refs=parsed?.refs??(parsed?.ref?[parsed.ref]:[]);single=!!parsed?.ref}
   else{try{refs=JSON.parse(value)}catch{}if(!Array.isArray(refs))refs=[]}
   const chosen=new Set(refs),names=objects?[...new Set([...chosen,...compatibleRefs(port).filter(r=>inModeScope(r.pick)).slice(0,180).map(r=>r.expression)])]:Object.entries(model.values).filter(([n,v])=>hasGeometry(v)&&inModeScope({name:n})).map(([n])=>n);
-  body=<>{objects&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{names.map(n=><Choice key={n} name={label+' '+n} checked={chosen.has(n)} disabled={disabled} onChange={checked=>{const next=new Set(chosen);if(checked)next.add(n);else next.delete(n);update(objects?(single&&next.size===1?[...next][0]:'['+[...next].join(', ')+']'):JSON.stringify([...next]))}}>{' '+n}</Choice>)}</>;
+  body=<>{objects&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{names.map(n=><Choice key={n} name={label+' '+n} checked={chosen.has(n)} disabled={disabled} onChange={checked=>{const next=new Set(chosen);if(checked)next.add(n);else next.delete(n);update(objects?(single&&next.size===1?[...next][0]:'['+[...next].join(', ')+']'):JSON.stringify([...next]))}}>{<span data-focus-role={referenceRole(n)}>{' '+n}</span>}</Choice>)}</>;
  }else if(port.kind==='guides'){
   let guides:{id:string;at:number}[]=[];try{guides=JSON.parse(value)}catch{}if(!Array.isArray(guides))guides=[];
   const emit=()=>update(JSON.stringify(guides));
@@ -446,7 +462,7 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  }
  return <div className="grid min-w-0 gap-2"><Label>{port.label}</Label>{body}</div>;
 }
-function followInput(name:string){const pick=pickForRef(name);if(!inModeScope(pick))return;choose(pick);if(previewHidden(pick))render()}
+function followInput(name:string){const pick=pickForRef(name);choose(pick,false,true)}
 function batchInspector(){
  const picks=selectedPicks(),defs=definitions(source()),sources=picks.map(p=>({p,cmd:descriptor(p.name),def:defs.get(p.name),member:memberFor(p)}));const fields:ReactNode[]=[];
  if(sources.every(x=>x.member&&x.p.member&&keyPath(x.p.member).length===1&&x.cmd?.memberOverride)){
@@ -467,7 +483,7 @@ function batchInspector(){
  return <><h2 className="text-base font-medium break-words text-[var(--focus)]">{picks.length} selected</h2><p className="text-sm text-muted-foreground">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="grid min-w-0 gap-2"><div className="text-sm font-medium">Common editable inputs</div>{fields.length?fields:<p className="text-sm text-muted-foreground">No common supported inputs.</p>}</div></>
 }
 function inspectorContent(){
- if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}{mode()!=='normal'&&<p className="text-xs text-muted-foreground">Apply returns to Normal and shows the new result.</p>}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}{mode()!=='normal'&&<p className="text-xs text-muted-foreground">Apply creates the result without leaving Edit.</p>}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
@@ -481,8 +497,8 @@ function inspectorContent(){
  const consumers=computeGraph(source(),model).filter(n=>n.name!==selection.name&&n.inputs.some(i=>i.refs.some(r=>picksOverlap(selection,r.pick)))).map(n=>n.name);
  const properties=member?.properties??v.properties??{};
  const override=memberOverrideScope(cmd,def,member,path);
- const plan=focusTarget?currentFocusPlan():normalPlan();
- const disabled=!ready||busy,temporary=!!(focusTarget||isolated),geometry=hasGeometry(member??v),shown=isDrawn(selection);
+ const plan=activeMode()==='edit'?currentFocusPlan():selection.name?dependencyPlan(selection):undefined;
+ const disabled=!ready||busy,temporary=!!focusTarget,geometry=hasGeometry(member??v),shown=isDrawn(selection);
  return <>
  <Action variant="ghost" className="w-full min-w-0 justify-start px-1" aria-label={"Inspect "+selection.name} onClick={()=>choose({name:selection.name})}><CallIdentity name={selection.name} command={cmd} callee={def?.callee}/></Action>
  <h2 className="sr-only">{selection.name}</h2>
@@ -498,14 +514,14 @@ function inspectorContent(){
 
  {!cmd&&!table&&!def?.value.editable&&(!def||def.value.literal===undefined)&&<p className="text-xs text-muted-foreground">No directly editable inputs.</p>}
  </div><Separator/>
- <div id="inspector-used-by" className="grid min-w-0 gap-1"><h3 className="text-sm font-medium">Used by</h3>{consumers.length?consumers.map(n=><Action variant="ghost" key={n} className="w-full min-w-0 justify-start px-1" disabled={!inModeScope({name:n})} onClick={()=>choose({name:n})} aria-label={n}><CallIdentity name={n} callee={definitions(source()).get(n)?.callee} command={descriptor(n)}/></Action>):<p className="text-xs text-muted-foreground">No known downstream references.</p>}</div><Separator/>
- <div id="inspector-outputs" data-selected-path={selection.member??pathKey([])} className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Outputs <span className="text-xs font-normal text-muted-foreground">{shapeLabel(v)}</span></h3><OutputTree key={selection.name} name={selection.name} value={v} selection={selection} address={refForPick} canSelect={inModeScope} onSelect={choose}/></div><Separator/>
+ <div id="inspector-used-by" className="grid min-w-0 gap-1"><h3 className="text-sm font-medium">Used by</h3>{consumers.length?consumers.map(n=><Action variant="ghost" key={n} className="w-full min-w-0 justify-start px-1" data-focus-role={visibleRole({name:n})} onClick={()=>choose({name:n},false,true)} aria-label={n}><CallIdentity name={n} callee={definitions(source()).get(n)?.callee} command={descriptor(n)}/></Action>):<p className="text-xs text-muted-foreground">No known downstream references.</p>}</div><Separator/>
+ <div id="inspector-outputs" data-selected-path={selection.member??pathKey([])} className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Outputs <span className="text-xs font-normal text-muted-foreground">{shapeLabel(v)}</span></h3><OutputTree key={selection.name} name={selection.name} value={v} selection={selection} address={refForPick} canSelect={p=>!!p.name} roleFor={visibleRole} onSelect={(p,a)=>choose(p,a,true)}/></div><Separator/>
  <div id="inspector-properties" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Selected output properties</h3>
  <code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><p className="text-xs text-muted-foreground">{shapeLabel(member??v)}</p>
- {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{temporary?(shown?"Shown in temporary mode":"Not drawn separately in this mode"):isPreviewed(selection)&&shown&&!savedVisible(selection)?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Shown through another call · not saved here":"Hidden in saved view · F to preview"}</p>}
- {member&&geometry&&<Choice name={"Show "+address+" in view"} checked={temporary?shown:visibleAt(actualVisibleRules(),selection)} disabled={temporary||disabled||current(representation)?.kind==="page"} onChange={show=>toggleVisibility(selection,show)}>Visible in view</Choice>}
+ {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{isPreviewed(selection)&&shown?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Shown through edit context · not saved here":"Hidden in saved view"}</p>}
+ {member&&geometry&&<Choice name={"Show "+address+" in view"} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==="page"} onChange={show=>toggleVisibility(selection,show)}>Visible in view</Choice>}
  {graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}
- {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
+ {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p,false,true)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
 
  {member&&override&&<div className="grid min-w-0 gap-2"><Label>{override.label}</Label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action disabled={disabled} onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
 
@@ -529,21 +545,22 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
  function showPath(p:Pick){for(const [group,names] of Object.entries(model.groups))if(names.includes(p.name))collapsedGroups.delete(group)}
  function chooseExplorer(name:string,e:MouseEvent){
-  if(!inModeScope({name})||activity&&!pickTarget)return;if(pickTarget){choose({name});return}
-  if(e.shiftKey){const names=[...$('#entry-list').querySelectorAll<HTMLElement>('.data-row[data-name]')].map(x=>x.dataset.name!).filter(name=>inModeScope({name}));const start=names.indexOf(rangeAnchor),end=names.indexOf(name);if(start>=0&&end>=0){const range=names.slice(Math.min(start,end),Math.max(start,end)+1).map(name=>({name}));selection={name};multi=range.filter(p=>p.name!==name);movePoint=false;if(!focusTarget)revealed.clear();render();return}}
-  rangeAnchor=name;choose({name},e.ctrlKey||e.metaKey)
+  if(activity&&!pickTarget||busy)return;if(pickTarget){choose({name});return}
+  if(e.shiftKey){const names=[...$('#entry-list').querySelectorAll<HTMLElement>('.data-row[data-name]')].map(x=>x.dataset.name!);const start=names.indexOf(rangeAnchor),end=names.indexOf(name);if(start>=0&&end>=0){const before=captureSession(),range=names.slice(Math.min(start,end),Math.max(start,end)+1).map(name=>({name}));selection={name};multi=range.filter(p=>p.name!==name);movePoint=false;revealed.clear();for(const p of range)previewHidden(p);recordSession(before);render();return}}
+  choose({name},e.ctrlKey||e.metaKey,true)
  }
+
  function renderExplorer(){
   const list=$('#entry-list'),oldScroll=list.scrollTop,query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=visibleOnly,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>(),groups:ExplorerGroup[]=[];
-  const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n)),focus=activeMode()==='edit'?currentFocusPlan():undefined,plan=activity?.expanded?undefined:focus??normalPlan(),chosen=visualPicks();
+  const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n)),focus=activeMode()==='edit'?currentFocusPlan():undefined,chosen=visualPicks();
   const hasSavedVisible=(p:Pick)=>visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick));
-  const temporary=!!(focusTarget||isolated);
-  const hasVisible=(p:Pick)=>temporary&&!inModeScope(p)?drawnByName.has(p.name):isAddressDrawn(p);
-  $('#explorer-mode-note').dataset.mode=activeMode();$('#explorer-mode-note').textContent=activity?.expanded?'Temporary full model for active command':focusTarget?'Edit scope · temporary visibility':isolated?'Isolated set · temporary visibility':'Calls and data · saved visibility';
+  const temporary=!!focusTarget;
+  const hasVisible=(p:Pick)=>isAddressDrawn(p);
+  $('#explorer-mode-note').dataset.mode=activeMode();$('#explorer-mode-note').textContent=activity?.expanded?'Temporary full model for active command':focusTarget?'Edit context · checkboxes set saved visibility':'Calls and data · saved visibility';
   const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
-  const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=temporary&&!inModeScope(p)?'context':plan?.target.name===name?'target':plan?.roles.get(name),visible=temporary?hasVisible(p):visibleAt(rules,p);
-   return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:!temporary&&isDrawn(p)&&!hasSavedVisible(p)&&isPreviewed(p),selectDisabled:!inModeScope(p),hasGeometry:hasGeometry(value),visible,indeterminate:temporary?visible&&(isolated&&!focusTarget&&isolatedPicks.some(q=>q.name===name&&!!q.member)&&!isolatedPicks.some(q=>q.name===name&&!q.member)||!!focus?.target.member&&focus.target.name===name):!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:temporary||!!activity||!ready||busy||current(representation)?.kind==='page',
-    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>activateHandle(p),onVisibility:async show=>{try{await (selected?toggleVisibilityMany(chosen.map(q=>({name:q.name})),show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
+  const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=visibleRole(p),visible=visibleAt(rules,p);
+   return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:isDrawn(p)&&isPreviewed(p),selectDisabled:!!pickTarget&&!inModeScope(p),hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!!activity||!ready||busy||current(representation)?.kind==='page',
+    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>activateHandle(p,0,true),onVisibility:async show=>{try{await (selected?toggleVisibilityMany(chosen,show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
   const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length)groups.push({name:'Data and calls',rows:rest.map(row)});
@@ -563,10 +580,10 @@ function renderGraphPanel(){
  const scope=$<HTMLSelectElement>('#graph-scope');scope.replaceChildren();const all=el('option','All calls and data');all.value='';scope.append(all);
  for(const group of Object.keys(model.groups)){const option=el('option',group);option.value=group;scope.append(option)}if(graphScope&&!Object.hasOwn(model.groups,graphScope))graphScope='';scope.value=graphScope;
  if(graphOutput)graphOutput=references.resolve(graphOutput.expression);
- const nodes=computeGraph(source(),model,graphScope,selection),focus=currentFocusPlan(),plan=focus??normalPlan();
+ const nodes=computeGraph(source(),model,graphScope,selection);
  const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphWire?graphWire.from.expression+' → '+graphWire.to+(graphWire.index+1):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Pick an output port, then an input';
  $('#graph-apply').hidden=!graphWire;$('#graph-cancel').hidden=!graphOutput&&!graphWire;
- drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!activity,roleFor:name=>!inModeScope({name})?'context':plan?.target.name===name?'target':plan?.roles.get(name),onNode:name=>{if(!inModeScope({name}))return;if(pickTarget){choose({name});return}if(activity)return;choose({name})},onOutput:r=>{if(!inModeScope(r.pick))return;if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;graphWire=undefined;choose(r.pick)},onInput:(node,input)=>{
+ drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!activity,roleFor:name=>visibleRole({name}),onNode:name=>{if(pickTarget){choose({name});return}if(activity)return;choose({name},false,true)},onOutput:r=>{if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;graphWire=undefined;choose(r.pick,false,true)},onInput:(node,input)=>{
   if(activity||!inModeScope({name:node.name}))return;
   if(input.partial){choose({name:node.name});focusSource(node.name,input.index,true);return}
   if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
@@ -616,7 +633,7 @@ function render(){
   const previewPage=previewValue?.kind==='page'&&preview&&draft;const pageName=previewPage?draft!.name:representation;
   const def=definitions(source()).get(pageName),cmd=descriptor(pageName),index=cmd?.ports.findIndex(p=>p.kind==='placements')??-1;
   const editable=!previewPage&&ready&&!busy&&index>=0&&Array.isArray(def?.args[index]?.literal);
-  const selectPlacement=(i:number)=>{selection={name:pageName};multi=[];placementSelection=i;render()};
+  const selectPlacement=(i:number)=>{if(busy||activity)return;const before=captureSession();selection={name:pageName};multi=[];placementSelection=i;recordSession(before);render()};
   renderPage($('#review'),previewPage?preview!:model,pageName,n=>{if(current(n)?.kind==='view')openRepresentation(n);else choose({name:n})},(p,occurrences)=>choose(resolveOccurrence(occurrences??[p],selectedPicks(),inModeScope)??p),editable?{
    selected:placementSelection,select:selectPlacement,edit:(i,item)=>{
     try{const items=[...def!.args[index].literal as PageItem[]];items[i]=item;selection={name:pageName};multi=[];placementSelection=i;void commit(editArgument(source(),pageName,index,JSON.stringify(items)),selection).then(success=>{if(!success)render()})}catch(e){status(String(e),true);render()}
@@ -630,21 +647,20 @@ function render(){
  const candidateRoots=owner?[owner]:eligibleRefs.map(r=>r.pick.name);
  const selected=visualPicks().flatMap(expandedPick),drawModel=dragPreview??model;
  const extra=[...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
- let draw=activeMode()==='isolate'?isolateScene(drawModel):normalScene(drawModel,[...revealed,...extra]);
+ let draw=normalScene(drawModel,[...revealed,...extra]);
  if(preview&&draft){const projected=viewSettings(preview.values[draft.name],draft.name);draw=projected?viewMarks(preview,projected):draw.concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
- const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name})}else {const plan=activeMode()==='normal'&&!activity?.expanded?normalPlan():undefined;if(plan)draw=normalMarks(draw,plan.roles)}
+ const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name})}
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
  renderExplorer();renderInspector();syncSourceMarker();renderGraphPanel();renderCommands();
  if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else viewport.setPointPlacement()
  renderFocusBar(focus);$('#viewport').dataset.focusTarget=focus?refForPick(focus.target)??focus.target.name:'';reportFocusMarks(draw);
- $('#isolation-bar').hidden=activeMode()!=='isolate';$<HTMLButtonElement>('#exit-isolate').disabled=!!activity;
- $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':activity?.expanded?'Full model temporarily available for this command':focus?'Gray context locked · Esc exits Edit':isolated?'Fixed isolated set · Esc restores view':revealed.size?'Temporary preview · clear selection to hide':'Click result · Alt-click member · double-click for handles';
- $<HTMLButtonElement>('#isolate-mode').disabled=!!focus||!!draft||!!pickTarget||pageActive||!isolated&&!selection.name;$('#isolate-mode').setAttribute('aria-pressed',String(isolated));
+ $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':activity?.expanded?'Full model temporarily available for this command':focus?'Tab exits Edit · Esc clears selection':revealed.size?'Temporary preview · clear selection to hide':'Click result · Alt-click member · double-click for handles';
+
  const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}{mode()!=='normal'&&!activity?.expanded&&<Action disabled={busy} onClick={expandScope}>Use full model</Action>}{activity?.expanded&&<span className="text-xs">Temporary full model</span>}<Action onClick={cancel}>Cancel</Action></>);
  for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;
- $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
+ $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy||!!activity||!!dragPlan;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy||!!activity||!!dragPlan;
 }
 let workerStarts=0,workerMs=0;function noteWorker(){$('#viewport').dataset.workerStarts=String(++workerStarts);const start=performance.now();let ended=false;return ()=>{if(ended)return;ended=true;workerMs+=performance.now()-start;$('#viewport').dataset.workerMs=String(workerMs)}}
 function runFiles(next:Files):Promise<Evaluation>{
@@ -658,7 +674,8 @@ function runFiles(next:Files):Promise<Evaluation>{
  w.postMessage(Object.fromEntries(Object.entries(next).filter(([name])=>!name.endsWith('.ttf'))));
  });
 }
-function showResult(result:Evaluation,frame=false){const oldCamera=activeView()?.camera;model=result;references=dataReferences(model.values);ready=true;const lostFocus=!!focusTarget&&!references.pick(focusTarget);if(lostFocus)clearFocus();if(selection.name&&!current(selection.name)){selection={name:''};multi=[]}isolatedPicks=isolatedPicks.filter(p=>!!references.pick(p));isolatedBindings=isolatedBindings.filter(p=>!!references.pick(p));if(isolated&&!isolatedPicks.length)clearIsolation();const missing=!!selection.member&&!memberFor(selection);if(missing)selection={name:selection.name};if(selection.name&&!inModeScope(selection)){selection=focusTarget??{name:''};movePoint=false}multi=multi.filter(p=>current(p.name)&&(!p.member||memberFor(p))&&inModeScope(p));revealed=new Set([...revealed].filter(ref=>!!references.resolve(ref)));render();const nextCamera=activeView()?.camera;if(nextCamera&&nextCamera!==oldCamera)viewport.setCamera(nextCamera);if(first||frame){viewport.frameAll();first=false}status('Valid executable project · '+Object.keys(model.values).length+' named values'+(lostFocus?' · edit target no longer resolves':'')+(missing?' · selected member no longer resolves':''))}
+function showResult(result:Evaluation,frame=false){const oldCamera=activeView()?.camera;model=result;references=dataReferences(model.values);ready=true;const lostFocus=!!focusTarget&&!references.pick(focusTarget);if(lostFocus)clearFocus();if(selection.name&&!current(selection.name)){selection={name:''};multi=[]}const missing=!!selection.member&&!memberFor(selection);if(missing)selection={name:selection.name};multi=multi.filter(p=>current(p.name)&&(!p.member||memberFor(p)));revealed=new Set([...revealed].filter(ref=>!!references.resolve(ref)));suppressed=new Set([...suppressed].filter(ref=>!!references.resolve(ref)));render();const nextCamera=activeView()?.camera;if(nextCamera&&nextCamera!==oldCamera)viewport.setCamera(nextCamera);if(first||frame){viewport.frameAll();first=false}status('Valid executable project · '+Object.keys(model.values).length+' named values'+(lostFocus?' · edit target no longer resolves':'')+(missing?' · selected member no longer resolves':''))}
+
 async function evaluate(frame=false,record=false){
  if(busy)return false;const submitted=captureSource();busy=true;ready=false;invalidatePreviews();status('Evaluating project.');
  try{const result=await runFiles(submitted.files);requireCurrent(submitted);busy=false;acceptEvaluation(submitted,result,frame,record);return true}
@@ -666,18 +683,22 @@ async function evaluate(frame=false,record=false){
 }
 async function commit(next:string,select=selection,accept?:()=>boolean){
  if(busy||!ready){status('Run the source before editing',true);return false}if(next===source())return true;
- const submitted=captureSource(),changed={...submitted.files,'project.ts':next};busy=true;status('Evaluating edit.');
- try{const result=await runFiles(changed);requireCurrent(submitted);if(accept&&!accept()){busy=false;render();return false}undoStack.push(submitted.files);redoStack=[];const changedSelection=!samePick(selection,select);setFiles(changed,'project.ts');lastRun={...changed};if(changedSelection)multi=[];selection=select;busy=false;showResult(result);return true}
+ const submitted=captureSource(),changed={...submitted.files,'project.ts':next},before=activity?.before??captureSession();busy=true;status('Evaluating edit.');
+ try{const result=await runFiles(changed);requireCurrent(submitted);if(accept&&!accept()){busy=false;render();return false}undoStack.push({source:submitted.files,session:sessionOnly(before)});redoStack=[];const changedSelection=!samePick(selection,select);setFiles(changed,'project.ts');lastRun={...changed};if(changedSelection)multi=[];selection=select;busy=false;showResult(result);if(changedSelection&&focusTarget&&previewHidden(select))render();return true}
  catch(e){busy=false;status(String(e),true);render();return false}
 }
 function draftSource(){const d=draft!;return appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const names=[...shownNames(),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();clearFocus();clearIsolation();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
-async function history(back:boolean){if(busy)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
- const submitted=captureSource(),next=from.at(-1)!;busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');
- try{const result=await runFiles(next);requireCurrent(submitted);from.pop();to.push(submitted.files);setFiles(next);lastRun={...next};busy=false;showResult(result)}
+async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const names=[...shownNames(),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
+function sessionOnly(s:SessionSnapshot):SessionSnapshot{return {selected:s.selected,target:s.target,editContext:s.editContext,revealed:s.revealed,suppressed:s.suppressed,rangeAnchor:s.rangeAnchor,representation:s.representation,placementSelection:s.placementSelection}}
+async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
+ const submitted=captureSource(),next=from.at(-1)!,session=captureSession();
+ if(!next.source){from.pop();to.push({session});restoreSession(next.session);render();return}
+ busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');
+ try{const result=await runFiles(next.source);requireCurrent(submitted);from.pop();to.push({source:submitted.files,session});setFiles(next.source);lastRun={...next.source};restoreSession(next.session);busy=false;showResult(result)}
  catch(e){busy=false;status(String(e),true);render()}}
+
 function download(name:string,data:string|Uint8Array,type='text/plain'){const url=URL.createObjectURL(new Blob([typeof data==='string'?data:new Uint8Array(data)],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 let folder:Folder|undefined,baseline:Snapshot|undefined,cleanProject:Files={...starterProjectFiles};
 const picker=()=> (window as unknown as {showDirectoryPicker?:(options:{mode:'readwrite'})=>Promise<Folder>}).showDirectoryPicker;
@@ -692,8 +713,8 @@ function folderPicker(){
 }
 async function applyFiles(next:Files,reset:boolean,submitted:SourceRevision){
  const validated=validateProject(next);const result=await runFiles(validated);requireCurrent(submitted);
- if(reset){clearFocus();undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';collapsedGroups.clear();rangeAnchor='';representation='';selection={name:''};multi=[];revealed.clear();clearIsolation();placementSelection=undefined}
- else{undoStack.push(submitted.files);redoStack=[]}
+ if(reset){clearFocus();undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';collapsedGroups.clear();rangeAnchor='';representation='';selection={name:''};multi=[];revealed.clear();placementSelection=undefined}
+ else{undoStack.push({source:submitted.files,session:captureSession()});redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }
 $('#new').onclick=async()=>{
@@ -822,9 +843,9 @@ fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename] 
 $<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=()=>{commandCursor=0;renderCommands()};$('#explorer-filter').oninput=renderExplorer;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
 window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;const editing=!!target?.closest('.cm-editor,textarea,select,[role=dialog],input,[contenteditable=true],button');
  if((e.key===' '||e.key==='Enter')&&draft&&!busy&&!pickTarget&&draftReady(draft.descriptor.ports,draft.args)&&!target?.closest('.cm-editor,textarea,select,[role=dialog],button')&&(e.key==='Enter'||!editing)){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}
- if(e.key===' '&&!editing&&!draft&&!pickTarget&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openCommandSearch();return}if(e.key==='Escape'){if(target?.closest('[role=dialog]'))return;escapeInteraction()}if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!target?.closest('.cm-editor,textarea,select,[role=dialog],input,[contenteditable=true]')&&!draft&&!pickTarget&&!e.repeat){const key=e.key.toLowerCase();if(key==='e'){e.preventDefault();focusTarget?exitFocus():beginFocus();return}if(key==='i'){e.preventDefault();toggleIsolation();return}if(key==='r'){e.preventDefault();repeatCommand();return}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();frameSelection()}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
-$('#focus-mode').onclick=()=>focusTarget?exitFocus():beginFocus();$('#focus-selected').onclick=()=>beginFocus(selection);$('#focus-exit').onclick=exitFocus;
- $('#zoom').onclick=frameSelection;$('#isolate-mode').onclick=toggleIsolation;$('#exit-isolate').onclick=()=>{if(!activity){clearIsolation();render()}};
+ if(e.key===' '&&!editing&&!draft&&!pickTarget&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openCommandSearch();return}if(e.key==='Escape'){if(target?.closest('[role=dialog]'))return;escapeInteraction()}if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!target?.closest('.cm-editor,textarea,select,[role=dialog],input,[contenteditable=true]')&&!draft&&!pickTarget&&!e.repeat){const key=e.key.toLowerCase();if(key==='tab'&&(focusTarget||selection.name)&&!busy&&current(representation)?.kind!=='page'&&!e.shiftKey&&!target?.closest('button,[role=button],[tabindex]:not(canvas)')){e.preventDefault();focusTarget?exitFocus():beginFocus();return}if(key==='h'){e.preventDefault();if(selectedPicks().length)void toggleVisibilityMany(selectedPicks(),false);return}if(key==='r'){e.preventDefault();repeatCommand();return}}if(e.key.toLowerCase()==='f'&&!(e.target as HTMLElement)?.closest('textarea,input,select,.cm-editor')){e.preventDefault();frameSelection()}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!(e.target as HTMLElement)?.closest('textarea,input,.cm-editor')){e.preventDefault();void history(!e.shiftKey)}});
+$('#focus-mode').onclick=()=>{focusTarget?exitFocus():beginFocus();($('#focus-mode') as HTMLElement).blur()};$('#focus-exit').onclick=exitFocus;
+ $('#zoom').onclick=frameSelection;
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
 window.addEventListener('testlab:themechange',theme);theme();setFiles(starterProjectFiles);void evaluate(true);

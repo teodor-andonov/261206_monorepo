@@ -18,28 +18,31 @@ try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();
  const baseline=await source();const normal=await metrics();
  const pickable=()=>page.locator('#viewport').evaluate(e=>JSON.parse(e.dataset.pickableNames));
- // Fix the camera on an unrelated point; it is pickable normally and never in Edit.
+ // Keep camera fixed on unrelated P1 while entering Edit on the assembly.
+ assert.deepEqual(Object.keys(normal),['normal']);
  await option('P1 point').click();await click('Zoom');await page.waitForTimeout(150);
  const cv=page.locator('#viewport canvas'),b=await cv.boundingBox();
- await option('assembly collection').click();await page.keyboard.press('e');assert(!((await pickable()).includes('P1')));
- await cv.click({position:{x:b.width/2,y:b.height/2}});assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');assert.equal(await page.locator('#inspect h2').innerText(),'assembly');
- await page.keyboard.press('Escape');assert((await pickable()).includes('P1'));
- await cv.click({position:{x:b.width/2,y:b.height/2}});assert.equal(await page.locator('#inspect h2').innerText(),'P1');
- await page.keyboard.press('i');assert(await page.locator('#isolation-bar').isVisible());assert.deepEqual(await pickable(),['P1']);
- await cv.click({position:{x:15,y:b.height-25}});assert(await page.locator('#isolation-bar').isVisible());assert.deepEqual(await pickable(),['P1']);assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),0);
- await page.keyboard.press('Escape');assert(!await page.locator('#isolation-bar').isVisible());assert((await pickable()).includes('assembly'));assert.equal(await source(),baseline);
- const search=page.getByLabel('Find data',{exact:true});await search.focus();await search.press('e');await search.press('i');assert.equal(await search.inputValue(),'ei');assert(!await page.locator('#focus-bar').isVisible());assert(!await page.locator('#isolation-bar').isVisible());await search.fill('');
- await option('assembly collection').click();await page.keyboard.press('i');await page.keyboard.press('e');assert(await page.locator('#focus-bar').isVisible());await page.keyboard.press('Escape');assert(await page.locator('#isolation-bar').isVisible());await page.keyboard.press('Escape');assert(!await page.locator('#isolation-bar').isVisible());
-
- await option('assembly collection').click();
- assert.equal(await role('guideSurface'),'derived');assert.equal(await role('facadeAttractor'),'handles');assert.equal(await role('copiedModule'),null);
- await click('Zoom');await page.keyboard.press('e');
+ await option('assembly collection').click();await page.keyboard.press('Tab');
  assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');
- assert.equal(await role('assembly'),'target');assert.equal(await role('guideSurface'),'derived');assert.equal(await role('lowRail'),'handles');assert.equal(await role('facadeAttractor'),'handles');assert.equal(await role('facadeDepth'),'inputs');
- for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','facadeGrid','lowA','bays','divisions'])assert(await role(name),name);
- assert.equal(await role('copiedModule'),'context');assert(await page.locator('[data-name="copiedModule"] .entry').isDisabled());
- assert(await page.locator('#entry-list .portable-member').count()===0);
- const focused=await metrics();assert(focused.target>0&&focused.context>0&&focused.handles>0&&focused.derived>0);
+ assert(!((await pickable()).includes('P1')));
+ assert.equal(await role('guideSurface'),'derived');assert.equal(await role('lowRail'),'derived');assert.equal(await role('facadeAttractor'),'handles');assert.equal(await role('facadeDepth'),'derived');
+ assert.equal(await role('copiedModule'),'downstream');assert.equal(await role('P1'),'context');assert(!await option('P1 point').isDisabled());
+ await cv.click({position:{x:b.width/2,y:b.height/2}});assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),0);
+ await option('P1 point').click();assert((await pickable()).includes('P1'));assert(await page.getByRole('button',{name:'Move point',exact:true}).count());
+ await page.keyboard.press('Escape');assert(await page.locator('#focus-bar').isVisible());assert(!(await pickable()).includes('P1'));
+ const toggle=name=>page.getByRole('checkbox',{name,exact:true});
+ await toggle('Show unrelated context').uncheck();assert(!(await metrics()).context);
+ await option('P1 point').click();assert((await pickable()).includes('P1'));await page.keyboard.press('Escape');assert(!(await metrics()).context);
+ await toggle('Show unrelated context').check();await toggle('Interact with unrelated context').check();assert((await pickable()).includes('P1'));await toggle('Interact with unrelated context').uncheck();assert(!(await pickable()).includes('P1'));
+ await toggle('Show downstream').uncheck();assert(!(await metrics()).downstream);await toggle('Show downstream').check();
+ await toggle('Show editable upstream').uncheck();assert(!(await metrics()).handles);await toggle('Show editable upstream').check();
+ await toggle('Show other upstream').uncheck();assert(!(await metrics()).derived);await toggle('Show other upstream').check();
+ assert.equal(await source(),baseline);
+ await click('Exit Edit (Tab)');assert(!await page.locator('#focus-bar').isVisible());assert.equal(await role('guideSurface'),null);
+ const search=page.getByLabel('Find data',{exact:true});await search.focus();await search.press('e');await search.press('i');assert.equal(await search.inputValue(),'ei');await search.press('Tab');assert(!await page.locator('#focus-bar').isVisible());await search.fill('');
+ await option('assembly collection').click();await click('Zoom');await click('Edit');
+ assert.equal(await role('assembly'),'target');
+ const focused=await metrics();assert(focused.target>0&&focused.context>0&&focused.handles>0&&focused.derived>0&&focused.downstream>0);
  assert.equal(await source(),baseline);
  await page.screenshot({path:join(tmpdir(),'bobi143-focus.png')});
  await option('guideSurface surface').click();assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');assert.equal(await page.getByRole('button',{name:'Move point',exact:true}).count(),0);
@@ -57,15 +60,15 @@ try{
  assert(live,'expected real handle drag preview');
  const dragAfter=await gpuMetrics();assert(dragAfter.worker>dragBefore.worker);assert(dragAfter.updates>dragBefore.updates);assert.equal(dragAfter.allocations-dragAfter.disposals,dragAfter.live);console.log('Live drag reconciliation',JSON.stringify({updates:dragAfter.updates-dragBefore.updates,drawMs:dragAfter.drawMs-dragBefore.drawMs,workerMs:dragAfter.workerMs-dragBefore.workerMs,worker:dragAfter.worker-dragBefore.worker,allocations:dragAfter.allocations-dragBefore.allocations,disposals:dragAfter.disposals-dragBefore.disposals}));
  await valid();assert.notEqual(await source(),original);assert.equal(await page.locator('#focus-target').innerText(),'Edit: assembly');await click('Undo');await valid();assert.equal(await source(),baseline);
- await option('lowRail curve').click();await click('Edit selected');assert.equal(await page.locator('#focus-target').innerText(),'Edit: lowRail');assert.equal(await role('guideSurface'),'context');
- await page.keyboard.press('Escape');assert(!await page.locator('#focus-bar').isVisible());assert.equal(Object.values(await metrics()).reduce((a,b)=>a+b,0),Object.values(normal).reduce((a,b)=>a+b,0));assert.equal(await source(),baseline);
+ await click('Exit Edit (Tab)');await option('lowRail curve').click();await click('Edit');assert.equal(await page.locator('#focus-target').innerText(),'Edit: lowRail');assert.equal(await role('guideSurface'),'downstream');
+ await page.keyboard.press('Escape');assert(await page.locator('#focus-bar').isVisible());await click('Exit Edit (Tab)');assert(!await page.locator('#focus-bar').isVisible());assert.equal(Object.values(await metrics()).reduce((a,b)=>a+b,0),Object.values(normal).reduce((a,b)=>a+b,0));assert.equal(await source(),baseline);
  // The selected individual still has an exact address; the focus plan is call-level, not falsely member-specific.
  await option('assembly collection').click();await child('F/b6/b7/d0/d1');await child('panel');await click('Edit');
- assert((await page.locator('#focus-target').innerText()).includes('F/b6/b7/d0/d1'));assert((await page.locator('#focus-info').innerText()).includes('Call-level dependencies'));
- assert((await metrics()).target<focused.target);await click('Exit Edit (Esc)');assert.equal(await source(),baseline);
+ assert((await page.locator('#focus-target').innerText()).includes('F/b6/b7/d0/d1'));assert((await page.locator('#focus-note').innerText()).includes('Call-level dependencies'));
+ assert((await metrics()).target<focused.target);await click('Exit Edit (Tab)');assert.equal(await source(),baseline);
  // Partial arbitrary TS remains inspectable, not exact; a hidden 6,000-point output reveals one picked item, not 6,000 rows.
  const code=baseline+'\nexport const many=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));\n';
  await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(code);await click('Run');await valid();await option('many array').click();await page.getByLabel('Filter children',{exact:true}).fill('5999');await chooseOutput(page,'5999');
- await click('Edit');assert.equal(await page.locator('#focus-bar').getAttribute('data-partial'),'true');assert.equal((await metrics()).target,1);assert.equal(await page.locator('#entry-list .portable-member').count(),0);await click('Exit Edit (Esc)');assert.equal(await source(),code);
- assert.deepEqual(errors,[]);console.log('Edit colors and scoped picking, E/I/Escape, empty-space isolation, typing safety, physical live edit, Undo, nested selection, partial 6000-point output and restore passed',focused)
+ await click('Edit');assert.equal(await page.locator('#focus-bar').getAttribute('data-partial'),'true');assert.equal((await metrics()).target,1);assert.equal(await page.locator('#entry-list .portable-member').count(),0);await click('Exit Edit (Tab)');assert.equal(await source(),code);
+ assert.deepEqual(errors,[]);console.log('Edit colors, context toggles and explicit reveal, Tab/Escape, typing safety, physical live edit, Undo, nested selection and partial 6000-point output passed',focused)
 }finally{await browser.close()}

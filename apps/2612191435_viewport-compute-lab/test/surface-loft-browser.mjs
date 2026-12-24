@@ -1,3 +1,4 @@
+import {sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -25,6 +26,6 @@ try{
  assert.equal(await form.getByLabel('Origin',{exact:true}).inputValue(),'evaluateSurfaceAt1.point');await form.getByLabel('Direction',{exact:true}).selectOption('evaluateSurfaceAt1.normal');await apply();
  const before=await source();assert.match(before,/vectorLine\(evaluateSurfaceAt1.point, evaluateSurfaceAt1.normal,/);
  await row('point4').click();await field('Y',2,inspect);await valid();await row('evaluateSurfaceAt1').click();await child('point');assert.match(await inspect.textContent(),/y\s*1/);
- await click('Undo');await valid();assert.equal(await source(),before);
+ await sourceHistory(page);assert.equal(await source(),before);
  console.log('Blank ordered multisection loft/stations, real UV point pick, normal line, controlling edit and Undo passed');
 }finally{await browser.close()}

@@ -2,12 +2,13 @@
 .labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:1; }
 .labels span { position:absolute; left:0; top:0; background:var(--label); color:var(--scene-ink); padding:2px 5px; border-radius:4px; font:11px ui-monospace,monospace; white-space:nowrap; }
 .labels span.strong { color:var(--focus); background:var(--background); }
-.labels span[data-focus-role=handles],.labels span[data-focus-role=inputs] { color:var(--focus-editable); }
+.labels span[data-focus-role=handles] { color:var(--focus-editable); }
 .labels span[data-focus-role=derived] { color:var(--focus-derived); }
+.labels span[data-focus-role=downstream] { color:var(--focus-downstream); }
 .labels span[data-focus-role=target] { font-weight:600; }
 .labels span.strong { color:var(--focus); }
 #pickbar { position:absolute; z-index:3; left:12px; right:12px; top:40px; }
-#focus-bar,#isolation-bar { position:absolute; left:8px; top:32px; right:auto; bottom:auto; max-width:calc(100% - 16px); z-index:4; }
+#focus-bar { position:absolute; left:8px; top:32px; right:auto; bottom:auto; max-width:calc(100% - 16px); z-index:4; }
 #pickbar:not([hidden])~#focus-bar { top:80px; }
 #graph-scroll { overflow:auto; flex:1; min-height:0; position:relative; background:var(--background); background-image:radial-gradient(var(--border) .65px, transparent .65px); background-size:18px 18px; cursor:grab; touch-action:none; }
 #graph-scroll.panning { cursor:grabbing; }
@@ -33,7 +34,7 @@
 .portable-sheet-item.placement-selected,.placement-editor.placement-selected { outline:2px solid var(--focus); outline-offset:-2px; }
 .data-row[data-focus-role=target] .entry { font-weight:650; }
 .data-row[data-focus-role=handles] .entry { color:var(--focus-editable); font-weight:650; }
-.data-row[data-focus-role=inputs] .entry { color:var(--focus-editable); box-shadow:inset 2px 0 var(--focus-editable); }
+.data-row[data-focus-role=downstream] .entry { color:var(--focus-downstream); }
 .data-row[data-focus-role=derived] .entry { color:var(--focus-derived); background:color-mix(in oklab,var(--focus-derived) 7%,transparent); }
 :root { --syntax-keyword:#7137a9; --syntax-string:#a52a26; --syntax-number:#236b49; --syntax-comment:#656565; --syntax-function:#1354a0; --syntax-type:#935c0a; }
 :root[data-theme=dark] { --syntax-keyword:#d0a0ff; --syntax-string:#f2af99; --syntax-number:#a7d9ab; --syntax-comment:#b4b4b4; --syntax-function:#91c6ff; --syntax-type:#e8c183; }
@@ -41,9 +42,10 @@
 .data-row .entry[aria-selected=true] { color:var(--focus); outline:1px solid var(--focus); outline-offset:-1px; background:color-mix(in oklab,var(--focus) 10%,transparent); font-weight:650; }
 .data-row[data-focus-role=context] .entry { opacity:.65; }
 
-.graph-node[data-focus-role=handles] .graph-node-title,.graph-node[data-focus-role=inputs] .graph-node-title {color:var(--focus-editable)}
+.graph-node[data-focus-role=handles] .graph-node-title {color:var(--focus-editable)}
 .graph-node[data-focus-role=derived] .graph-node-title {color:var(--focus-derived)}
-.graph-node[data-focus-role=context] {opacity:.4}
+.graph-node[data-focus-role=downstream] .graph-node-title {color:var(--focus-downstream)}
+.graph-node[data-focus-role=context]:not(.selected) {opacity:.65}
 .graph-node[data-focus-role=target] {outline:1px dashed var(--muted-foreground);}
 .graph-node.selected .graph-node-title {color:var(--focus)}
 .graph-node.selected {outline:2px solid var(--focus)}
@@ -52,3 +54,17 @@
 .handle-readout {position:absolute;bottom:12px;right:12px;z-index:3;pointer-events:none;border:1px solid var(--border);border-radius:4px;background:var(--background);color:var(--scene-ink);padding:5px 8px;font:12px ui-monospace,monospace;white-space:nowrap}
 .handle-readout[hidden] {display:none}
 .cm-line.cm-selected-binding { background:color-mix(in oklab,var(--focus) 10%,transparent); box-shadow:inset 2px 0 color-mix(in oklab,var(--focus) 55%,transparent); }
+
+.cm-context-binding[data-focus-role=handles],#inspector-used-by button[data-focus-role=handles] { --role-tint:var(--focus-editable); }
+.cm-context-binding[data-focus-role=derived],#inspector-used-by button[data-focus-role=derived] { --role-tint:var(--focus-derived); }
+.cm-context-binding[data-focus-role=downstream],#inspector-used-by button[data-focus-role=downstream] { --role-tint:var(--focus-downstream); }
+.cm-context-binding[data-focus-role=context],#inspector-used-by button[data-focus-role=context] { --role-tint:var(--muted-foreground); }
+.cm-context-binding,#inspector-used-by button[data-focus-role] { background:color-mix(in oklab,var(--role-tint,transparent) 9%,transparent); }
+#inspector-used-by button[data-focus-role=target] { outline:1px dashed var(--muted-foreground); }
+.data-row[data-focus-role=context] .entry[aria-selected=true] {opacity:1}
+
+
+#inspector-inputs [data-focus-role=handles],#inspector-outputs [data-focus-role=handles] {color:var(--focus-editable)}
+#inspector-inputs [data-focus-role=derived],#inspector-outputs [data-focus-role=derived] {color:var(--focus-derived)}
+#inspector-inputs [data-focus-role=downstream],#inspector-outputs [data-focus-role=downstream] {color:var(--focus-downstream)}
+#inspector-outputs [aria-current=true] {color:var(--focus)}

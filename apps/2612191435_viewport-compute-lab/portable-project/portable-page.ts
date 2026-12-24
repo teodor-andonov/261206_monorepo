@@ -3,8 +3,8 @@ import {memberEntries,selectionEntries,isMemberSelection,pathKey,memberAt,type C
 import type {Pick} from './occurrence.ts';
 import {dataReferences,occurrencePicks} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility} from './visibility.ts';
-type FocusRole='handles'|'inputs'|'derived';
-export type Mark={pick:Pick;occurrences?:Pick[];provenance?:Pick[];primitive:Primitive;label?:string;sourcePrimitive?:Primitive;selectable?:boolean;selected?:boolean;selectedAddress?:Pick;focusRole?:'target'|'context'|FocusRole};
+type FocusRole='handles'|'derived'|'downstream';
+export type Mark={pick:Pick;occurrences?:Pick[];provenance?:Pick[];primitive:Primitive;label?:string;sourcePrimitive?:Primitive;selectable?:boolean;selected?:boolean;selectedAddress?:Pick;focusRole?:'target'|'context'|FocusRole;contextOpacity?:number};
 export type ViewSettings={objects:string[];camera:string;colors:Record<string,number>;name?:string;temporary?:boolean};
 export function viewSettings(v:Value|undefined,name=''):ViewSettings|undefined{
  if(v?.kind!=='view')return;const p=v.properties;return {name,objects:p?.objects as string[]??[],camera:(p?.camera as Camera|undefined)?.properties?.preset??'axon',colors:p?.colors as Record<string,number>??{}};

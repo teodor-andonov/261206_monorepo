@@ -1,3 +1,4 @@
+import {targetOnly} from './mode-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync} from 'node:fs';
@@ -21,9 +22,9 @@ try{
  }
  await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'b'});assert.deepEqual(await selected(),['b']);await pick();assert.deepEqual(await selected(),['b']);
  await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'nested[0]'});assert.deepEqual(await selected(),['nested']);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await pick();assert.equal(await page.locator('.output-address').innerText(),'nested');await pick(true);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);
- await page.keyboard.press('i');await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await page.keyboard.press('Escape');
- await page.keyboard.press('e');await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await page.keyboard.press('Escape');
+ await targetOnly(page);await pick(true);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await click('Exit Edit (Tab)');
+ await click('Edit');await pick(true);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await click('Exit Edit (Tab)');
  // Source stays untouched by interaction.
  assert.equal(await source(),model.replace('export const display:string[]=[];', 'export const display:string[]=["nested","b","a"];'));
- console.log('Shared primitive real clicks, reversed order, exact alternate nested address, Isolate/Edit passed');
+ console.log('Shared primitive real clicks, reversed order, exact alternate nested address, target-only/Edit passed');
 }finally{await browser.close()}

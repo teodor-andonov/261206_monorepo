@@ -49,7 +49,7 @@ try{
   await pick(x+3,y);assert.equal(await address(),'start');await click('Line to vector');assert.match(await hover(x+3,y),/^rail · curve$/);await pick(x+3,y);assert.equal(await page.getByLabel('Line',{exact:true}).inputValue(),'rail');await page.locator('#command-form').getByRole('button',{name:'Cancel',exact:true}).click();
   await row('rail').click();await click('Line through points');await pick(x+3,y);assert.equal(await page.getByLabel('Start',{exact:true}).inputValue(),'start','Saved-visible point alias wins over hidden one');await page.locator('#command-form').getByRole('button',{name:'Cancel',exact:true}).click();
   await row('rail').click();await click('Edit');await row('start').click();await click('Line through points');assert.equal(await page.getByLabel('Start',{exact:true}).inputValue(),'start');
-  await click('Pick Start');await pick(x+3,y);assert.equal(await page.getByLabel('Start',{exact:true}).inputValue(),'start');await page.locator('#command-form').getByRole('button',{name:'Cancel',exact:true}).click();await click('Exit Edit (Esc)');
+  await click('Pick Start');await pick(x+3,y);assert.equal(await page.getByLabel('Start',{exact:true}).inputValue(),'start');await page.locator('#command-form').getByRole('button',{name:'Cancel',exact:true}).click();await click('Exit Edit (Tab)');
  }
  assert.deepEqual(errors,[]);console.log('Exact result/member, nested Inspector and graph/source synchronization, typed overlap at two zooms and Edit passed');
 }finally{await browser.close()}

@@ -1,3 +1,4 @@
+import {targetOnly} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -12,8 +13,8 @@ await p.locator('#review').getByRole('row',{name:'Inspect bay.fills["W-02"]',exa
 assert.equal(await inspect.locator('.output-address').innerText(),'bay.fills["W-02"]');
 await p.screenshot({path:process.env.TEMP+'/bobi-building-demo-schedule.png'});
 await row('buildingView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();
-await row('bay').click();await child('fills');await child('W-02');await click('Isolate');await click('Zoom');await p.waitForTimeout(350);
-const box=await p.locator('#viewport canvas').boundingBox();await p.mouse.click(box.x+box.width/2,box.y+box.height/2);
+await row('bay').click();await child('fills');await child('W-02');await targetOnly(p);await click('Zoom');await p.waitForTimeout(350);
+await p.keyboard.down('Alt');const box=await p.locator('#viewport canvas').boundingBox();await p.mouse.click(box.x+box.width/2,box.y+box.height/2);await p.keyboard.up('Alt');
 assert.equal(await inspect.locator('.output-address').innerText(),'bay.fills["W-02"]');
-await p.keyboard.press('Escape');console.log('Demo page schedule exact pick and isolated live viewport verified');
+await click('Exit Edit (Tab)');console.log('Demo page schedule exact pick and isolated live viewport verified');
 }finally{await b.close()}

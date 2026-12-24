@@ -1,3 +1,4 @@
+import {sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ try{
  const child=async name=>{await chooseOutput(page,name)};
  await option('division record').click();await child('surface1');await child('edges');await child('U/b0/d0/b0/d1');
  await click('Move');await page.getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();assert((await source()).includes('division.surface1.edges["U/b0/d0/b0/d1"]'));
- await click('Undo');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
+ await sourceHistory(page);await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
  let text=await source();text=text.replace('export const display:string[]=[];', 'export const display:string[]=["curveA","curveB"];');
  text+='\nexport const p1=point(-3,0,0);\nexport const p2=point(3,0,0);\nexport const p3=point(-3,0,4);\nexport const p4=point(3,0,4);\nexport const curveA=line(p1,p2);\nexport const curveB=line(p3,p4);\nexport const offset=vector(12,0,0);\n';
  await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(text);await click('Run');await valid();
@@ -45,6 +46,6 @@ try{
  assert.match(second,/^move1\[[01]\]$/);assert.notEqual(first,second);
  await click('Apply');await valid();assert.match(await source(),/loft\(move1\[[01]\], move1\[[01]\]\)/);
  const project=await source();const dir=mkdtempSync(join(tmpdir(),'nested-browser-'));try{cpSync(new URL('../portable-project/',import.meta.url),dir,{recursive:true});writeFileSync(join(dir,'project.ts'),project);const external=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8'});assert.equal(external.status,0,external.stderr);assert.equal(JSON.parse(external.stdout).loft1.kind,'surface')}finally{rmSync(dir,{recursive:true,force:true})}
- await click('Undo');await valid();assert(!/export const loft1/.test(await source()));console.log('nested viewport Move -> Loft passed');
+ await sourceHistory(page);assert(!/export const loft1/.test(await source()));console.log('nested viewport Move -> Loft passed');
 }finally{await browser.close()}
 

@@ -188,21 +188,24 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert(largeGraph.find(n=>n.name==='big')!.outputs.length===1);
 });
 
-import {upstreamFocus,focusMarks,normalMarks,selectionBlue,derivedGreen,contextGray,editableOrange} from '../src/focus-model.ts';
+import {upstreamFocus,focusMarks,defaultEditContext,contextRole,roleInteractive,selectionBlue,derivedGreen,contextGray,editableOrange,downstreamPink} from '../src/focus-model.ts';
 test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
  const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
- const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':n==='guideSurface'||n==='facadeDepth'?'inputs':'derived');
+ const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
  for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
- assert(!plan.roles.has('copiedModule'));
+ assert.equal(plan.roles.get('copiedModule'),'downstream');
  const marks=focusMarks(e,normal,settings,plan);
- assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));assert(marks.filter(m=>m.focusRole==='target').every(m=>m.primitive.opacity===1&&((m.primitive.color!>>>16)&255)===((m.primitive.color!>>>8)&255)&&((m.primitive.color!>>>8)&255)===(m.primitive.color!&255)));
- const annotated=normalMarks(normal,plan.roles);assert.equal(annotated.length,normal.length);assert(annotated.every((m,i)=>!m.focusRole||m.sourcePrimitive===normal[i].sourcePrimitive));
- assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'&&m.primitive.color===editableOrange&&m.primitive.opacity===1));
- assert(marks.some(m=>m.focusRole==='derived'&&m.primitive.color===derivedGreen&&m.primitive.opacity===.28));
- assert(marks.some(m=>m.focusRole==='inputs'&&m.primitive.color===editableOrange&&m.primitive.opacity===.72));
- assert(marks.some(m=>m.focusRole==='context'&&m.primitive.color===contextGray&&m.primitive.opacity===.14));
+ assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));
+ assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'));
+ assert(marks.some(m=>m.focusRole==='derived'));
+ assert(marks.some(m=>m.focusRole==='context'));
+ assert(marks.every(m=>m.primitive.opacity===m.sourcePrimitive?.opacity));
+ const c=defaultEditContext();assert(!roleInteractive('context',c));assert(roleInteractive('context',{...c,interact:true}));
+ const hidden=focusMarks(e,normal,settings,plan,{...c,context:false,handles:false});assert(!hidden.some(m=>m.focusRole==='context'||m.focusRole==='handles'));
+ const revealed=focusMarks(e,normal,settings,plan,{...c,context:false},[{name:'P1'}]);assert(revealed.some(m=>m.pick.name==='P1'&&m.focusRole==='context'));
  assert.equal(new Set(marks.map(m=>m.sourcePrimitive)).size,marks.length);
  assert.deepEqual(normal,viewMarks(e,settings));
+ const picked=upstreamFocus(files['project.ts'],e,{name:'pickedModule'},()=> 'derived');const pickMarks=focusMarks(e,normal,settings,picked,{...defaultEditContext(),context:false,handles:false,derived:false,downstream:false});assert(pickMarks.length&&pickMarks.every(m=>m.focusRole==='target'));assert(pickMarks.every(m=>m.pick.name==='assembly'));
  const nested=upstreamFocus(files['project.ts'],e,{name:'assembly',member:pathKey(['F/b6/b7/d0/d1','panel'])},()=> 'derived');
  assert(focusMarks(e,normal,settings,nested).filter(m=>m.focusRole==='target').every(m=>m.pick.member===nested.target.member));
  const raw=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));',more=evaluate({...files,'project.ts':raw});
@@ -272,4 +275,13 @@ test('projection and dependency caches are revision-scoped, bounded and preserve
  const changed=evaluate({...files,'project.ts':text.replace('makePanels(cells,200,{})','makePanels(cells,350,{})')});
  assert.notEqual(dataReferences(changed.values),dataReferences(e.values));
  assert.notEqual(viewMarks(changed,opts),a);assert.notEqual(computeGraph(text,changed),computeGraph(text,e));
+});
+
+import {interactionAppearance} from '../src/focus-colors.ts';
+test('interaction tint retains material and translucent opacity without affecting geometry',()=>{
+ const base=0x99aabb;
+ assert.deepEqual(interactionAppearance(base,1,undefined,false),{color:base,opacity:1});
+ for(const role of ['handles','derived','downstream','context'] as const){const a=interactionAppearance(base,1,role,false);assert(a.opacity>0&&a.opacity<1);assert.notEqual(a.color,base)}
+ const selected=interactionAppearance(base,1,'target',true,.18,true);assert(selected.opacity<1&&selected.color!==selectionBlue&&selected.color!==base);
+ assert.equal(interactionAppearance(base,.09,'derived',false).opacity,.09);assert.equal(interactionAppearance(base,1,'context',false,.35).opacity,.35);
 });

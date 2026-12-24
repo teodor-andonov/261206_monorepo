@@ -1,3 +1,4 @@
+import {targetOnly,sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -47,7 +48,7 @@ try{
  await row('resolveWall1').click();await child('fills');await inspect.getByLabel('Show resolveWall1.fills in view',{exact:true}).uncheck();await valid();
  await wall();await click('Zoom');await page.waitForTimeout(300);await page.screenshot({path:join(tmpdir(),'bobi-building-holes.png')});
  await row('openingRequest2').click();await field('Station (m)',3.2,inspect);await valid();
- await wall();await nearVolume(2.604);await click('Undo');await valid();
+ await wall();await nearVolume(2.604);await sourceHistory(page);
  await row('point2').click();await field('X',5,inspect);await page.getByRole('status').filter({hasText:/W-02.*outside host/}).waitFor();
  await wall();await nearVolume(2.604);
 
@@ -65,7 +66,7 @@ try{
  await fill('W-01');await numProperty('sillM',.9);await fill('W-02');await numProperty('sillM',.75);
  await row('point2').click();await field('X',7,inspect);await valid();
  await fill('W-01');await numProperty('stationM',3);await fill('W-02');await numProperty('stationM',6);
- await click('Undo');await valid();await fill('W-02');await numProperty('stationM',5);
+ await sourceHistory(page);await fill('W-02');await numProperty('stationM',5);
  await create('Building schedule',{'Source binding':'resolveWall1'},{'Resolved wall':'resolveWall1'});
  await row('buildingSchedule1').click();await page.getByRole('row',{name:'Inspect resolveWall1.fills["W-02"]',exact:true}).click();
  assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
@@ -77,10 +78,10 @@ try{
  await page.locator('#review').getByRole('row',{name:'Inspect resolveWall1.fills["W-02"]',exact:true}).click();
  assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
  await page.screenshot({path:join(tmpdir(),'bobi-building-schedule.png')});
- await row('buildView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();await fill('W-02');await click('Isolate');await click('Zoom');await page.waitForTimeout(250);
- const box=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ await row('buildView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();await fill('W-02');await targetOnly(page);await click('Zoom');await page.waitForTimeout(250);
+ const box=await page.locator('#viewport canvas').boundingBox();await page.keyboard.down('Alt');await page.mouse.click(box.x+box.width/2,box.y+box.height/2);await page.keyboard.up('Alt');
  assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
- await page.keyboard.press('Escape');
+ await click('Exit Edit (Tab)');
 
  await row('level2').click();await field('Elevation (m)',4,inspect);await valid();
  await measure('wallBody1',4.8);

@@ -1,3 +1,4 @@
+import {targetOnly,sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput,chooseParent} from './output-tree-helpers.mjs';
 
 import assert from 'node:assert/strict';
@@ -18,14 +19,14 @@ try{
  await option('A point').click();await option('C point').click({modifiers:['Shift']});assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),3);
  await option('B point').click({modifiers:['Control']});assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),2);
  const eye=n=>page.getByLabel('Show '+n+' in view',{exact:true});
- await eye('A').uncheck();await valid();assert(!(await eye('A').isChecked()));assert(!(await eye('C').isChecked()));assert(await eye('B').isChecked());await click('Undo');await valid();assert.equal(await source(),base);
- await eye('B').uncheck();await valid();assert(await eye('A').isChecked());assert(!(await eye('B').isChecked()));await click('Undo');await valid();
+ await eye('A').uncheck();await valid();assert(!(await eye('A').isChecked()));assert(!(await eye('C').isChecked()));assert(await eye('B').isChecked());await sourceHistory(page);assert.equal(await source(),base);
+ await eye('B').uncheck();await valid();assert(await eye('A').isChecked());assert(!(await eye('B').isChecked()));await sourceHistory(page);
  await option('division record').click();await child('surface1');await child('edges');await child('U/b0/d0/b0/d1');
  const edge='division.surface1.edges["U/b0/d0/b0/d1"]';assert.equal(await page.locator('#inspect .output-address').innerText(),edge);
- const checkbox=eye(edge);assert(await checkbox.isChecked());await checkbox.uncheck();await valid();assert(!(await checkbox.isChecked()));assert((await source()).includes('export const visibility'));await click('Undo');await valid();assert.equal(await source(),base);
+ const checkbox=eye(edge);assert(await checkbox.isChecked());await checkbox.uncheck();await valid();assert(!(await checkbox.isChecked()));assert((await source()).includes('export const visibility'));await sourceHistory(page);assert.equal(await source(),base);
  await option('assembly collection').click();await child('F/b6/b7/d0/d1');await child('frame');await child('left');await child('fixing1');
  const fixing='memberAt(assembly, ["F/b6/b7/d0/d1","frame","left","fixing1"])!';assert.equal(await page.locator('#inspect .output-address').innerText(),fixing);assert((await page.locator('#inspect').innerText()).includes('diameter'));
- await click('Isolate');await click('Zoom');await click('Exit isolation');await chooseParent(page);assert.match(await page.locator('#inspect .output-address').innerText(),/left/);
+ await targetOnly(page);await click('Zoom');await click('Exit Edit (Tab)');await chooseParent(page);assert.match(await page.locator('#inspect .output-address').innerText(),/left/);
  await option('division record').click();await child('surface1');await child('edges');await child('U/b0/d0/b0/d1');await checkbox.uncheck();await valid();
  await click('Save project');await page.getByText('Saved ordinary project files.',{exact:false}).waitFor();await click('Open project');await valid();await option('division record').click();await child('surface1');await child('edges');await child('U/b0/d0/b0/d1');assert(!(await checkbox.isChecked()));
  const code=(await source())+'\nexport const samples=Array.from({length:6000},(_,i)=>i);\n';

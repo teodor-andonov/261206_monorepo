@@ -2,7 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
-import {selectionBlue,selectionFillBlue,editableOrange} from './focus-colors.ts';
+import {selectionBlue,editableOrange,interactionAppearance} from './focus-colors.ts';
 import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 import {type Pick,pickContains} from '../portable-project/occurrence.ts';
@@ -174,7 +174,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     m.depthTest=depthTest;m.depthWrite=depthWrite;object.renderOrder=order;
   }
   // Generic primitive adapter used by independently executable projects.
-  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;sourcePrimitive?:Primitive;provenance?:Pick[];label?:string;selectable?:boolean;selected?:boolean;focusRole?:'target'|'context'|'handles'|'inputs'|'derived'}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,multi:Pick[]=[],revision?:object){
+  function drawPrimitives(marks:{pick:Pick;primitive:Primitive;sourcePrimitive?:Primitive;provenance?:Pick[];label?:string;selectable?:boolean;selected?:boolean;focusRole?:'target'|'context'|'handles'|'derived'|'downstream';contextOpacity?:number}[],pick?:Pick,eligible?:Set<string>,rules:Gizmo[]=[],activeIndex?:number,multi:Pick[]=[],revision?:object){
     const start=performance.now(),revisionChanged=revision!==previousRevision;previousRevision=revision;metrics.draws++;
     dirty=true;candidates=eligible;clearPreselection();content.clear();decorations.clear();targets.length=0;labelData=[];labels.replaceChildren();
     const used=new Set<string>(),ordinals=new Map<string,number>();
@@ -192,16 +192,15 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     }
     type Batch={hit:Pick;color:number;opacity:number;quads:V[][];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean};
     const batches=new Map<string,Batch>(),selectedPicks=[...(pick?[pick]:[]),...multi];
-    for(const {pick:hit,primitive:p,sourcePrimitive,provenance,label:title,focusRole,selectable,selected:markSelected} of marks){
-      const selected=focusRole!=='context'&&selectable!==false&&(markSelected||selectedPicks.some(p=>pickContains(p,hit)));
-      const c=selected?((p.type==='quad'||p.type==='triangle')?selectionFillBlue:selectionBlue):eligible&&allowed(eligible,hit)&&!focusRole?color.text:p.color??color.text;
-      const opacity=selected||focusRole==='target'?1:p.opacity??1;
-      const hitTarget=focusRole==='context'||selectable===false?undefined:hit;
+    for(const {pick:hit,primitive:p,sourcePrimitive,provenance,label:title,focusRole,contextOpacity,selectable,selected:markSelected} of marks){
+      const selected=!!(markSelected||selectedPicks.some(p=>pickContains(p,hit)));
+      const {color:c,opacity}=interactionAppearance(p.color??color.text,p.opacity??1,focusRole,selected,contextOpacity,p.type==='quad'||p.type==='triangle');
+      const hitTarget=selectable===false?undefined:hit;
       const base=JSON.stringify([p.type,(provenance??[hit]).map(pickKey),sourcePrimitive?.color,sourcePrimitive?.opacity]);
       if(p.type==='point'||p.type==='line'){
         const ordinal=ordinals.get(base)??0;ordinals.set(base,ordinal+1);const key=base+':'+ordinal;
         if(p.type==='point')dot(key,p.points[0],c,hitTarget,.085,content,opacity,focusRole==='handles');
-        else stroke(key,p.points,c,hitTarget,opacity,focusRole==='handles'||focusRole==='inputs'||focusRole==='derived')
+        else stroke(key,p.points,c,hitTarget,opacity,focusRole==='handles'||focusRole==='derived')
       }
       if(p.type==='quad'||p.type==='triangle'){
         // The usual case is one appearance per occurrence class; preserve separate rendering
@@ -210,7 +209,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
         while(batch&&(pickKey(batch.hit)!==pickKey(hit)||batch.color!==c||batch.opacity!==opacity||batch.selectable!==!!hitTarget)){
           key=base+':'+ ++part;batch=batches.get(key)
         }
-        if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='inputs'||focusRole==='derived'};batches.set(key,batch)}
+        if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='handles'||focusRole==='derived'};batches.set(key,batch)}
         batch.quads.push(p.points)
       }
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole)
@@ -228,7 +227,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       }
       mesh=retain(key+':faces',()=>mesh!);edgesMesh=retain(key+':edges',()=>edgesMesh!);
       appearance(mesh.object,color,opacity,true,opacity===1);put(mesh.object,selectable?hit:undefined);
-      appearance(edgesMesh.object,selected?selectionBlue:new T.Color(color).multiplyScalar(.56),Math.min(1,opacity+(ghost?.08:.3)),!upstream,opacity===1&&!upstream,upstream?3:0,opacity<.92);put(edgesMesh.object)
+      appearance(edgesMesh.object,selected?selectionBlue:new T.Color(color).multiplyScalar(.56),selected?Math.min(.88,opacity+.22):Math.min(1,opacity+(ghost?.08:.3)),!upstream,opacity===1&&!upstream,upstream?3:0,opacity<.92);put(edgesMesh.object)
     }
     const handleColor=editableOrange;
     rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});

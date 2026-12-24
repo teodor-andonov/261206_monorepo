@@ -8,7 +8,7 @@ import type {Pick} from '../viewport';
 const pageSize=80;
 const label=(member:Member)=>typeof member.access==='number'?'['+member.access+']':String(member.access??member.id);
 function shape(value:Value|Member){return value.kind+(value.members?' ('+value.members.length+')':'')}
-type TreeProps={name:string;value:Value;selection:Pick;address:(p:Pick)=>string|undefined;canSelect:(p:Pick)=>boolean;onSelect:(p:Pick,additive?:boolean)=>void};
+type TreeProps={name:string;value:Value;selection:Pick;address:(p:Pick)=>string|undefined;canSelect:(p:Pick)=>boolean;roleFor?:(p:Pick)=>string|undefined;onSelect:(p:Pick,additive?:boolean)=>void};
 
 /** One bounded, expandable view of the actual returned data. Only the expanded
  * branches mount their child lists; the exact selected path is always reachable. */
@@ -21,7 +21,7 @@ export function OutputTree(props:TreeProps){
  const pick=(path:string[]):Pick=>({name:props.name,...(path.length?{member:pathKey(path)}:{})});
  const root=pick([]);
  return <div className="grid min-w-0 gap-1 max-h-56 overflow-auto pr-1" aria-label="Returned data">
-  {props.value.members?.length?<OutputChildren {...props} path={[]} members={props.value.members} expanded={expanded} toggle={toggle}/>:<Button variant={!selected.length?'secondary':'ghost'} size="xs" className="min-w-0 justify-between" data-output-path={pathKey([])} data-ref={props.address(root)} aria-label={props.name+' output'} aria-current={!selected.length?'true':undefined} disabled={!props.canSelect(root)} onClick={e=>props.onSelect(root,e.ctrlKey||e.metaKey)}><span className="truncate">{props.name}</span><span className="truncate text-xs text-muted-foreground">{shape(props.value)}</span></Button>}
+  {props.value.members?.length?<OutputChildren {...props} path={[]} members={props.value.members} expanded={expanded} toggle={toggle}/>:<Button variant={!selected.length?'secondary':'ghost'} size="xs" className="min-w-0 justify-between" data-output-path={pathKey([])} data-focus-role={props.roleFor?.(root)} data-ref={props.address(root)} aria-label={props.name+' output'} aria-current={!selected.length?'true':undefined} disabled={!props.canSelect(root)} onClick={e=>props.onSelect(root,e.ctrlKey||e.metaKey)}><span className="truncate">{props.name}</span><span className="truncate text-xs text-muted-foreground">{shape(props.value)}</span></Button>}
  </div>
 }
 type ChildrenProps=TreeProps&{path:string[];members:Member[];expanded:ReadonlySet<string>;toggle:(path:string[],open:boolean)=>void};
@@ -42,7 +42,7 @@ function OutputChildren(props:ChildrenProps){
    return <div key={m.id} className="grid min-w-0 gap-0.5">
     <div className="grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-center">
      {branch?<Button size="icon-xs" variant="ghost" aria-label={(open?'Collapse ':'Expand ')+label(m)} aria-expanded={open} onClick={()=>props.toggle(path,!open)}>{open?<ChevronDown/>:<ChevronRight/>}</Button>:<span className="size-4"/>}
-     <Button variant={active?'secondary':'ghost'} size="xs" aria-label={m.id} aria-current={active?'true':undefined} data-output-path={key} data-ref={address} title={address??label(m)} className={'min-w-0 justify-between gap-1'+(active?' ring-1 ring-inset ring-[var(--focus)]':'')} disabled={disabled} onClick={e=>{if(branch&&!open)props.toggle(path,true);props.onSelect(pick,e.ctrlKey||e.metaKey)}}>
+     <Button variant={active?'secondary':'ghost'} size="xs" aria-label={m.id} aria-current={active?'true':undefined} data-output-path={key} data-focus-role={props.roleFor?.(pick)} data-ref={address} title={address??label(m)} className={'min-w-0 justify-between gap-1'+(active?' ring-1 ring-inset ring-[var(--focus)]':'')} disabled={disabled} onClick={e=>{if(branch&&!open)props.toggle(path,true);props.onSelect(pick,e.ctrlKey||e.metaKey)}}>
       <span className="min-w-0 flex-1 truncate text-left font-mono">{label(m)}</span><span className="max-w-[55%] truncate text-xs font-normal text-muted-foreground">{shape(m)}</span>
      </Button>
     </div>
