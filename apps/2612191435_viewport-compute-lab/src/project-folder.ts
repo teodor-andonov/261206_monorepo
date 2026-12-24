@@ -3,7 +3,7 @@ export type Folder=FileSystemDirectoryHandle&{values():AsyncIterable<FileSystemH
 const safeSegment=/^[A-Za-z0-9_-]+$/;
 const safeFile=/^[A-Za-z0-9_-]+\.(ts|json|md)$/;
 const ignored=new Set(['node_modules','dist','build','coverage','exports']);
-export const safeAssetPath=(path:string)=>/^assets\/[A-Za-z0-9_-]+\.3dm$/.test(path);
+export const safeAssetPath=(path:string)=>path==='assets/NotoSans-Regular.ttf'||/^assets\/[A-Za-z0-9_-]+\.3dm$/.test(path);
 const assetLimit=100*1024*1024;
 export function safeProjectPath(path:string){
  if(safeAssetPath(path))return true;const parts=path.split('/');return parts.length>0&&safeFile.test(parts.at(-1)!)&&parts.slice(0,-1).every(p=>safeSegment.test(p)&&!ignored.has(p));

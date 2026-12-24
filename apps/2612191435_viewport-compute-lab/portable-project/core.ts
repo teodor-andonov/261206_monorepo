@@ -422,17 +422,21 @@ export function collectValues(exports:Record<string,unknown>):Record<string,Valu
 }
 
 // Representation values are generic and independent of geometry recipes.
+export type SheetSize={widthMm:number;heightMm:number};
+export const viewSize:SheetSize={widthMm:160,heightMm:100};
+export const pageSize:SheetSize={widthMm:297,heightMm:210};
+function validateSheetSize(size:SheetSize){if(!size||![size.widthMm,size.heightMm].every(n=>Number.isFinite(n)&&n>=20&&n<=2000))throw Error('Use physical sizes of 20-2000 mm');return {...size}}
 export type PageItem={type:'view'|'table'|'text';ref?:string;text?:string;x:number;y:number;w:number;h:number};
 export type Camera=Value&{kind:'camera';properties:{preset:'front'|'axon'}};
 export function camera(preset:'front'|'axon'):Camera{
  if(!['front','axon'].includes(preset))throw Error('Use front or axon camera.');
  return {kind:'camera',properties:{preset}};
 }
-export function view(objects:string[],camera:Camera,colors:Record<string,number>):Value{
+export function view(objects:string[],camera:Camera,colors:Record<string,number>,size:SheetSize=viewSize):Value{
  if(!Array.isArray(objects)||objects.some(n=>typeof n!=='string')||camera?.kind!=='camera'||Object.values(colors).some(n=>!Number.isInteger(n)||n<0||n>0xffffff))throw Error('Invalid view settings');
- return {kind:'view',properties:{objects:[...new Set(objects)],camera,colors}};
+ return {kind:'view',properties:{objects:[...new Set(objects)],camera,colors,size:validateSheetSize(size)}};
 }
-export function page(title:string,items:PageItem[]):Value{
+export function page(title:string,items:PageItem[],size:SheetSize=pageSize):Value{
  if(typeof title!=='string'||!Array.isArray(items)||items.some(i=>!['view','table','text'].includes(i.type)||i.type!=='text'&&typeof i.ref!=='string'||i.type==='text'&&typeof i.text!=='string'||![i.x,i.y,i.w,i.h].every(Number.isFinite)||i.x<0||i.y<0||i.w<=0||i.h<=0||i.x+i.w>1.00001||i.y+i.h>1.00001))throw Error('Page placements must lie within normalized sheet bounds');
- return {kind:'page',properties:{title,items}};
+ return {kind:'page',properties:{title,items,size:validateSheetSize(size)}};
 }

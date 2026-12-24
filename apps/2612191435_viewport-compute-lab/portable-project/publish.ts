@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {loadProject} from './load-project.ts';
 import {collectEvaluation,type ProjectFiles} from './publication-model.ts';
 import {publishData,type PublicationRequest} from './publish-data.ts';
+import {publishDrawings,renderPng,type PngRenderer} from './publish-drawings.ts';
 const [requestPath,destArg]=process.argv.slice(2);if(!requestPath||!destArg)throw Error('Usage: node publish.ts request.json destination');
 const root=fileURLToPath(new URL('.',import.meta.url)),destination=resolve(destArg),request=JSON.parse(readFileSync(requestPath,'utf8')) as PublicationRequest;
 const files:ProjectFiles={};
@@ -12,11 +13,14 @@ function scan(dir:string,prefix=''){
   if(e.isSymbolicLink())continue;const name=prefix+e.name;
   if(e.isDirectory()&&/^[A-Za-z0-9_-]+$/.test(e.name)&&!['node_modules','dist','build','coverage','exports'].includes(e.name))scan(join(dir,e.name),name+'/');
   else if(e.isFile()&&name.endsWith('.ts'))files[name]=readFileSync(join(dir,e.name),'utf8');
-  else if(e.isFile()&&/^assets\/[A-Za-z0-9_-]+\.3dm$/.test(name))files[name]=readFileSync(join(dir,e.name));
+  else if(e.isFile()&&(name==='assets/NotoSans-Regular.ttf'||/^assets\/[A-Za-z0-9_-]+\.3dm$/.test(name)))files[name]=readFileSync(join(dir,e.name));
  }
 }
 scan(root);
-const artifacts=await publishData(collectEvaluation(await loadProject()),files,request);
+const model=collectEvaluation(await loadProject());
+let wasm:Promise<typeof import('@resvg/resvg-wasm')>|undefined;
+const png:PngRenderer=(drawing,font,dpi)=>renderPng(drawing,font,dpi,wasm??=import('@resvg/resvg-wasm').then(async m=>{await m.initWasm(new Uint8Array(readFileSync(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))));return m}));
+const artifacts=[...await publishData(model,files,request),...await publishDrawings(model,files,request,png)];
 if(!artifacts.length)throw Error('No requested artifacts');
 function safeDestination(target:string){
  let ancestor=target;while(!existsSync(ancestor))ancestor=dirname(ancestor);

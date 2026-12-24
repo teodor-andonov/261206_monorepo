@@ -1,3 +1,5 @@
+import {publishDrawings} from '../portable-project/publish-drawings.ts';
+import {browserPng} from './publication-raster.ts';
 import {publishData} from '../portable-project/publish-data.ts';
 import {showPublishDialog} from './ui/publish-dialog.tsx';
 import {importPayload,type RhinoMember} from '../portable-project/rhino-reference.ts';
@@ -5,7 +7,7 @@ import {decodeAssets,browserRhino} from './rhino-browser.ts';
 import {export3dm,type ExportRequest} from '../portable-project/rhino-export.ts';
 import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
-import {starterFiles,newProjectFiles} from './portable-files.ts';
+import {starterProjectFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
@@ -77,7 +79,7 @@ let isolatedPicks:Pick[]=[],isolatedBindings:Pick[]=[];
 let pointPlane='XY',pointObjectSnap=true,pointGridSnap=false,pointGridStep=.1,pointAxis:AxisLock='none',pointU=0,pointV=0,pointDistance=0,pointAssociate=false,placementAnchor:V|undefined,pointLastReason='';
 let drawnByName=new Map<string,Pick[]>(),drawnSources=new Set<Primitive>(),drawnSelected:Pick[]=[];
 let multi:Pick[]=[];
-let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,sourceRevision=0,ready=false,first=true,busy=false;
+let files:Files={...starterProjectFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,sourceRevision=0,ready=false,first=true,busy=false;
 let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated=false,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
 const code=$('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
 let syncingEditor=false;
@@ -312,7 +314,7 @@ function dragEvaluate(next:Files):Promise<Evaluation>{
   const timeout=window.setTimeout(()=>{finishWorker();w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error('Preview timed out'))},12000);
   w.onmessage=e=>{finishWorker();clearTimeout(timeout);if(e.data.error)reject(Error(e.data.error));else resolve(e.data.result)};
   w.onerror=e=>{finishWorker();clearTimeout(timeout);w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error(e.message))};
-  w.postMessage(next);
+  w.postMessage(Object.fromEntries(Object.entries(next).filter(([name])=>!name.endsWith('.ttf'))));
  });
 }
 function paintDrag(result:Evaluation){
@@ -613,7 +615,7 @@ function runFiles(next:Files):Promise<Evaluation>{
  const timeout=window.setTimeout(()=>fail('Project evaluation timed out; last result retained'),12000);
  w.onerror=e=>fail(e.message||'Worker evaluation failed');
  w.onmessage=e=>{if(e.data.error){fail(e.data.error);return}end();resolve(e.data.result)};
- w.postMessage(next);
+ w.postMessage(Object.fromEntries(Object.entries(next).filter(([name])=>!name.endsWith('.ttf'))));
  });
 }
 function showResult(result:Evaluation,frame=false){const oldCamera=activeView()?.camera;model=result;references=dataReferences(model.values);ready=true;const lostFocus=!!focusTarget&&!references.pick(focusTarget);if(lostFocus)clearFocus();if(selection.name&&!current(selection.name)){selection={name:''};multi=[]}isolatedPicks=isolatedPicks.filter(p=>!!references.pick(p));isolatedBindings=isolatedBindings.filter(p=>!!references.pick(p));if(isolated&&!isolatedPicks.length)clearIsolation();const missing=!!selection.member&&!memberFor(selection);if(missing)selection={name:selection.name};if(selection.name&&!inModeScope(selection)){selection=focusTarget??{name:''};movePoint=false}multi=multi.filter(p=>current(p.name)&&(!p.member||memberFor(p))&&inModeScope(p));revealed=new Set([...revealed].filter(ref=>!!references.resolve(ref)));render();const nextCamera=activeView()?.camera;if(nextCamera&&nextCamera!==oldCamera)viewport.setCamera(nextCamera);if(first||frame){viewport.frameAll();first=false}status('Valid executable project · '+Object.keys(model.values).length+' named values'+(lostFocus?' · edit target no longer resolves':'')+(missing?' · selected member no longer resolves':''))}
@@ -637,7 +639,7 @@ async function history(back:boolean){if(busy)return;const from=back?undoStack:re
  try{const result=await runFiles(next);requireCurrent(submitted);from.pop();to.push(submitted.files);setFiles(next);lastRun={...next};busy=false;showResult(result)}
  catch(e){busy=false;status(String(e),true);render()}}
 function download(name:string,data:string|Uint8Array,type='text/plain'){const url=URL.createObjectURL(new Blob([typeof data==='string'?data:new Uint8Array(data)],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-let folder:Folder|undefined,baseline:Snapshot|undefined,cleanProject:Files={...starterFiles};
+let folder:Folder|undefined,baseline:Snapshot|undefined,cleanProject:Files={...starterProjectFiles};
 const picker=()=> (window as unknown as {showDirectoryPicker?:(options:{mode:'readwrite'})=>Promise<Folder>}).showDirectoryPicker;
 function attachFolder(next:Folder|undefined,base?:Snapshot){
  folder=next;baseline=base;cleanProject={...files};$('#attached-folder').textContent=next?next.name:'No folder';
@@ -759,12 +761,12 @@ $('#refresh-rhino').onclick=()=>{const path=(memberFor(selection)??current(selec
 async function publishSelected(){
  if(busy||!ready||activity)return;
  const submitted=captureSource(),picks=selectedPicks().filter(p=>p.name),selected=picks.filter(p=>!['table','page','view'].includes(current(p.name)?.kind??'')).map(p=>({binding:p.name,path:p.member?keyPath(p.member):[]}));
- const tables=Object.keys(model.values).filter(n=>model.values[n].kind==='table');
- const request=await showPublishDialog($('#publish-host'),{selected,tables,selectedTables:picks.filter(p=>tables.includes(p.name)).map(p=>p.name)});if(!request)return;
+ const tables=Object.keys(model.values).filter(n=>model.values[n].kind==='table'),views=Object.keys(model.values).filter(n=>model.values[n].kind==='view'),pages=Object.keys(model.values).filter(n=>model.values[n].kind==='page');
+ const request=await showPublishDialog($('#publish-host'),{selected,tables,selectedTables:picks.filter(p=>tables.includes(p.name)).map(p=>p.name),views,pages,selectedViews:picks.filter(p=>views.includes(p.name)).map(p=>p.name),selectedPages:picks.filter(p=>pages.includes(p.name)).map(p=>p.name)});if(!request)return;
  const choose=folderPicker();if(!choose)return;
  busy=true;try{
   const destination=await choose({mode:'readwrite'});requireCurrent(submitted);
-  const artifacts=await publishData(model,submitted.files,request);requireCurrent(submitted);if(!artifacts.length)throw Error('No requested artifacts');
+  const artifacts=[...await publishData(model,submitted.files,request),...await publishDrawings(model,submitted.files,request,browserPng)];requireCurrent(submitted);if(!artifacts.length)throw Error('No requested artifacts');
   const dir=await destination.getDirectoryHandle('exports',{create:true});
   for(const artifact of artifacts){try{await dir.getFileHandle(artifact.name);throw Error('Output already exists: '+artifact.name)}catch(e){if(!(e instanceof DOMException&&e.name==='NotFoundError'))throw e}}
   requireCurrent(submitted);
@@ -785,4 +787,4 @@ $('#focus-mode').onclick=()=>focusTarget?exitFocus():beginFocus();$('#focus-sele
  $('#zoom').onclick=frameSelection;$('#isolate-mode').onclick=toggleIsolation;$('#exit-isolate').onclick=()=>{if(!activity){clearIsolation();render()}};
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
-window.addEventListener('testlab:themechange',theme);theme();setFiles(starterFiles);void evaluate(true);
+window.addEventListener('testlab:themechange',theme);theme();setFiles(starterProjectFiles);void evaluate(true);

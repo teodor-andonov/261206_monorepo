@@ -270,14 +270,14 @@ export function assessFlatness(measurements:Value,thresholdMm:number):Value{
 export function studyView(assemblyName:string,assessment:Value,camera:Camera,colors:string):Value{
  if(!['material','flatness'].includes(colors))throw Error('Choose material or flatness.');
  const rows=assessment.properties?.rows as {id:string;flatnessMm:number|null;aboveThreshold:boolean}[];
- return view([assemblyName],camera,colors==='flatness'?Object.fromEntries(rows.map(r=>[assemblyName+'/'+r.id,r.flatnessMm===null?0xaf85c7:r.aboveThreshold?0xe47745:0x4e9e95])):{});
+ const result=view([assemblyName],camera,colors==='flatness'?Object.fromEntries(rows.map(r=>[assemblyName+'/'+r.id,r.flatnessMm===null?0xaf85c7:r.aboveThreshold?0xe47745:0x4e9e95])):{}); if(colors==='flatness')result.properties!.legend=[{label:'Within limit',color:0x4e9e95},{label:'Above limit',color:0xe47745},{label:'Unavailable',color:0xaf85c7}];return result;
 }
 type Placement=Value&{item:PageItem};
 export function viewPlacement(name:string,x:number,y:number,w:number,h:number):Placement{
  const item:PageItem={type:'view',ref:name,x,y,w,h};page('',[item]);return {kind:'placement',item,properties:{...item}};
 }
-export function reviewPage(a:Placement,b:Placement,tableName:string,title:string):Value{
- return page(title,[a.item,b.item,{type:'table',ref:tableName,x:.04,y:.61,w:.92,h:.34}]);
+export function reviewPage(a:Placement,b:Placement,tableName:string,title:string,size:{widthMm:number;heightMm:number}={widthMm:297,heightMm:210}):Value{
+ return page(title,[a.item,b.item,{type:'table',ref:tableName,x:.04,y:.61,w:.92,h:.34}],size);
 }
 const recipeRef=(label:string,...accept:string[]):Port=>({label,kind:'reference',accept});
 const recipeNum=(label:string,value:number):Port=>({label,kind:'number',default:value});

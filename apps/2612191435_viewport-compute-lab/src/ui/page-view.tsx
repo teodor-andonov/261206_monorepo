@@ -1,8 +1,9 @@
+import {sizeFor,viewInside} from '../../portable-project/drawing.ts';
 import {useLayoutEffect,useRef,type PointerEvent} from 'react';
 import type {Evaluation} from '../portable-eval';
 import type {PageItem,Value} from '../../portable-project/core';
 import type {Pick} from '../viewport';
-import {drawViewSvg,viewMarks,viewSettings,type PlacementControls} from '../portable-page';
+import {drawMarksSvg,drawViewSvg,viewMarks,viewSettings,type PlacementControls} from '../portable-page';
 import {dataReferences} from '../data-references';
 import {Card,CardContent} from './shadcn/card';
 import {Button} from './shadcn/button';
@@ -22,8 +23,8 @@ export function AddressedTable({model,value,onPick}:{model:Evaluation;value:Valu
 }
 
 function Projection({model,refName,onPick}:{model:Evaluation;refName:string;onPick:(p:Pick,occurrences?:Pick[])=>void}){
- const host=useRef<HTMLDivElement>(null),settings=viewSettings(model.values[refName],refName)!;
- useLayoutEffect(()=>{host.current?.replaceChildren(drawViewSvg(viewMarks(model,settings),settings.camera,onPick))},[model,refName,onPick]);
+ const host=useRef<HTMLDivElement>(null),settings=viewSettings(model.values[refName],refName)!,size=sizeFor(model.values[refName],'view');
+ useLayoutEffect(()=>{try{host.current?.replaceChildren(drawMarksSvg(viewInside(model,refName,{x:0,y:0,w:size.widthMm,h:size.heightMm},[],false),onPick,size.widthMm,size.heightMm))}catch{host.current?.replaceChildren(drawViewSvg(viewMarks(model,settings),settings.camera,onPick,size.widthMm,size.heightMm))}},[model,refName,onPick]);
  return <div ref={host} className="flex min-h-0 flex-1"/>;
 }
 function PagePlacement({model,item,index,onOpen,onPick,controls}:{model:Evaluation;item:PageItem;index:number;onOpen:(name:string)=>void;onPick:(p:Pick,occurrences?:Pick[])=>void;controls?:PlacementControls}){
@@ -53,6 +54,6 @@ function PagePlacement({model,item,index,onOpen,onPick,controls}:{model:Evaluati
  </Card>
 }
 export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick,occurrences?:Pick[])=>void,controls?:PlacementControls){
- const value=model.values[name];if(value?.kind!=='page'){renderRegion(host,null);return}const p=value.properties??{};
- renderRegion(host,<div className="space-y-3"><h2 className="text-lg font-medium">{String(p.title??name)}</h2><div className="portable-sheet rounded-lg border bg-background">{((p.items??[]) as PageItem[]).map((item,i)=><PagePlacement key={i} model={model} item={item} index={i} onOpen={onOpen} onPick={onPick} controls={controls}/>)}</div></div>);
+ const value=model.values[name];if(value?.kind!=='page'){renderRegion(host,null);return}const p=value.properties??{},size=sizeFor(value,'page');
+ renderRegion(host,<div className="space-y-3"><h2 className="text-lg font-medium">{String(p.title??name)}</h2><div className="portable-sheet rounded-lg border bg-background" style={{aspectRatio:size.widthMm+'/'+size.heightMm}}>{((p.items??[]) as PageItem[]).map((item,i)=><PagePlacement key={i} model={model} item={item} index={i} onOpen={onOpen} onPick={onPick} controls={controls}/>)}</div></div>);
 }

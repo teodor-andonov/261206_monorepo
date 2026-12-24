@@ -10,6 +10,7 @@
     "build": "npm run typecheck && vite build"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-javascript": "6.2.5",
     "@codemirror/language": "6.13.1",

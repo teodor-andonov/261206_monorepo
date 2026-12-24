@@ -194,10 +194,10 @@ export const facadeDepthView=view(["assembly"],frontCamera,Object.fromEntries(me
 export const facadeSchedulePage=page("Façade glazing schedule",[
  {"type":"view","ref":"facadeDepthView","x":.04,"y":.04,"w":.92,"h":.42},
  {"type":"table","ref":"facadeSchedule","x":.04,"y":.50,"w":.92,"h":.46}
-]);
+],{widthMm:420,heightMm:297});
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
-export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
+export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly",{widthMm:420,heightMm:297});
 export const display=["P1","P2","P3","P4","sharedLine","brace","ray","segmentVector","openPath","pathChord","cubicExample","splineExample","arcExample","circleExample","reverseArc","curveHit","curveFrame","tangentExample","arcDivisions","fitDivisions","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed","bay.wall","bay.fills","returnWall"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
