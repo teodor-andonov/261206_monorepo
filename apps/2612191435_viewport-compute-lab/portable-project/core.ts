@@ -52,7 +52,7 @@ export type SurfaceInput=Surface|Plane;
 export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V;faceNormal?:V;surfacePoint?:V;surfaceFrame?:Frame;uv?:{u0:number;u1:number;v0:number;v1:number}};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
-export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object};
+export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object;ordered?:boolean;repeat?:boolean;minItems?:number};
 export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:'point'|'vector'|'length';argument:number}[]};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
