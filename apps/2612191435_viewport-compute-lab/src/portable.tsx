@@ -34,7 +34,7 @@ import {isRowRecord} from './record-table.ts';
 import {mountWorkspace,showSyncDialog} from './ui/shell.tsx';
 import {renderRegion} from './ui/mount.tsx';
 import {ExplorerView,CommandPalette,CallIdentity,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
-import {memberOverrideScope,writableInput} from './edit-scope';
+import {memberOverrideScope,writableInput,panelScope} from './edit-scope';
 import {Fragment,type ReactNode} from 'react';
 import {Action,Field,Choice} from './ui/fields';
 import {OutputTree} from './ui/output-tree';
@@ -50,7 +50,7 @@ let visibleOnly=false;
 const workspacePanels=mountWorkspace(root,v=>{visibleOnly=v;renderExplorer()},active=>setGraph(active));
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
-type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
+type Draft={change?:{text:string;label:string;pick:Pick};descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
 type PickTarget={port:Port;index:number;edit?:string;path?:number[]};
 let representation='';
 let focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
@@ -163,7 +163,7 @@ function descriptor(name:string){const def=definitions(source()).get(name);retur
 const samePick=(a:Pick,b:Pick)=>a.name===b.name&&a.member===b.member;
 function selectedPicks(){return selection.name?[selection,...multi]:[]}
 function draftAddresses(){return draft?draft.args.flatMap((a,i)=>draft!.descriptor.ports[i].kind==='reference'?(a?[a]:[]):draft!.descriptor.ports[i].kind==='objects'?listReferences(a):[]):[]}
-function visualPicks(){return draft?draftAddresses().flatMap(ref=>{const p=references.resolve(ref)?.pick;return p?[p]:[]}):selectedPicks()}
+function visualPicks(){return draft?.change?[draft.change.pick]:draft?draftAddresses().flatMap(ref=>{const p=references.resolve(ref)?.pick;return p?[p]:[]}):selectedPicks()}
 function clearSelection(){if(busy||activity)return;clearFocus();rangeAnchor='';selection={name:''};multi=[];movePoint=false;revealed.clear();render()}
 function visibleRole(p:Pick):ContextRole|undefined{
  if(!trail.length||activity)return;
@@ -485,7 +485,19 @@ function inspectorArgument(name:string,port:Port,arg:Argument,path:number[],disa
  const supported=writableInput(port,arg),editable=!disabled&&supported;
  return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
 }
+function previewChange(text:string,label:string,pick:Pick){
+ if(activity||busy||!ready||text===source())return;
+ activity=beginActivity('draft',captureInteraction());
+ draft={change:{text,label,pick},descriptor:{...descriptor(pick.name)!,ports:[]},name:pick.name,args:[],pending:{}};
+ render();queuePreview()
+}
 function inspectorContent(){
+ if(draft?.change)return <div id="command-form" className="grid gap-2">
+  <code className="break-all text-xs">{refForPick(draft.change.pick)}</code>
+  <p>{draft.change.label}</p>
+  {draftError&&<p role="alert">{draftError}</p>}
+  <Action disabled={!preview||busy} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action>
+ </div>;
  if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
@@ -500,6 +512,14 @@ function inspectorContent(){
  const consumers=computeGraph(source(),model).filter(n=>n.name!==selection.name&&n.inputs.some(i=>i.refs.some(r=>picksOverlap(selection,r.pick)))).map(n=>n.name);
  const properties=member?.properties??v.properties??{};
  const override=memberOverrideScope(cmd,def,member,path);
+ const scope=member?panelScope(model,definitions(source()),selection.name,path):undefined;
+ function previewDepth(value?:number){
+  if(!scope?.override)return;
+  try{
+   const next=overrideMember(source(),scope.name,scope.override.argument,scope.key,value);
+   previewChange(next,scope.name+' · '+scope.key+' · '+(value===undefined?'Reset to field':value+' mm'),selection)
+  }catch(e){status(String(e),true)}
+ }
  const plan=selection.name?dependencyPlan(selection):undefined;
  const disabled=!ready||busy,temporary=!!trail.length,geometry=hasGeometry(member??v),shown=isDrawn(selection);
  return <>
@@ -516,6 +536,14 @@ function inspectorContent(){
  {graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}
  {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p,false,true)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
 
+ {scope&&<div className="grid gap-2 text-xs">
+ {scope.override?<><strong>{scope.depth} mm · {scope.local?'Local assignment':'Computed field'}</strong>
+ <span>{scope.name} · {scope.key} · Colour follows the field</span>
+ <Label>Depth override (mm)</Label><Field aria-label="Depth override (mm)" type="number" step="any" disabled={disabled} value={String(scope.depth)} commit={v=>{if(v.trim())previewDepth(Number(v))}}/>
+ <Action disabled={!scope.local||disabled} onClick={()=>previewDepth()}>Reset to field</Action>
+ {scope.field&&<Action onClick={()=>followInput(scope.field!)}>Edit shared field · {scope.field}</Action>}</>:<span>{scope.reason}</span>}
+ <Action onClick={()=>focusSource(scope.name,undefined,true)}>Open {scope.name} in Script</Action>
+ </div>}
  {member&&override&&<div className="grid min-w-0 gap-2"><Label>{override.label}</Label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action disabled={disabled} onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
 
  {handles().map((h,i)=><Action key={i} title={h.detail} aria-description={h.detail} onFocus={()=>status(h.detail??h.label)} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);if(movePoint)previewHidden(selection);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}
@@ -529,7 +557,7 @@ function inspectorContent(){
 <div className="flex flex-wrap gap-1.5">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div>
  </div><Separator/>
  <div id="inspector-inputs" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Inputs</h3>
- {<div id="edit-scope" className="grid gap-1 text-xs text-muted-foreground"><span>Binding: {selection.name}{def?.callee?' = '+def.callee+'()':''}</span>{member?<span>{override?'Member-local override: '+override.label+'; other inputs belong to the whole call.':'No writable member-local override. Edit the owning call or its upstream inputs.'}</span>:<span>Shared call or data inputs: changes may affect other outputs.</span>}{plan?.partial&&<><span data-testid="partial-dependencies">Partial dependencies: untraced values may also control this result.</span>{plan.unresolved.find(u=>u.name!==selection.name)&&(()=>{const u=plan.unresolved.find(u=>u.name!==selection.name)!;return <Action onClick={()=>focusSource(u.name,u.index,true)}>Open untraced input: {u.name}</Action>})()}</>}</div>}
+ {<div id="edit-scope" className="grid gap-1 text-xs text-muted-foreground"><span>Binding: {selection.name}{def?.callee?' = '+def.callee+'()':''}</span>{member?<span>{scope?.override?'Local depth is assigned on '+scope.name+'.':override?'Member-local override: '+override.label+'; other inputs belong to the whole call.':'No writable member-local override. Edit the owning call or its upstream inputs.'}</span>:<span>Shared call or data inputs: changes may affect other outputs.</span>}{plan?.partial&&<><span data-testid="partial-dependencies">Partial dependencies: untraced values may also control this result.</span>{plan.unresolved.find(u=>u.name!==selection.name)&&(()=>{const u=plan.unresolved.find(u=>u.name!==selection.name)!;return <Action onClick={()=>focusSource(u.name,u.index,true)}>Open untraced input: {u.name}</Action>})()}</>}</div>}
 
  {def&&!cmd&&!def.value.editable&&<Action onClick={()=>focusSource(selection.name,undefined,true)}>Open expression in Script</Action>}
  {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
@@ -547,7 +575,7 @@ function inspectorContent(){
 let inspectorIdentity='',inspectorPickIdentity='';
 function renderInspector(){
  const host=$('#inspect'),identity=draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name;
- renderRegion(host,<><div className="text-sm font-semibold">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;host.scrollTop=0}
+ renderRegion(host,<><div className="text-sm font-semibold">{draft?.change?'Preview':draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;host.scrollTop=0}
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
@@ -670,10 +698,10 @@ function render(){
  const eligibleRefs=pickTarget&&!owner?compatibleRefs(pickTarget.port).filter(r=>hasBinding(r.pick)):[];
  const candidates=pickTarget?new Set(owner?[owner]:eligibleRefs.map(r=>pickKey(r.pick))):undefined;
  const candidateRoots=owner?[owner]:eligibleRefs.map(r=>r.pick.name);
- const selected=visualPicks().flatMap(expandedPick),drawModel=dragPreview??model;
+ const selected=visualPicks().flatMap(expandedPick),drawModel=draft?.change&&preview?preview:dragPreview??model;
  const extra=[...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
  let draw=normalScene(drawModel,[...revealed,...extra]);
- if(preview&&draft){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
+ if(preview&&draft&&!draft.change){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint&&!activity&&ready?rules[activeHandle]:undefined;
  draw=explorationMarks(draw);
@@ -709,10 +737,15 @@ async function commit(next:string,select=selection,accept?:()=>boolean){
  try{const result=await runFiles(changed);requireCurrent(submitted);if(accept&&!accept()){busy=false;render();return false}undoStack.push({source:submitted.files});redoStack=[];const changedSelection=!samePick(selection,select);setFiles(changed,'project.ts');lastRun={...changed};if(changedSelection)multi=[];selection=select;busy=false;showResult(result);return true}
  catch(e){busy=false;status(String(e),true);render();return false}
 }
-function draftSource(){const d=draft!;return appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
+function draftSource(){const d=draft!;return d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=d.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(d.args[d.descriptor.replaceDisplayArgument])?.pick;const names=[...shownNames().filter(n=>!replaced||!pickContains(replaced,pickForRef(n))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
+async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change){
+  if(!preview)return;
+  const d=draft,change=draft.change;
+  await commit(change.text,change.pick,()=>{if(draft!==d)return false;finishActivity();return true});return
+ }
+ try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=d.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(d.args[d.descriptor.replaceDisplayArgument])?.pick;const names=[...shownNames().filter(n=>!replaced||!pickContains(replaced,pickForRef(n))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
 async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
  const submitted=captureSource(),next=from.at(-1)!;
  busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');

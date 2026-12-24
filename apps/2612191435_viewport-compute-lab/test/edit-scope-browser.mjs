@@ -1,3 +1,7 @@
+import {readFileSync,mkdtempSync,writeFileSync,cpSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -14,6 +18,31 @@ const depth=()=>page.getByLabel('Depth override (mm)',{exact:true});
 const field=async(label,val)=>{const f=page.getByLabel(label,{exact:true});await f.fill(val);await f.press('Tab');await valid()};
 try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();
+ const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
+ const key='F/b6/b7/d0/d1',before=await source(),row=n=>page.locator('[data-name='+JSON.stringify(n)+'] .entry');
+ const panel=async(name,id=key)=>{await row(name).click();await child(id);await child('panel')};
+ const apply=async()=>{await page.locator('#command-form').getByText('Apply',{exact:true}).click();await valid()};
+ await panel('assembly');assert.equal(await depth().inputValue(),'150');
+ await depth().fill('160');await depth().press('Tab');await apply();
+ const after=await source();assert.equal(after,before.replace('"'+key+'":150','"'+key+'":160'));
+ assert.match(await page.locator('.output-address').innerText(),/assembly/);
+ await panel('glazedOnly');assert.equal(await depth().inputValue(),'160');
+ const dir=mkdtempSync(join(tmpdir(),'vcl-depth-'));
+ try{
+  cpSync('portable-project',dir,{recursive:true});writeFileSync(join(dir,'project.ts'),after);
+  const edited=await import(pathToFileURL(join(dir,'project.ts')).href),base=await import('../portable-project/project.ts');
+  const rows=m=>m.facadeSchedule.properties.rows;
+  assert.deepEqual(rows(edited),rows(base).map(r=>r.key===key+' / panel'?{...r,depthMm:160}:r))
+ }finally{rmSync(dir,{recursive:true,force:true})}
+ const neighbour='F/b5/b6/d0/d1';await panel('assembly',neighbour);const original=await depth().inputValue();
+ await row('facadeAttractor').click();await field('X','14');await panel('assembly',neighbour);assert.notEqual(await depth().inputValue(),original);
+ await panel('glazedOnly');assert.equal(await depth().inputValue(),'160');await click('Reset to field');await apply();
+ assert.notEqual(await depth().inputValue(),'160');await sourceHistory(page);assert.equal(await depth().inputValue(),'160');
+ await row('bays').click();await click('Remove row b7');await click('Apply table');await valid();await row('modules').click();
+ assert((await page.locator('#inspector-properties').innerText()).includes(key));await sourceHistory(page);
+ await panel('assembly');assert.equal(await depth().inputValue(),'160');
+ await sourceHistory(page);await sourceHistory(page);assert.equal(await source(),before);
+ console.log('Keyed depth, alias, schedule in Node, field, reset and orphan passed');
  await select('nestedPanels collection');await child('Module A');await child('middle/right');
  assert.match(await scope(),/No writable member-local override/);
  const aliases=page.getByLabel('Shared geometry addresses',{exact:true});const opts=await aliases.locator('option').allTextContents();const owner=opts.find(x=>x.startsWith('memberAt(panels'));

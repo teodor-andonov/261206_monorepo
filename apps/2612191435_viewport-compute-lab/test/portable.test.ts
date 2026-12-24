@@ -236,7 +236,7 @@ test('shared geometry retains exact addresses independently of saved view order'
  assert.equal(hidden.length,1);assert.deepEqual(hidden[0].occurrences,[{name:'occurrenceB'}]);assert.equal(hidden[0].provenance?.length,3);
 });
 
-import {memberOverrideScope,writableInput} from '../src/edit-scope.ts';
+import {panelScope,memberOverrideScope,writableInput} from '../src/edit-scope.ts';
 test('edit scope only exposes an explicit writable member override; partial dependencies remain unknown',()=>{
  const e=evaluate(files),source=files['project.ts'],defs=definitions(source),cmd=e.commands.find(c=>c.name==='makePanels');
  const member=e.values.panels.members![0];
@@ -278,4 +278,18 @@ test('interaction tint retains material and translucent opacity without affectin
  for(const role of ['handles','derived','downstream','context'] as const){const a=interactionAppearance(base,1,role,false);assert(a.opacity>0&&a.opacity<1);assert.notEqual(a.color,base)}
  const selected=interactionAppearance(base,1,'target',true,.18,true);assert(selected.opacity<1&&selected.color!==selectionBlue&&selected.color!==base);
  assert.equal(interactionAppearance(base,.09,'derived',false).opacity,.09);assert.equal(interactionAppearance(base,1,'context',false,.35).opacity,.35);
+});
+
+test('panel edits require an exact selection route to one writable generator',()=>{
+ const source=files['project.ts'],e=evaluate(files),defs=definitions(source),path=['F/b6/b7/d0/d1','panel'];
+ for(const name of ['assembly','glazedOnly','modules']){
+  const scope=panelScope(e,defs,name,path);
+  assert.equal(scope?.name,'modules');assert.equal(scope?.depth,150);assert(scope?.local)
+ }
+ const opaque=definitions(source.replace('{"F/b6/b7/d0/d1":150}','calculatedOverrides'));
+ assert.match(panelScope(e,opaque,'assembly',path)?.reason??'',/literal/);
+ const ambiguous=definitions(source.replace('assemble([modules,','assemble([modules,modules,'));
+ assert.match(panelScope(e,ambiguous,'assembly',path)?.reason??'',/trace/);
+ const copy=structuredClone(e.values.assembly);
+ assert(!panelScope({...e,values:{...e.values,assembly:copy}},defs,'assembly',path)?.override)
 });
