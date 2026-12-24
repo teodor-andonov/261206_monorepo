@@ -1,5 +1,5 @@
-import {point,line,rail,polyline,chord,mapCurveDefinition,definedCurve,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
-export {point,line,rail,polyline,chord,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
+import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
 export type Vector=Value&{kind:'vector';p:V};
 export function vector(x:number,y:number,z:number):Vector{
@@ -103,6 +103,11 @@ export const geometryCommands:Command[]=[
  {name:'polyline',icon:'Spline',label:'Polyline',category:'Geometry',ports:[{label:'Ordered points',kind:'objects',accept:['point'],default:[]},str('Closure','open',['open','closed'])]},
  {name:'chord',icon:'Minus',label:'Chord of curve',category:'Geometry',ports:[ref('Curve','curve')]},
  {name:'rail',icon:'Spline',label:'Quadratic rail (3 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control',mode:'point',argument:1},{label:'Move end',mode:'point',argument:2}]},
+ {name:'cubicBezier',icon:'Spline',label:'Cubic Bézier (4 control points)',category:'Geometry',ports:[ref('Start','point'),ref('Control 1','point'),ref('Control 2','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move control 1',mode:'point',argument:1},{label:'Move control 2',mode:'point',argument:2},{label:'Move end',mode:'point',argument:3}]},
+ {name:'interpolateSpline',icon:'Spline',label:'Cubic spline through points',category:'Geometry',ports:[{label:'Ordered fit points',kind:'objects',accept:['point'],default:[]}]},
+ {name:'arc',icon:'Shapes',label:'Arc on plane',category:'Geometry',ports:[ref('Plane','plane'),num('Radius',1),num('Start angle (degrees)',0),num('Sweep angle (degrees)',90)]},
+ {name:'circle',icon:'CircleDot',label:'Circle on plane',category:'Geometry',ports:[ref('Plane','plane'),num('Radius',1)]},
+ {name:'reverseCurve',icon:'RotateCw',label:'Reverse curve',category:'Geometry',ports:[ref('Curve','curve')]},
  {name:'planeFromPoints',icon:'Frame',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
  {name:'plane',icon:'Square',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
  {name:'intersection',icon:'Shapes',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},

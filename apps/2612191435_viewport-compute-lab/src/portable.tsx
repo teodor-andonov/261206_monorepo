@@ -183,7 +183,7 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
  const coord=(target:string,p:V)=>{let next=source();for(let i=0;i<3;i++)next=editArgument(next,target,i,numeric(p[i]));return next};
  const position=(target:string):V|undefined=>{const value=current(target);return value?.geometry?.[0]?.points.at(-1)};
  const validCoords=(target:string)=>defs.get(target)?.args.length===3&&defs.get(target)!.args.every(a=>typeof a.literal==='number');
- const shape=v.geometry?.find(p=>p.type==='line'),origin=shape?.points[0],end=shape?.points.at(-1),direction=origin&&end&&length(sub(end,origin))>0?unit(sub(end,origin)):undefined;
+ const shape=v.geometry?.find(p=>p.type==='line'),origin=shape?.points[0],end=shape?.points.at(-1),direction=origin&&end&&length(sub(end,origin))>1e-9?unit(sub(end,origin)):undefined;
  const plans:HandlePlan[]=[];
  if(cmd.handle&&validCoords(name)&&position(name)){const pos=position(name)!;plans.push({label:cmd.handle==='point'?'Move point':'Rotate vector',mode:cmd.handle==='point'?'point':'vector',position:cmd.handle==='point'?pos:[0,0,0],direction:cmd.handle==='vector'?unit(pos):undefined,rewrite:(p,d)=>coord(name,cmd.handle==='point'?p:mul(d,length(pos)))})}
  for(const rule of cmd.handles??[]){const arg=def.args[rule.argument],target=arg?.ref;

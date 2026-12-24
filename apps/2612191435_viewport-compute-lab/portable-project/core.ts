@@ -33,7 +33,10 @@ export function hasGeometry(v:Value|Member):boolean{
 export type Point = Value & {kind:'point';p:V};
 export type CurveDefinition =
  | {readonly type:'line';readonly start:V;readonly end:V}
- | {readonly type:'polyline';readonly vertices:readonly V[];readonly closed:boolean};
+ | {readonly type:'polyline';readonly vertices:readonly V[];readonly closed:boolean}
+ | {readonly type:'bezier';readonly controls:readonly V[]}
+ | {readonly type:'spline';readonly fit:readonly V[]}
+ | {readonly type:'arc';readonly origin:V;readonly x:V;readonly y:V;readonly radius:number;readonly start:number;readonly sweep:number};
 export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition};
 export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
@@ -57,12 +60,9 @@ export function point(x:number,y:number,z:number):Point{
  if(![x,y,z].every(Number.isFinite))throw Error('Invalid point');
  const p:V=[x,y,z];return {kind:'point',p,geometry:[{type:'point',points:[p]}],properties:{x,y,z}};
 }
-function curve(points:V[],method:string):Curve{
- if(length(sub(points[0],points.at(-1)!))<1e-8)throw Error('Curve endpoints coincide');
- return {kind:'curve',points,geometry:[{type:'line',points}],properties:{method,length:points.slice(1).reduce((s,p,i)=>s+length(sub(p,points[i])),0)}};
-}
 const copyPoint=(p:V):V=>{if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))throw Error('Expected finite XYZ point');return [...p]};
-function pathVertices(def:CurveDefinition):V[]{return def.type==='line'?[def.start,def.end]:[...def.vertices,...(def.closed?[def.vertices[0]]:[])]}
+type PathDefinition=Extract<CurveDefinition,{type:'line'|'polyline'}>;
+function pathVertices(def:PathDefinition):V[]{return def.type==='line'?[def.start,def.end]:[...def.vertices,...(def.closed?[def.vertices[0]]:[])]}
 function pathLength(points:V[]){return points.slice(1).reduce((sum,p,i)=>sum+length(sub(p,points[i])),0)}
 export function normalizedParameter(t:number){if(!Number.isFinite(t)||t< -1e-9||t>1+1e-9)throw Error('Curve parameter must lie in [0, 1]');return Math.max(0,Math.min(1,t))}
 export function curveDefinition(c:Curve):CurveDefinition{
@@ -70,18 +70,77 @@ export function curveDefinition(c:Curve):CurveDefinition{
  // Old project-authored sampled curves remain consumable as explicit polylines.
  return {type:'polyline',vertices:c.points,closed:false}
 }
-export function evaluateCurve(def:CurveDefinition,t:number):V{
- t=normalizedParameter(t);const points=pathVertices(def);
- if(def.type==='line')return mix(def.start,def.end,t);
- let remaining=pathLength(points)*t;
- for(let i=1;i<points.length;i++){const distance=length(sub(points[i],points[i-1]));if(remaining<=distance||i===points.length-1)return mix(points[i-1],points[i],distance>curveTolerance?Math.min(1,remaining/distance):0);remaining-=distance}
- return copyPoint(points[0])
+function casteljau(points:readonly V[],t:number):V{
+ let work=points.map(copyPoint);while(work.length>1)work=work.slice(1).map((p,i)=>mix(work[i],p,t));return work[0]
 }
-export function tessellateCurve(def:CurveDefinition):V[]{return pathVertices(def).map(copyPoint)}
-export function definedCurve(def:CurveDefinition,method:string=def.type):Curve{
- const points=tessellateCurve(def);
- if(points.length<2||points.slice(1).some((p,i)=>length(sub(p,points[i]))<=curveTolerance))throw Error('Curve contains a zero-length segment');
- return {kind:'curve',definition:def,points,geometry:[{type:'line',points}],properties:{method,length:pathLength(points)}}
+function splineSegment(fit:readonly V[],t:number){
+ const n=fit.length-1,at=t*n,i=Math.min(n-1,Math.floor(at)),u=at-i;
+ const p=fit[i],q=fit[i+1],m=i===0?sub(q,p):mul(sub(q,fit[i-1]),.5),k=i+1===n?sub(q,p):mul(sub(fit[i+2],p),.5);
+ return {n,u,p,q,m,k}
+}
+function pathSegment(points:V[],t:number){
+ const total=pathLength(points),distance=total*t;let previous=0;
+ for(let i=1;i<points.length;i++){const segment=length(sub(points[i],points[i-1]));if(distance<=previous+segment||i===points.length-1)return {a:points[i-1],b:points[i],u:Math.max(0,Math.min(1,(distance-previous)/segment)),total,i};previous+=segment}
+ throw Error('Empty curve')
+}
+export function evaluateCurve(def:CurveDefinition,t:number):V{
+ t=normalizedParameter(t);
+ if(def.type==='line')return mix(def.start,def.end,t);
+ if(def.type==='polyline'){const {a,b,u}=pathSegment(pathVertices(def),t);return mix(a,b,u)}
+ if(def.type==='bezier')return casteljau(def.controls,t);
+ if(def.type==='arc'){const a=def.start+t*def.sweep;return add(def.origin,add(mul(def.x,def.radius*Math.cos(a)),mul(def.y,def.radius*Math.sin(a))))}
+ const {u,p,q,m,k}=splineSegment(def.fit,t),u2=u*u,u3=u2*u;
+ return add(add(mul(p,2*u3-3*u2+1),mul(m,u3-2*u2+u)),add(mul(q,-2*u3+3*u2),mul(k,u3-u2)))
+}
+// Derivative with respect to normalized parameter, not unit displacement.
+// Polyline corners/seams deliberately do not invent a single tangent.
+export function curveDerivative(def:CurveDefinition,t:number):V|undefined{
+ t=normalizedParameter(t);
+ if(def.type==='line')return sub(def.end,def.start);
+ if(def.type==='polyline'){
+  if(def.closed&&(t===0||t===1))return;
+  const points=pathVertices(def),{a,b,u,total,i}=pathSegment(points,t);
+  if((u<=1e-9&&i>1)||(u>=1-1e-9&&i<points.length-1))return;
+  return mul(unit(sub(b,a)),total)
+ }
+ if(def.type==='bezier')return casteljau(def.controls.slice(1).map((p,i)=>mul(sub(p,def.controls[i]),def.controls.length-1)),t);
+ if(def.type==='arc'){const a=def.start+t*def.sweep;return mul(add(mul(def.x,-Math.sin(a)),mul(def.y,Math.cos(a))),def.radius*def.sweep)}
+ const {n,u,p,q,m,k}=splineSegment(def.fit,t),u2=u*u;
+ return mul(add(add(mul(p,6*u2-6*u),mul(m,3*u2-4*u+1)),add(mul(q,-6*u2+6*u),mul(k,3*u2-2*u))),n)
+}
+export const curveLengthTolerance=1e-6;
+export function curveLength(def:CurveDefinition,tolerance=curveLengthTolerance):number{
+ if(!Number.isFinite(tolerance)||tolerance<=0)throw Error('Length tolerance must be positive');
+ if(def.type==='line'||def.type==='polyline')return pathLength(pathVertices(def));
+ if(def.type==='arc')return def.radius*Math.abs(def.sweep);
+ const speed=(t:number)=>length(curveDerivative(def,t)!);
+ const integrate=(a:number,b:number,fa:number,fm:number,fb:number,whole:number,tol:number,depth:number):number=>{
+  const m=(a+b)/2,l=(a+m)/2,r=(m+b)/2,fl=speed(l),fr=speed(r);
+  const left=(m-a)*(fa+4*fl+fm)/6,right=(b-m)*(fm+4*fr+fb)/6,delta=left+right-whole;
+  if(depth===0||Math.abs(delta)<=15*tol)return left+right+delta/15;
+  return integrate(a,m,fa,fl,fm,left,tol/2,depth-1)+integrate(m,b,fm,fr,fb,right,tol/2,depth-1)
+ };
+ const intervals=def.type==='spline'?def.fit.length-1:1;let sum=0;
+ for(let i=0;i<intervals;i++){const a=i/intervals,b=(i+1)/intervals,fa=speed(a),fm=speed((a+b)/2),fb=speed(b);sum+=integrate(a,b,fa,fm,fb,(b-a)*(fa+4*fm+fb)/6,tolerance/intervals,18)}
+ return sum
+}
+export type CurvePreviewQuality={tolerance?:number;maxSegments?:number};
+export function tessellateCurve(def:CurveDefinition,quality:CurvePreviewQuality={}):V[]{
+ if(def.type==='line'||def.type==='polyline')return pathVertices(def).map(copyPoint);
+ const tolerance=quality.tolerance??.002,maxSegments=quality.maxSegments??512;
+ if(!Number.isFinite(tolerance)||tolerance<=0||!Number.isInteger(maxSegments)||maxSegments<4||maxSegments>4096)throw Error('Use positive preview tolerance and 4-4096 maximum segments');
+ // Refine a uniform preview until chord error at quarter/midpoint samples is small or cap is reached.
+ let n=Math.min(maxSegments,def.type==='spline'?Math.max(16,4*(def.fit.length-1)):16);
+ for(;;){
+  const points=Array.from({length:n+1},(_,i)=>evaluateCurve(def,i/n));
+  if(n>=maxSegments||points.slice(1).every((p,i)=>[.25,.5,.75].every(t=>length(sub(evaluateCurve(def,(i+t)/n),mix(points[i],p,t)))<=tolerance)))return points;
+  n=Math.min(maxSegments,n*2)
+ }
+}
+export function definedCurve(def:CurveDefinition,method:string=def.type,quality:CurvePreviewQuality={}):Curve{
+ const points=tessellateCurve(def,quality),distance=curveLength(def);
+ if(points.length<2||distance<=curveTolerance||((def.type==='line'||def.type==='polyline')&&points.slice(1).some((p,i)=>length(sub(p,points[i]))<=curveTolerance)))throw Error('Curve contains a zero-length segment');
+ return {kind:'curve',definition:def,points,geometry:[{type:'line',points}],properties:{method,length:distance}}
 }
 export const line=(a:Point,b:Point):Curve=>definedCurve({type:'line',start:copyPoint(a.p),end:copyPoint(b.p)});
 export function polyline(points:Point[],closure:'open'|'closed'='open'):Curve{
@@ -92,11 +151,36 @@ export function polyline(points:Point[],closure:'open'|'closed'='open'):Curve{
 }
 export function chord(c:Curve):Curve{return line(point(...sample(c,0)),point(...sample(c,1)))}
 export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):CurveDefinition{
- return def.type==='line'?{type:'line',start:transform(def.start),end:transform(def.end)}:{type:'polyline',vertices:def.vertices.map(transform),closed:def.closed}
+ if(def.type==='line')return {type:'line',start:transform(def.start),end:transform(def.end)};
+ if(def.type==='polyline')return {...def,vertices:def.vertices.map(transform)};
+ if(def.type==='bezier')return {...def,controls:def.controls.map(transform)};
+ if(def.type==='spline')return {...def,fit:def.fit.map(transform)};
+ const origin=transform(def.origin),x=sub(transform(add(def.origin,def.x)),origin),y=sub(transform(add(def.origin,def.y)),origin);
+ return {...def,origin,x:unit(x),y:unit(y),radius:def.radius*length(x)}
 }
-export function rail(a:Point,b:Point,c:Point):Curve{
- return curve(Array.from({length:33},(_,i)=>{const t=i/32;return mix(mix(a.p,b.p,t),mix(b.p,c.p,t),t)}),'quadratic control points');
+export function reverseCurve(c:Curve):Curve{
+ const def=curveDefinition(c);
+ if(def.type==='line')return definedCurve({type:'line',start:copyPoint(def.end),end:copyPoint(def.start)},'reversed line');
+ if(def.type==='polyline'){const vertices=def.closed?[def.vertices[0],...def.vertices.slice(1).reverse()]:[...def.vertices].reverse();return definedCurve({...def,vertices},'reversed polyline')}
+ if(def.type==='bezier')return definedCurve({...def,controls:[...def.controls].reverse()},'reversed Bézier');
+ if(def.type==='spline')return definedCurve({...def,fit:[...def.fit].reverse()},'reversed spline');
+ return definedCurve({...def,start:def.start+def.sweep,sweep:-def.sweep},'reversed arc')
 }
+function checkedControls(points:Point[],minimum:number){
+ if(!Array.isArray(points)||points.length<minimum)throw Error('Not enough curve points');
+ const p=points.map(x=>copyPoint(x.p));
+ if(p.slice(1).some((q,i)=>length(sub(q,p[i]))<=curveTolerance)||length(sub(p[0],p.at(-1)!))<=curveTolerance)throw Error('Curve control/fit points must not coincide consecutively or at endpoints');
+ return p
+}
+export function rail(a:Point,b:Point,c:Point):Curve{return definedCurve({type:'bezier',controls:checkedControls([a,b,c],3)},'quadratic control points')}
+export function cubicBezier(a:Point,b:Point,c:Point,d:Point):Curve{return definedCurve({type:'bezier',controls:checkedControls([a,b,c,d],4)},'cubic control points')}
+export function interpolateSpline(fit:Point[]):Curve{return definedCurve({type:'spline',fit:checkedControls(fit,3)},'through-point cubic spline')}
+export function arc(basis:Plane,radius:number,startDegrees:number,sweepDegrees:number):Curve{
+ if(!Number.isFinite(radius)||radius<=curveTolerance||![startDegrees,sweepDegrees].every(Number.isFinite)||Math.abs(sweepDegrees)<=1e-8||Math.abs(sweepDegrees)>360)throw Error('Use positive radius and nonzero sweep up to 360 degrees');
+ return definedCurve({type:'arc',origin:copyPoint(basis.p),x:copyPoint(basis.frame.x),y:copyPoint(basis.frame.y),radius,start:startDegrees*Math.PI/180,sweep:sweepDegrees*Math.PI/180},'analytic arc')
+}
+export function circle(basis:Plane,radius:number):Curve{return arc(basis,radius,0,360)}
+
 const axes={XY:[[1,0,0],[0,1,0]],XZ:[[1,0,0],[0,0,1]],YZ:[[0,1,0],[0,0,1]]} as const;
 export function frame(origin:V,x:V,y:V):Frame{
  const u=unit(x),z=unit(cross(u,y));return {origin,x:u,y:cross(z,u),z};
