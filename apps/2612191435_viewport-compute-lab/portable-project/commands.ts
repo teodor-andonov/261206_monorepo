@@ -483,3 +483,76 @@ export const architecturalCommands:Command[]=[
  {name:'wallHost',label:'Straight wall host',category:'Architecture',icon:'PanelTop',ports:[str('Name','Bay'),ref('Baseline','curve'),ref('Base level','level'),ref('Top level','level'),ref('Type','wallType')]},
  {name:'wallBody',label:'Wall body',category:'Architecture',icon:'Box',ports:[ref('Host','wallHost')]}
 ];
+
+type OpeningType=Value&{kind:'openingType';name:string;fill:'door'|'window'|'void';width:number;height:number};
+type OpeningRequest=Value&{kind:'openingRequest';mark:string;host:WallHost;openingType:OpeningType;station:number;sill:number};
+export function openingType(name:string,fill:'door'|'window'|'void',width:number,height:number):OpeningType{
+ const label=named(name,'Opening type');if(!['door','window','void'].includes(fill))throw Error('Opening fill must be door, window or void');
+ dimension(width,'Opening width');dimension(height,'Opening height');
+ return {kind:'openingType',name:label,fill,width,height,properties:{name:label,fill,widthM:width,heightM:height}};
+}
+export function openingRequest(mark:string,host:WallHost,type:OpeningType,station:number,sill:number):OpeningRequest{
+ const label=named(mark,'Opening mark');
+ if(!Number.isFinite(station)||!Number.isFinite(sill))throw Error(label+': station and sill must be finite');
+ return {kind:'openingRequest',mark:label,host,openingType:type,station,sill,properties:{mark:label,host:host.name,type:type.name,fill:type.fill,stationM:station,sillM:sill,widthM:type.width,heightM:type.height}};
+}
+type Cut={request:OpeningRequest;x0:number;x1:number;z0:number;z1:number};
+function checkedCuts(host:WallHost,requests:OpeningRequest[]):Cut[]{
+ const seen=new Set<string>(),cuts:Cut[]=[];
+ for(const r of requests){
+  if(r.host!==host)throw Error(r.mark+': opening refers to a different host');
+  if(seen.has(r.mark))throw Error(r.mark+': duplicate opening mark');seen.add(r.mark);
+  const {width,height}=r.openingType,x0=r.station-width/2,x1=r.station+width/2,z0=r.sill,z1=r.sill+height;
+  if(x0<0||x1>host.length||z0<0||z1>host.height)throw Error(r.mark+': opening outside host bounds');
+  const c={request:r,x0,x1,z0,z1};
+  for(const p of cuts)if(Math.min(p.x1,c.x1)>Math.max(p.x0,c.x0)&&Math.min(p.z1,c.z1)>Math.max(p.z0,c.z0))throw Error(r.mark+': overlaps '+p.request.mark);
+  cuts.push(c);
+ }
+ return cuts;
+}
+function partitionWall(host:WallHost,cuts:Cut[]):Primitive[]{
+ const xs=[...new Set([0,host.length,...cuts.flatMap(c=>[c.x0,c.x1])])].sort((a,b)=>a-b),zs=[...new Set([0,host.height,...cuts.flatMap(c=>[c.z0,c.z1])])].sort((a,b)=>a-b);
+ const occupied=(i:number,j:number)=>i>=0&&j>=0&&i<xs.length-1&&j<zs.length-1&&!cuts.some(c=>(xs[i]+xs[i+1])/2>c.x0&&(xs[i]+xs[i+1])/2<c.x1&&(zs[j]+zs[j+1])/2>c.z0&&(zs[j]+zs[j+1])/2<c.z1);
+ const h=host.wallType.thickness/2,geometry:Primitive[]=[];
+ for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+  if(!occupied(i,j))continue;
+  const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1];
+  const a=wallPoint(host,x0,-h,z0),b=wallPoint(host,x1,-h,z0),c=wallPoint(host,x1,-h,z1),d=wallPoint(host,x0,-h,z1);
+  const e=wallPoint(host,x0,h,z0),f=wallPoint(host,x1,h,z0),g=wallPoint(host,x1,h,z1),k=wallPoint(host,x0,h,z1);
+  const quad=(points:V[])=>geometry.push({type:'quad',points,color:0xb9afa2});
+  quad([a,b,c,d]);quad([f,e,k,g]);
+  if(!occupied(i-1,j))quad([e,a,d,k]);if(!occupied(i+1,j))quad([b,f,g,c]);
+  if(!occupied(i,j-1))quad([a,e,f,b]);if(!occupied(i,j+1))quad([d,c,g,k]);
+ }
+ return geometry;
+}
+function openingOutline(host:WallHost,c:Cut):Primitive[]{
+ const points=[wallPoint(host,c.x0,0,c.z0),wallPoint(host,c.x1,0,c.z0),wallPoint(host,c.x1,0,c.z1),wallPoint(host,c.x0,0,c.z1)];
+ return points.map((p,i)=>({type:'line',points:[p,points[(i+1)%4]],color:0x92a4bd}));
+}
+function openingProps(host:WallHost,c:Cut){
+ const r=c.request,t=r.openingType;
+ return {mark:r.mark,host:host.name,type:t.name,fill:t.fill,stationM:r.station,sillM:r.sill,widthM:t.width,heightM:t.height,openingVolumeM3:t.width*t.height*host.wallType.thickness};
+}
+function openingFill(host:WallHost,c:Cut):Value{
+ const r=c.request,t=r.openingType,margin=Math.min(.055,t.width/5,t.height/5),halfDepth=Math.min(.035,host.wallType.thickness/2);
+ const geometry:Primitive[]=[];
+ const bar=(x0:number,x1:number,z0:number,z1:number,color:number,opacity=1)=>{geometry.push(...wallPrism(host,x0,x1,z0,z1,-halfDepth,halfDepth).geometry.map(p=>({...p,color,opacity})))};
+ bar(c.x0,c.x0+margin,c.z0,c.z1,0x57646d);bar(c.x1-margin,c.x1,c.z0,c.z1,0x57646d);
+ bar(c.x0+margin,c.x1-margin,c.z1-margin,c.z1,0x57646d);
+ if(t.fill==='window')bar(c.x0+margin,c.x1-margin,c.z0,c.z0+margin,0x57646d);
+ bar(c.x0+margin,c.x1-margin,c.z0+(t.fill==='window'?margin:0),c.z1-margin,t.fill==='window'?0x87bbd8:0x967759,t.fill==='window'?.45:1);
+ return {kind:t.fill,geometry,properties:openingProps(host,c)};
+}
+export function resolveWall(host:WallHost,requests:OpeningRequest[]):{wall:Value;openings:Record<string,Value>;fills:Record<string,Value>}{
+ const cuts=checkedCuts(host,requests),gross=host.length*host.height*host.wallType.thickness;
+ const openingVolume=cuts.reduce((sum,c)=>sum+Number(openingProps(host,c).openingVolumeM3),0);
+ return {wall:{kind:'wall',geometry:partitionWall(host,cuts),properties:{host:host.name,type:host.wallType.name,lengthM:host.length,heightM:host.height,thicknessM:host.wallType.thickness,grossVolumeM3:gross,openingVolumeM3:openingVolume,netVolumeM3:gross-openingVolume,method:'rectangular partition with void boundary faces'}},
+  openings:Object.fromEntries(cuts.map(c=>[c.request.mark,{kind:'opening',geometry:openingOutline(host,c),properties:openingProps(host,c)}])),
+  fills:Object.fromEntries(cuts.filter(c=>c.request.openingType.fill!=='void').map(c=>[c.request.mark,openingFill(host,c)]))};
+}
+architecturalCommands.push(
+ {name:'openingType',label:'Opening type',category:'Architecture',icon:'DoorOpen',ports:[str('Name','Window 1200'),str('Fill','window',['door','window','void']),num('Width (m)',1.2),num('Height (m)',1.2)]},
+ {name:'openingRequest',label:'Hosted opening request',category:'Architecture',icon:'PanelTop',ports:[str('Mark','W-01'),ref('Host','wallHost'),ref('Type','openingType'),num('Station (m)',3),num('Sill (m)',.9)]},
+ {name:'resolveWall',label:'Resolve wall openings',category:'Architecture',icon:'LayoutGrid',ports:[ref('Host','wallHost'),{label:'Opening requests',kind:'objects',accept:['openingRequest'],default:[],ordered:true,minItems:0}]}
+);

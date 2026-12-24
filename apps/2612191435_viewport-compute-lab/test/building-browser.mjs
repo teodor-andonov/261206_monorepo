@@ -27,6 +27,29 @@ try{
  await create('Straight wall host',{Name:'Return'},{Baseline:'line2','Base level':'level1','Top level':'level2',Type:'wallType1'});
  await create('Wall body',{}, {Host:'wallHost2'});
  await measure('wallBody1',3.6);await measure('wallBody2',1.2);
+
+ // Author hosted requests from blank, using the shared type and host.
+ await click('Opening type');await field('Name','Door 1000');await field('Width (m)',1);await field('Height (m)',2.1);await form.getByLabel('Fill',{exact:true}).selectOption('door');await apply();
+ await create('Opening type',{Name:'Window 1200','Width (m)':1.2,'Height (m)':1.2},{Fill:'window'});
+ await create('Hosted opening request',{Mark:'D-01','Station (m)':1,'Sill (m)':0},{Host:'wallHost1',Type:'openingType1'});
+ await create('Hosted opening request',{Mark:'W-01','Station (m)':3,'Sill (m)':.9},{Host:'wallHost1',Type:'openingType2'});
+ await create('Hosted opening request',{Mark:'W-02','Station (m)':5,'Sill (m)':.9},{Host:'wallHost1',Type:'openingType2'});
+ await click('Resolve wall openings');await form.getByLabel('Host',{exact:true}).selectOption('wallHost1');
+ for(let i=1;i<=3;i++)if(await form.getByLabel('Add Opening requests',{exact:true}).locator('option[value=openingRequest'+i+']').count())await form.getByLabel('Add Opening requests',{exact:true}).selectOption('openingRequest'+i);
+ await apply();
+ const child=async n=>{await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+ const wall=async()=>{await row('resolveWall1').click();await child('wall')};
+ const nearVolume=async(expected)=>{const v=Number((await inspect.textContent()).match(/netVolumeM3\s*([0-9.e+-]+)/)?.[1]);assert(Math.abs(v-expected)<1e-9,String(v))};
+ await wall();await nearVolume(2.604);
+ // Saved view hides reference wall and fills, exposing the constructed holes.
+ for(const n of ['wallBody1','wallBody2']){await page.getByLabel('Show '+n+' in view',{exact:true}).uncheck();await valid()}
+ await row('resolveWall1').click();await child('fills');await inspect.getByLabel('Show resolveWall1.fills in view',{exact:true}).uncheck();await valid();
+ await wall();await click('Zoom');await page.waitForTimeout(300);await page.screenshot({path:join(tmpdir(),'bobi-building-holes.png')});
+ await row('openingRequest2').click();await field('Station (m)',3.2,inspect);await valid();
+ await wall();await nearVolume(2.604);await click('Undo');await valid();
+ await row('point2').click();await field('X',5,inspect);await page.getByRole('status').filter({hasText:/W-02.*outside host/}).waitFor();
+ await wall();await nearVolume(2.604);
+
  await row('level2').click();await field('Elevation (m)',4,inspect);await valid();
  await measure('wallBody1',4.8);
  await row('wallType1').click();await field('Thickness (m)',.3,inspect);await valid();
@@ -36,4 +59,3 @@ try{
  assert.equal(node.wallHost1.properties.type,'Wall 200');assert.equal(node.wallHost2.properties.thicknessM,.3);
  console.log('Blank wall hosts, shared type/level edits, correct quantities and independently saved Node evaluation passed');
 }finally{await browser.close()}
-

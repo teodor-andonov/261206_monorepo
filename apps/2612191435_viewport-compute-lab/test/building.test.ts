@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {level,wallType,wallHost,wallBody} from '../portable-project/commands.ts';
+import {level,wallType,wallHost,wallBody,openingType,openingRequest,resolveWall} from '../portable-project/commands.ts';
 import {line,point,rail} from '../portable-project/core.ts';
 
 const makeAxis=(length=6)=>line(point(0,0,0),point(length,0,0));
@@ -28,3 +28,28 @@ test('straight host uses explicit levels, baseline orientation and shared wall t
  assert.throws(()=>line(point(0,0,0),point(0,0,0)),/Degenerate|zero|distinct/i);
 });
 
+test('rectangular openings cut actual closed wall faces; marks and host relationships remain explicit',()=>{
+ const base=level('Ground',0),top=level('Ceiling',3),wt=wallType('Wall 200',.2),host=wallHost('Bay',makeAxis(),base,top,wt);
+ const d=openingType('Door','door',1,2.1),w=openingType('Window','window',1.2,1.2);
+ const requests=[openingRequest('D-01',host,d,1,0),openingRequest('W-01',host,w,3,.9),openingRequest('W-02',host,w,5,.9)];
+ const resolved=resolveWall(host,requests);
+ near(Number(resolved.wall.properties!.grossVolumeM3),3.6);
+ near(Number(resolved.wall.properties!.openingVolumeM3),.996);
+ near(Number(resolved.wall.properties!.netVolumeM3),2.604);
+ assert.deepEqual(Object.keys(resolved.fills),['D-01','W-01','W-02']);
+ assert.equal(resolved.fills['W-02'].kind,'window');assert.equal(resolved.openings['W-02'].kind,'opening');
+ const front=resolved.wall.geometry!.filter(p=>p.points.every(q=>Math.abs(q[1]-.1)<1e-9));
+ const covers=(x:number,z:number)=>front.some(f=>x>Math.min(...f.points.map(q=>q[0]))&&x<Math.max(...f.points.map(q=>q[0]))&&z>Math.min(...f.points.map(q=>q[2]))&&z<Math.max(...f.points.map(q=>q[2])));
+ assert(!covers(1,1));assert(!covers(3,1.5));assert(!covers(5,1.5));assert(covers(2,1.5));
+ assert(resolved.wall.geometry!.some(f=>f.points.every(q=>Math.abs(q[0]-2.4)<1e-9)&&new Set(f.points.map(q=>q[1])).size===2),'window reveal');
+ const changed=resolveWall(host,[requests[0],openingRequest('W-01',host,w,3.2,1),requests[2]]);
+ assert.notDeepEqual(changed.wall.geometry,resolved.wall.geometry);assert.notDeepEqual(changed.fills['W-01'],resolved.fills['W-01']);assert.deepEqual(changed.fills['W-02'],resolved.fills['W-02']);
+ const short=wallHost('Bay',makeAxis(5),base,top,wt);
+ assert.throws(()=>resolveWall(short,requests.map(r=>openingRequest(r.mark,short,r.openingType,r.station,r.sill))),/W-02.*outside host/);
+ assert.throws(()=>resolveWall(short,requests),/D-01.*different host/);
+ assert.throws(()=>resolveWall(host,[requests[0],requests[0]]),/duplicate opening mark/);
+ assert.throws(()=>resolveWall(host,[requests[1],openingRequest('W-03',host,w,3.1,.9)]),/W-03.*overlaps W-01/);
+ assert.throws(()=>resolveWall(host,[openingRequest('W-04',host,w,2,2.5)]),/W-04.*outside host/);
+ const empty=resolveWall(host,[openingRequest('V-01',host,openingType('Empty','void',1,1),2,1)]);
+ assert.equal(Object.keys(empty.fills).length,0);near(Number(empty.wall.properties!.netVolumeM3),3.4);
+});
