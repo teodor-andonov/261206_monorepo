@@ -5,9 +5,8 @@ import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-
 import {selectionBlue,selectionFillBlue,editableOrange} from './focus-colors.ts';
 import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
-export type Pick={name:string,cell?:number,member?:string,output?:boolean};
-export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
-export const picksOverlap=(a:Pick,b:Pick)=>pickContains(a,b)||pickContains(b,a);
+import {type Pick,pickContains} from '../portable-project/occurrence.ts';
+export {type Pick,pickContains,picksOverlap} from '../portable-project/occurrence.ts';
 type Hit=Pick & {handle?:number};
 const pickKey=(p:Pick)=>JSON.stringify([p.name,p.member??'']);
 const allowed=(candidates:Set<string>|undefined,p:Pick)=>!candidates||candidates.has(p.name)||candidates.has(pickKey(p));

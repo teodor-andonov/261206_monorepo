@@ -1,3 +1,11 @@
+import publish from '../portable-project/publish.ts?raw';
+import publish_data from '../portable-project/publish-data.ts?raw';
+import publication_model from '../portable-project/publication-model.ts?raw';
+import occurrence from '../portable-project/occurrence.ts?raw';
+import visibility from '../portable-project/visibility.ts?raw';
+import compute_graph from '../portable-project/compute-graph.ts?raw';
+import data_references from '../portable-project/data-references.ts?raw';
+import portable_source from '../portable-project/portable-source.ts?raw';
 import loadProject from '../portable-project/load-project.ts?raw';
 import rhinoExport from '../portable-project/rhino-export.ts?raw';
 import export3dm from '../portable-project/export-3dm.ts?raw';
@@ -10,7 +18,7 @@ import run from '../portable-project/run.ts?raw';
 import pkg from '../portable-project/package.json?raw';
 import readme from '../portable-project/README.md?raw';
 import type {Files} from './portable-eval.ts';
-export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec,'load-project.ts':loadProject,'rhino-export.ts':rhinoExport,'export-3dm.ts':export3dm}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
+export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec,'load-project.ts':loadProject,'rhino-export.ts':rhinoExport,'portable-source.ts':portable_source,'data-references.ts':data_references,'compute-graph.ts':compute_graph,'visibility.ts':visibility,'occurrence.ts':occurrence,'publication-model.ts':publication_model,'publish-data.ts':publish_data,'publish.ts':publish,'export-3dm.ts':export3dm}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
 
 
 export function newProjectFiles():Files{

@@ -1,3 +1,5 @@
+import {publishData} from '../portable-project/publish-data.ts';
+import {showPublishDialog} from './ui/publish-dialog.tsx';
 import {importPayload,type RhinoMember} from '../portable-project/rhino-reference.ts';
 import {decodeAssets,browserRhino} from './rhino-browser.ts';
 import {export3dm,type ExportRequest} from '../portable-project/rhino-export.ts';
@@ -754,6 +756,23 @@ $('#import-rhino').onclick=()=>void importSelectedRhino(false);
 $('#import-rhino-proxy').onclick=()=>void importSelectedRhino(true);
 $('#reference-rhino').onclick=()=>void referenceRhino();
 $('#refresh-rhino').onclick=()=>{const path=(memberFor(selection)??current(selection.name))?.properties?.asset;if(typeof path==='string')void referenceRhino(path);else status('Select a Rhino reference to refresh',true)};
+async function publishSelected(){
+ if(busy||!ready||activity)return;
+ const submitted=captureSource(),picks=selectedPicks().filter(p=>p.name),selected=picks.filter(p=>!['table','page','view'].includes(current(p.name)?.kind??'')).map(p=>({binding:p.name,path:p.member?keyPath(p.member):[]}));
+ const tables=Object.keys(model.values).filter(n=>model.values[n].kind==='table');
+ const request=await showPublishDialog($('#publish-host'),{selected,tables,selectedTables:picks.filter(p=>tables.includes(p.name)).map(p=>p.name)});if(!request)return;
+ const choose=folderPicker();if(!choose)return;
+ busy=true;try{
+  const destination=await choose({mode:'readwrite'});requireCurrent(submitted);
+  const artifacts=await publishData(model,submitted.files,request);requireCurrent(submitted);if(!artifacts.length)throw Error('No requested artifacts');
+  const dir=await destination.getDirectoryHandle('exports',{create:true});
+  for(const artifact of artifacts){try{await dir.getFileHandle(artifact.name);throw Error('Output already exists: '+artifact.name)}catch(e){if(!(e instanceof DOMException&&e.name==='NotFoundError'))throw e}}
+  requireCurrent(submitted);
+  for(const artifact of artifacts){const handle=await dir.getFileHandle(artifact.name,{create:true}),writer=await handle.createWritable();await writer.write(typeof artifact.data==='string'?artifact.data:new Uint8Array(artifact.data));await writer.close()}
+  status('Published '+artifacts.length+' artifact(s) to '+destination.name+'/exports');
+ }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
+}
+$('#publish').onclick=()=>void publishSelected();
 $('#save').onclick=()=>void(folder?syncProject():copyProject(true));
 $('#export').onclick=()=>void copyProject(false);
 window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});

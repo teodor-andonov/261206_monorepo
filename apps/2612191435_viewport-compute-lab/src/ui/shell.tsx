@@ -27,7 +27,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <Button id="run" size="sm">Run</Button>
    <Button variant="ghost" size="sm" id="undo">Undo</Button><Button variant="ghost" size="sm" id="redo">Redo</Button>
    <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden"/>
-   <Button variant="outline" size="sm" id="new" aria-label="New project">New<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="open" aria-label="Open project">Open<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="save" aria-label="Save project">Save<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="export" aria-label="Export project">Export<span className="hidden sm:inline"> project</span></Button>
+   <Button variant="outline" size="sm" id="new" aria-label="New project">New<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="open" aria-label="Open project">Open<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="save" aria-label="Save project">Save<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="export" aria-label="Export project">Export<span className="hidden sm:inline"> project</span></Button><Button size="sm" id="publish">Publish</Button>
    <Button variant="outline" size="sm" id="reference-rhino">Reference 3DM</Button><Button variant="outline" size="sm" id="refresh-rhino">Refresh 3DM</Button><Button variant="outline" size="sm" id="import-rhino">Import 3DM selection</Button><Button variant="outline" size="sm" id="import-rhino-proxy">Import proxies</Button><Button variant="outline" size="sm" id="export-rhino">Export 3DM native</Button><Button variant="outline" size="sm" id="export-rhino-mesh">Export 3DM + mesh</Button><span className="grow max-sm:hidden"/>
    <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
    <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Edit upstream construction (E)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Edit</Button>
@@ -89,7 +89,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    </ResizablePanelGroup></aside></ResizablePanel>
   </ResizablePanelGroup>
   <footer className="flex min-w-0 items-center gap-2 bg-muted px-3 text-xs dark:bg-background text-muted-foreground"><span className="font-medium">Project</span><span id="status" role="status" className="truncate"/><span className="grow"/><span id="attached-folder" className="truncate" aria-label="Project folder">No folder</span></footer>
-  <div id="sync-host" hidden/>
+  <div id="sync-host" hidden/><div id="publish-host" hidden/>
  </>
 }
 export function mountWorkspace(root:HTMLElement,onVisibleOnly:(visible:boolean)=>void,onSourceTab:(graph:boolean)=>void){const panels:Panels={commands:createRef(),inspector:createRef(),source:createRef()};renderRegion(root,<WorkspaceShell panels={panels} onVisibleOnly={onVisibleOnly} onSourceTab={onSourceTab}/>);return panels}

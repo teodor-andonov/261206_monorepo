@@ -1,9 +1,7 @@
 import ts from 'typescript';
-import {collectValues,memberEntries,type Command,type Value} from '../portable-project/core.ts';
-import type {Visibility} from './visibility.ts';
+import {collectEvaluation,type Evaluation,type ProjectFiles} from '../portable-project/publication-model.ts';
+export type {Evaluation,ProjectFiles} from '../portable-project/publication-model.ts';
 export type Files=Record<string,string>;
-export type ProjectFiles=Record<string,string|Uint8Array>;
-export type Evaluation={values:Record<string,Value>;commands:Command[];display:string[];groups:Record<string,string[]>;visibility?:Visibility};
 export type CompileCache=Map<string,{source:string;code:string}>;
 export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>={}):Evaluation{
  const cache=new Map<string,{exports:Record<string,unknown>}>();
@@ -28,6 +26,5 @@ export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:R
  if(Object.values(files).reduce((s,t)=>s+(typeof t==='string'?t.length:0),0)>500000)throw Error('Project source exceeds 500 KB');
  if(files['rhino-reference.ts']) (load('rhino-reference.ts').setRhinoAssets as (a:typeof assets)=>void)(assets);
  const p=load('project.ts');
- const values=collectValues(p);for(const v of Object.values(values))memberEntries(v);
- return {values,commands:Array.isArray(p.commands)?(p.commands as Command[]).filter(c=>c&&typeof c.name==="string"&&Array.isArray(c.ports)):[],display:Array.isArray(p.display)?p.display as string[]:Object.keys(values),groups:p.groups&&typeof p.groups==='object'?p.groups as Record<string,string[]>:{},visibility:p.visibility&&typeof p.visibility==='object'?p.visibility as Visibility:{}};
+ return collectEvaluation(p);
 }
