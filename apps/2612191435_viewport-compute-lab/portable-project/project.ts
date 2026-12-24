@@ -1,5 +1,5 @@
 import {memberAt,memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,multiSectionLoft,evaluateSurfaceAt,evaluateCellCenter,measureSurfaceArea,coonsPatch,fourCornerPatch,extrudeOpenCurve,extrudeClosedProfile,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,pointOnCurve,pointOnPlane,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,multiSectionLoft,evaluateSurfaceAt,evaluateCellCenter,measureSurfaceArea,coonsPatch,fourCornerPatch,extrudeOpenCurve,extrudeClosedProfile,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -22,6 +22,8 @@ export const splineExample=interpolateSpline([P1,P2,P3,P4]);
 export const arcExample=arc(datum,1,0,90);
 export const circleExample=circle(datum,1.3);
 export const reverseArc=reverseCurve(arcExample);
+export const pointOnArc=pointOnCurve(arcExample,0.3);
+export const localDatumPoint=pointOnPlane(datum,0.5,0.25,0);
 export const curveUp=vector(0,0,1);
 export const curveHit=evaluateCurveAt(cubicExample,0.45);
 export const curveFrame=evaluateCurveFrame(cubicExample,0.45,curveUp,0.6,0.6);

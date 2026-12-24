@@ -42,11 +42,12 @@ export function editArgument(source:string,name:string,index:number,text:string)
 export function overrideMember(source:string,name:string,index:number,key:string,value:number|undefined){const a=definitions(source).get(name)?.args[index];if(!a?.editable||!a.literal||typeof a.literal!=='object'||Array.isArray(a.literal))throw Error('Override argument must be an editable object literal');const o={...a.literal as Record<string,unknown>};if(value===undefined)delete o[key];else if(Number.isFinite(value))o[key]=value;else throw Error('Use a finite number');return replaceSpan(source,a,JSON.stringify(o))}
 export function uniqueName(source:string,prefix:string){let n=1;const names=definitions(source);while(names.has(prefix+n)||new RegExp('\\b'+prefix+n+'\\b').test(source))n++;return prefix+n}
 export function editDisplay(source:string,names:string[]){const d=definitions(source).get('display');if(!d?.value.editable||!Array.isArray(d.value.literal))throw Error('Display membership is not directly editable in source');return replaceSpan(source,d.value,JSON.stringify([...new Set(names)]))}
-export function appendCommand(source:string,name:string,command:string,args:string[],pending:Record<string,[number,number,number]>={}){
+export type PendingPoint={point:[number,number,number];expression?:string};
+export function appendCommand(source:string,name:string,command:string,args:string[],pending:Record<string,[number,number,number]|PendingPoint>={}){
  if(!/^[A-Za-z_$][\w$]*$/.test(name)||definitions(source).has(name)||!args.every(Boolean))throw Error('Choose a unique name and complete all inputs');
- const declarations=Object.entries(pending).map(([id,p])=>'export const '+id+' = point('+p.map(n=>Number(n.toFixed(4))).join(',')+');');
+ const declarations=Object.entries(pending).map(([id,p])=>{const data=Array.isArray(p)?{point:p}:p;return 'export const '+id+' = '+(data.expression??'point('+data.point.map(n=>Number(n.toFixed(8))).join(',')+')')+';'});
  declarations.push('export const '+name+' = '+command+'('+args.join(', ')+');');
- return ensureMemberImport(source.trimEnd()+'\n'+declarations.join('\n')+'\n',args.join(' '))
+ return ensureMemberImport(source.trimEnd()+'\n'+declarations.join('\n')+'\n',[...args,...declarations].join(' '))
 }
 
 

@@ -5,10 +5,10 @@ import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
 import {starterFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
-import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
+import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
 import {renderPage} from './ui/page-view';
-import {length,sub,unit,mul,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type PageItem} from '../portable-project/core.ts';
+import {length,sub,unit,mul,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
 import {EditorState} from '@codemirror/state';
 import {EditorView,lineNumbers,highlightActiveLine} from '@codemirror/view';
@@ -23,6 +23,7 @@ import {renderGraph as drawGraph} from './ui/graph-view';
 import {upstreamFocus,focusMarks,normalMarks,type FocusRole,type FocusPlan} from './focus-model.ts';
 import {editableOrange} from './focus-colors.ts';
 import {listReferences,referenceList,appendList,reorderList,portReady,draftReady} from './command-session.ts';
+import {worldWorkplane,localCoordinates,worldCoordinates,constrainLocal,snapParameters,type AxisLock,type PointSnap,type PointPlacement,type PlacementHit} from './point-placement.ts';
 import {beginActivity,expandActivity,effectiveMode,escapeAction,canClearOnEmpty,type Activity,type InteractionMode} from './interaction-state.ts';
 import {isRowRecord,rowRecordFromValue} from './record-table.ts';
 import {mountWorkspace,showSyncDialog} from './ui/shell.tsx';
@@ -44,13 +45,13 @@ let visibleOnly=false;
 const workspacePanels=mountWorkspace(root,v=>{visibleOnly=v;renderExplorer()},active=>setGraph(active));
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
-type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,V>};
+type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
 type PickTarget={port:Port;index:number;edit?:string};
 let representation='';
 let focusTarget:Pick|undefined,focusBefore:{picks:Pick[];selected:Pick[];revealed:string[];isolated:boolean}|undefined,focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
 let placementSelection:number|undefined;
 type InteractionSnapshot={selected:Pick[];target:Pick|undefined;focusBefore:typeof focusBefore;isolated:boolean;isolatedPicks:Pick[];isolatedBindings:Pick[];revealed:string[];camera:ReturnType<typeof viewport.cameraSnapshot>;movePoint:boolean;activeHandle:number;rangeAnchor:string};
-let activity:Activity<InteractionSnapshot>|undefined,referenceBefore:ReturnType<typeof viewport.cameraSnapshot>|undefined,referenceExpanded=false,referenceArgBefore:string|undefined,referencePendingBefore:Record<string,V>|undefined;
+let activity:Activity<InteractionSnapshot>|undefined,referenceBefore:ReturnType<typeof viewport.cameraSnapshot>|undefined,referenceExpanded=false,referenceArgBefore:string|undefined,referencePendingBefore:Record<string,PendingPoint>|undefined,referenceAnchorBefore:V|undefined;
 function mode():InteractionMode{return focusTarget?'edit':isolated?'isolate':'normal'}
 function activeMode(){return effectiveMode(mode(),activity)}
 function captureInteraction():InteractionSnapshot{return {selected:selectedPicks().map(p=>({...p})),target:focusTarget,focusBefore,isolated,isolatedPicks:[...isolatedPicks],isolatedBindings:[...isolatedBindings],revealed:[...revealed],camera:viewport.cameraSnapshot(),movePoint,activeHandle,rangeAnchor}}
@@ -59,17 +60,19 @@ function restoreInteraction(snapshot:InteractionSnapshot){
  selection=snapshot.selected[0]??{name:''};multi=snapshot.selected.slice(1);movePoint=snapshot.movePoint;activeHandle=snapshot.activeHandle;rangeAnchor=snapshot.rangeAnchor;viewport.restoreCamera(snapshot.camera)
 }
 function captureReference(target:PickTarget){
+ referenceAnchorBefore=placementAnchor;
  referenceBefore=viewport.cameraSnapshot();referenceExpanded=!!activity?.expanded;referenceArgBefore=draft?.args[target.index];referencePendingBefore=draft?{...draft.pending}:undefined;pickTarget=target;
 }
 function startReference(target:PickTarget){if(!activity)activity=beginActivity('reference',captureInteraction());captureReference(target);movePoint=false;render()}
 function expandScope(){if(!busy){activity=expandActivity(activity,mode());render()}}
-function finishActivity(){activity=undefined;referenceBefore=undefined;referenceExpanded=false;referenceArgBefore=undefined;referencePendingBefore=undefined}
+function finishActivity(){placementAnchor=undefined;pointLastReason='';activity=undefined;referenceBefore=undefined;referenceExpanded=false;referenceArgBefore=undefined;referencePendingBefore=undefined}
 function cancelActivity(){const before=activity?.before;finishActivity();if(before)restoreInteraction(before)}
-function cancelReference(){if(!draft){cancel();return}if(pickTarget?.port.ordered&&referenceArgBefore!==undefined){draft.args[pickTarget.index]=referenceArgBefore;if(referencePendingBefore)draft.pending=referencePendingBefore;preview=undefined;draftError=undefined}pickTarget=undefined;if(referenceBefore)viewport.restoreCamera(referenceBefore);referenceBefore=undefined;if(activity)activity={...activity,expanded:referenceExpanded};render();queuePreview()}
+function cancelReference(){if(!draft){cancel();return}if(pickTarget?.port.ordered&&referenceArgBefore!==undefined){draft.args[pickTarget.index]=referenceArgBefore;if(referencePendingBefore)draft.pending=referencePendingBefore;preview=undefined;draftError=undefined}placementAnchor=referenceAnchorBefore;pickTarget=undefined;if(referenceBefore)viewport.restoreCamera(referenceBefore);referenceBefore=undefined;if(activity)activity={...activity,expanded:referenceExpanded};render();queuePreview()}
 function escapeInteraction(){switch(escapeAction({reference:!!pickTarget||activity?.kind==='reference',draft:!!draft,drag:!!dragPlan,mode:mode()})){
  case 'cancel-reference':cancelReference();break;case 'cancel-command':cancel();break;case 'cancel-drag':viewport.cancel();break;case 'exit-edit':exitFocus();break;case 'exit-isolate':clearIsolation();render();break;case 'clear-selection':viewport.cancel();clearSelection();break
 }}
 let isolatedPicks:Pick[]=[],isolatedBindings:Pick[]=[];
+let pointPlane='XY',pointObjectSnap=true,pointGridSnap=false,pointGridStep=.1,pointAxis:AxisLock='none',pointU=0,pointV=0,pointDistance=0,pointAssociate=false,placementAnchor:V|undefined,pointLastReason='';
 let drawnByName=new Map<string,Pick[]>(),drawnSources=new Set<Primitive>(),drawnSelected:Pick[]=[];
 let multi:Pick[]=[];
 let files:Files={...starterFiles},filename='project.ts',model:Evaluation={values:{},commands:[],display:[],groups:{}},selection:Pick={name:'panels'},worker:Worker|undefined,sourceRevision=0,ready=false,first=true,busy=false;
@@ -159,6 +162,61 @@ function choose(p:Pick,additive=false){if(!inModeScope(p)||activity&&!pickTarget
 else{selection=p;multi=[];rangeAnchor=p.name;if(!focusTarget)revealed.clear();showPath(p)}
 activeHandle=0;movePoint=false;render();$('#inspect').scrollTop=0;$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
 function compatible(name:string,port:Port){return compatibleValue(current(name),port.accept);}
+function namedWorkplane(){return pointPlane.startsWith('ref:')?pointPlane.slice(4):undefined}
+function pointFrame():Frame|undefined{
+ const name=namedWorkplane();if(!name)return worldWorkplane(pointPlane);
+ const ref=references.resolve(name),value=ref?.value as Plane|undefined;
+ return ref&&inModeScope(ref.pick)&&value?.kind==='plane'?value.frame:undefined
+}
+function supportsCommand(name:string){return model.commands.some(c=>c.name===name)}
+function pointConfig(draw:Mark[]=[]):PointPlacement|undefined{
+ if(!draft||!pickTarget?.port.accept?.includes('point'))return;const frame=pointFrame();if(!frame)return;
+ const visible=new Map<string,Pick>();for(const m of draw)if(m.focusRole!=='context')for(const p of markOccurrences(m))if(inModeScope(p))visible.set(pickKey(p),p);
+ const preferred=visualPicks(),snaps:PointSnap[]=[];
+ for(const p of [...visible.values()].sort((a,b)=>(references.order.get(pickKey(a))??Infinity)-(references.order.get(pickKey(b))??Infinity))){
+  const ref=references.pick(p);if(!ref)continue;const selected=preferred.some(q=>samePick(p,q));
+  if(ref.value.kind==='point'){const value=ref.value as Point;if(value.p)snaps.push({point:value.p,reference:ref.expression,kind:'point',preferred:selected})}
+  else if(ref.value.kind==='curve'&&supportsCommand('pointOnCurve')){
+   const value=ref.value as Curve;if(!value.definition)continue;
+   for(const snap of snapParameters(value.definition))snaps.push({point:sample(value,snap.parameter),reference:ref.expression,kind:snap.kind,parameter:snap.parameter,preferred:selected})
+  }
+ }
+ for(const [name,p] of Object.entries(usedPending(draft)))snaps.push({point:p.point,reference:name,kind:'point'});
+ return {frame,workplane:pointPlane,snaps,objectSnap:pointObjectSnap,gridStep:pointGridSnap?pointGridStep:0,axis:pointAxis,anchor:placementAnchor?localCoordinates(frame,placementAnchor):[0,0,0]}
+}
+const localNumber=(n:number)=>Number(n.toFixed(8));
+function acceptPointPlacement(hit:PlacementHit){
+ if(!draft||!pickTarget?.port.accept?.includes('point')||!pointFrame())return;
+ pointLastReason=hit.reason;placementAnchor=hit.point;
+ if(hit.snap?.kind==='point'){onPickReference(hit.snap.reference);pointLastReason=hit.reason;render();return}
+ const name=uniqueName(source()+Object.keys(draft.pending).join(' '),'point'),plane=namedWorkplane();
+ const expression=hit.snap&&hit.snap.parameter!==undefined?'pointOnCurve('+hit.snap.reference+', '+String(hit.snap.parameter)+')':plane&&pointAssociate&&supportsCommand('pointOnPlane')?'pointOnPlane('+plane+', '+hit.local.map(localNumber).join(', ')+')':undefined;
+ if(expression&&!hit.snap)pointLastReason='Associative local workplane point: '+plane;
+ draft.pending[name]={point:hit.point,expression};onPickReference(name);
+}
+function placeNumeric(distance=false){
+ const config=pointConfig();if(!config){status('Workplane unavailable in active scope',true);return}
+ const local:V=distance?[config.anchor[0]+(config.axis==='U'?pointDistance:0),config.anchor[1]+(config.axis==='V'?pointDistance:0),0]:[pointU,pointV,0];
+ const constrained=constrainLocal(local,config.anchor,config.axis,0);
+ acceptPointPlacement({point:worldCoordinates(config.frame,constrained),local:constrained,reason:'Fixed numeric local point'})
+}
+function placementControls(){
+ if(!draft||!pickTarget?.port.accept?.includes('point'))return null;
+ const f=pointFrame(),planes=referenceCandidates(references,['plane']).filter(r=>inModeScope(r.pick)),named=namedWorkplane();
+ const number=(value:string,set:(v:number)=>void)=>{const n=Number(value);if(Number.isFinite(n)){set(n);render()}else status('Enter finite local metres',true)};
+ return <div className="grid gap-2 rounded-md border p-2"><Label>Point placement</Label>
+ <NativeSelect aria-label="Workplane" value={pointPlane} onChange={e=>{pointPlane=e.target.value;render()}}><NativeSelectOption value="XY">World XY</NativeSelectOption><NativeSelectOption value="XZ">World XZ</NativeSelectOption><NativeSelectOption value="YZ">World YZ</NativeSelectOption>{planes.map(r=><NativeSelectOption key={r.expression} value={'ref:'+r.expression}>{r.expression}</NativeSelectOption>)}{named&&!planes.some(r=>r.expression===named)&&<NativeSelectOption value={pointPlane}>{named} (unavailable in scope)</NativeSelectOption>}</NativeSelect>
+ <p className="text-xs text-muted-foreground">{f?'Origin: '+f.origin.map(n=>Number(n.toFixed(4))).join(', ')+' m · local U/V':'Choose a workplane within scope'}</p>{f&&placementAnchor&&Math.abs(localCoordinates(f,placementAnchor)[2])>1e-7&&<p className="text-xs text-muted-foreground">Last point off plane; axis base uses its local U/V projection. Exact point unchanged.</p>}
+ <Choice name="Object snaps" checked={pointObjectSnap} onChange={v=>{pointObjectSnap=v;render()}}>Object snaps (point/end/mid)</Choice>
+ <Choice name="Grid snap" checked={pointGridSnap} onChange={v=>{pointGridSnap=v;render()}}>Grid snap</Choice>
+ {pointGridSnap&&<Field aria-label="Grid step (m)" type="number" min=".000001" step="any" value={String(pointGridStep)} commit={s=>number(s,n=>{if(n>0)pointGridStep=n})}/>}
+ <NativeSelect aria-label="Axis constraint" value={pointAxis} onChange={e=>{pointAxis=e.target.value as AxisLock;render()}}><NativeSelectOption value="none">Free on workplane</NativeSelectOption><NativeSelectOption value="U">Lock local U axis</NativeSelectOption><NativeSelectOption value="V">Lock local V axis</NativeSelectOption></NativeSelect>
+ {named&&supportsCommand('pointOnPlane')&&<Choice name="Associate workplane point" checked={pointAssociate} onChange={v=>{pointAssociate=v;render()}}>Associate to named plane</Choice>}
+ <div className="grid grid-cols-2 gap-1"><Label>Local U (m)<Field aria-label="Placement U (m)" type="number" step="any" disabled={pointAxis==='V'} value={String(pointU)} commit={s=>number(s,n=>pointU=n)}/></Label><Label>Local V (m)<Field aria-label="Placement V (m)" type="number" step="any" disabled={pointAxis==='U'} value={String(pointV)} commit={s=>number(s,n=>pointV=n)}/></Label></div>
+ <Action disabled={!f} onClick={()=>placeNumeric()}>Place local point</Action>
+ {pointAxis!=='none'&&<><Label>Signed distance from last point (m)<Field aria-label="Placement distance (m)" type="number" step="any" value={String(pointDistance)} commit={s=>number(s,n=>pointDistance=n)}/></Label><Action disabled={!f} onClick={()=>placeNumeric(true)}>Place distance</Action></>}
+ {pointLastReason&&<p className="text-xs text-muted-foreground" id="last-placement">{pointLastReason}</p>}</div>
+}
 function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();let targetLabel=false;return draw.map(m=>{const pick=m.focusRole==='context'||m.selectable===false?undefined:m.selectedAddress??picks.find(p=>pickContains(p,m.pick));let label=focusTarget&&m.focusRole&&m.focusRole!=='context'?m.label:undefined;if(!pick&&focusTarget&&m.focusRole==='target'&&!targetLabel){targetLabel=true;label=(refForPick(focusTarget)??focusTarget.name)+' · Edit target'}if(!pick)return {...m,label};const id=pickKey(pick);if(done.has(id))return {...m,label};done.add(id);const exact=refForPick(pick)??pick.name;return {...m,label:pick.member&&exact.startsWith('memberAt(')?pick.name+' · '+keyPath(pick.member).join(' / '):exact}})}
 
 function marks(evaluation:Evaluation,visible:string[],temporary=false){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{},name:representation,temporary})}
@@ -269,12 +327,9 @@ const viewport=makeViewport($('#viewport'),(p,additive)=>{if(!pickTarget)$<HTMLI
   if(phase==='preview'){dragPending={text:next,session:dragGeneration};void pumpDrag()}
   else{dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;void commit(next,selection)}
  }catch(e){status(String(e),true)}
-},p=>{
- if(!draft||!pickTarget||!pickTarget.port.accept?.includes('point'))return;
- const name=uniqueName(source()+Object.keys(draft.pending).join(' '),'point');draft.pending[name]=p;onPickReference(name);
-},()=>{if(!draft&&!pickTarget)clearSelection()},p=>activateHandle(p));
+},hit=>acceptPointPlacement(hit),()=>{if(!draft&&!pickTarget)clearSelection()},p=>activateHandle(p));
 function onPickReference(name:string){
- const target=pickTarget!;
+ const target=pickTarget!;if(draft&&target.port.accept?.includes('point')){const pending=draft.pending[name],value=current(name) as Point|undefined;if(pending)placementAnchor=pending.point;else if(value?.kind==='point'){placementAnchor=value.p;pointLastReason='Exact point reference: '+name}}
  if(target.port.kind==='objects'){
   const text=target.edit?definitions(source()).get(target.edit)?.args[target.index]?.text:draft?.args[target.index];
   const refs=appendList(listReferences(text??'[]'),name,!!target.port.repeat);
@@ -305,10 +360,11 @@ function acceptEvaluation(snapshot:SourceRevision,result:Evaluation,frame=false,
  lastRun={...snapshot.files};showResult(result,frame)
 }
 function queuePreview(){clearTimeout(previewTimer);const generation=++previewGeneration;if(draft&&draftReady(draft.descriptor.ports,draft.args))previewTimer=window.setTimeout(()=>void previewDraft(generation),100)}
-function start(c:Command){if(!ready||busy||activity)return;const picks=selectedPicks();if(c.name==='__recordTable'){if(mode()!=='normal'){status('Exit the temporary mode before creating a data table',true);return}const name=uniqueName(source(),'data');void commit(source().trimEnd()+'\nexport const '+name+' = {row1:{value:0}};\n',{name});return}activity=beginActivity('draft',captureInteraction());graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
+function start(c:Command){if(!ready||busy||activity)return;const picks=selectedPicks();if(c.name==='__recordTable'){if(mode()!=='normal'){status('Exit the temporary mode before creating a data table',true);return}const name=uniqueName(source(),'data');void commit(source().trimEnd()+'\nexport const '+name+' = {row1:{value:0}};\n',{name});return}activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
  {const used=new Set<string>();for(const [i,port] of c.ports.entries())if(port.kind==='reference'){const ref=picks.map(refForPick).find((x):x is string=>!!x&&!used.has(x)&&compatible(x,port));if(ref){draft.args[i]=ref;used.add(ref)}}for(const [i,port] of c.ports.entries())if(port.kind==='objects')draft.args[i]=referenceList(picks.map(refForPick).filter((x):x is string=>!!x&&!used.has(x)&&compatible(x,port)))}
  const keys=c.ports.findIndex(p=>p.kind==='memberKeys');
  if(keys>=0&&selection.name&&compatible(selection.name,c.ports[0])){draft.args[0]=selection.name;draft.args[keys]=JSON.stringify(selectedPicks().filter(p=>p.name===selection.name&&p.member).map(p=>keyPath(p.member!)))}
+ const previousPoint=draftAddresses().map(name=>current(name) as Point|undefined).filter(p=>p?.kind==='point').at(-1);if(previousPoint)placementAnchor=previousPoint.p;
  preview=undefined;draftError=undefined;nextPick();render();queuePreview()
 }
 function cancel(){draftError=undefined;clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;cancelActivity();render()}
@@ -376,7 +432,7 @@ function batchInspector(){
  return <><h2 className="text-base font-medium break-words text-[var(--focus)]">{picks.length} selected</h2><p className="text-sm text-muted-foreground">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="grid min-w-0 gap-2"><div className="text-sm font-medium">Common editable inputs</div>{fields.length?fields:<p className="text-sm text-muted-foreground">No common supported inputs.</p>}</div></>
 }
 function inspectorContent(){
- if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2><Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}{mode()!=='normal'&&<p className="text-xs text-muted-foreground">Apply returns to Normal and shows the new result.</p>}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}{mode()!=='normal'&&<p className="text-xs text-muted-foreground">Apply returns to Normal and shows the new result.</p>}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[],children=(member??v).members??[],showOutput=!!member||!!selection.output;
@@ -520,17 +576,17 @@ function render(){
  const extra=[...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
  let draw=activeMode()==='isolate'?isolateScene(drawModel):normalScene(drawModel,[...revealed,...extra]);
  if(preview&&draft){const projected=viewSettings(preview.values[draft.name],draft.name);draw=projected?viewMarks(preview,projected):draw.concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
- if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p],color:editableOrange},label:name});
+ if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
- const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p],color:editableOrange},label:name})}else {const plan=activeMode()==='normal'&&!activity?.expanded?normalPlan():undefined;if(plan)draw=normalMarks(draw,plan.roles)}
+ const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name})}else {const plan=activeMode()==='normal'&&!activity?.expanded?normalPlan():undefined;if(plan)draw=normalMarks(draw,plan.roles)}
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
  renderExplorer();renderInspector();renderGraphPanel();renderCommands();
- if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}
+ if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else viewport.setPointPlacement()
  renderFocusBar(focus);$('#viewport').dataset.focusTarget=focus?refForPick(focus.target)??focus.target.name:'';reportFocusMarks(draw);
  $('#isolation-bar').hidden=activeMode()!=='isolate';$<HTMLButtonElement>('#exit-isolate').disabled=!!activity;
  $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':activity?.expanded?'Full model temporarily available for this command':focus?'Gray context locked · Esc exits Edit':isolated?'Fixed isolated set · Esc restores view':revealed.size?'Temporary preview · clear selection to hide':'Click geometry to inspect · double-click for handles';
  $<HTMLButtonElement>('#isolate-mode').disabled=!!focus||!!draft||!!pickTarget||pageActive||!isolated&&!selection.name;$('#isolate-mode').setAttribute('aria-pressed',String(isolated));
- const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click empty ground':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}{mode()!=='normal'&&!activity?.expanded&&<Action disabled={busy} onClick={expandScope}>Use full model</Action>}{activity?.expanded&&<span className="text-xs">Temporary full model</span>}<Action onClick={cancel}>Cancel</Action></>);
+ const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}{mode()!=='normal'&&!activity?.expanded&&<Action disabled={busy} onClick={expandScope}>Use full model</Action>}{activity?.expanded&&<span className="text-xs">Temporary full model</span>}<Action onClick={cancel}>Cancel</Action></>);
  for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;
  $<HTMLButtonElement>('#undo').disabled=!undoStack.length||busy;$<HTMLButtonElement>('#redo').disabled=!redoStack.length||busy;
 }

@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
 import {selectionBlue,selectionFillBlue,editableOrange} from './focus-colors.ts';
+import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
 export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V};
 export type Pick={name:string,cell?:number,member?:string,output?:boolean};
 export const pickContains=(parent:Pick,child:Pick)=>parent.name===child.name&&(!parent.member||!!child.member&&containsPath(keyPath(parent.member),keyPath(child.member)));
@@ -15,12 +16,13 @@ const v=(p:V)=>new T.Vector3(...p);
 function points(ps:V[]){return new T.BufferGeometry().setFromPoints(ps.map(v));}
 
 export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolean)=>void,onHandle:(i:number)=>void,
-  drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void,onGround?:(p:V)=>void,onEmpty?:()=>void,onDouble?:(pick:Pick)=>void){
+  drag:(state:'start'|'preview'|'end'|'cancel',p:V,d:V)=>void,onGround?:(hit:PlacementHit)=>void,onEmpty?:()=>void,onDouble?:(pick:Pick)=>void){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.domElement.setAttribute('aria-label','Interactive 3D viewport');
   host.prepend(renderer.domElement);
   const labels=document.createElement('div');labels.className='labels';host.append(labels);
+ const snapMarker=document.createElement('div');snapMarker.className='snap-marker';snapMarker.hidden=true;host.append(snapMarker);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
   camera.up.set(0,0,1);
   const orbit=new OrbitControls(camera,renderer.domElement);
@@ -43,7 +45,22 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   let dirty=true;orbit.addEventListener('change',()=>{dirty=true});
   let isDragging=false,swallowUntil=0,active:Gizmo|undefined;
   let down:{x:number,y:number}|undefined;
-  let candidates:Set<string>|undefined,lastHit:Pick|undefined;
+  let candidates:Set<string>|undefined,lastHit:Pick|undefined,placement:PointPlacement|undefined,previousGridScale=1;
+ const screen=(p:V)=>{const q=v(p).project(camera);return q.z< -1||q.z>1?undefined:[(q.x+1)*host.clientWidth/2,(1-q.y)*host.clientHeight/2] as const};
+ function placementHit(clientX:number,clientY:number):PlacementHit|undefined{
+  if(!placement)return;const bounds=renderer.domElement.getBoundingClientRect(),x=clientX-bounds.left,y=clientY-bounds.top;
+  const nearest=closestSnap(placement.snaps,screen,p=>Math.hypot(p[0]-x,p[1]-y),placement);
+  if(nearest)return {point:nearest.snap.point,local:nearest.local,snap:nearest.snap,reason:snapReason(nearest.snap,nearest.local)};
+  pointer.set(2*x/bounds.width-1,1-2*y/bounds.height);ray.setFromCamera(pointer,camera);const hit=ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(v(placement.frame.z),v(placement.frame.origin)),new T.Vector3());
+  return hit?fixedPlacement(placement,hit.toArray()):undefined
+ }
+ function showPlacement(hit?:PlacementHit){const projected=hit&&screen(hit.point);snapMarker.hidden=!projected;if(!hit||!projected){delete host.dataset.snapReason;return}snapMarker.style.left=projected[0]+'px';snapMarker.style.top=projected[1]+'px';snapMarker.textContent=hit.reason+' · U '+Number(hit.local[0].toFixed(4))+' V '+Number(hit.local[1].toFixed(4));host.dataset.snapReason=hit.reason;}
+ function setPointPlacement(config?:PointPlacement){
+  if(config&&!placement)previousGridScale=grid.scale.x;
+  if(config){const f=config.frame;grid.position.copy(v(f.origin));grid.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(v(f.x),v(f.z),v(f.y).negate()));grid.scale.setScalar(config.gridStep||1)}
+  else if(placement){grid.position.set(0,0,0);grid.rotation.set(Math.PI/2,0,0);grid.scale.setScalar(previousGridScale)}
+  if(config||placement)dirty=true;placement=config;showPlacement();
+ }
   const report=(phase:'start'|'preview'|'end'|'cancel')=>{
     drag(phase,proxy.position.toArray(),new T.Vector3(1,0,0).applyQuaternion(proxy.quaternion).toArray());
   };
@@ -60,8 +77,11 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   renderer.domElement.addEventListener('pointercancel',cancel);
   window.addEventListener('blur',cancel);
   renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};});
+ renderer.domElement.addEventListener('pointermove',e=>{if(placement&&!e.buttons&&!isDragging)showPlacement(placementHit(e.clientX,e.clientY));else if(placement)showPlacement()});
+ renderer.domElement.addEventListener('pointerleave',()=>showPlacement());
   renderer.domElement.addEventListener('pointerup',e=>{
     if(!down||Math.hypot(down.x-e.clientX,down.y-e.clientY)>6||e.button!==0||isDragging||performance.now()<swallowUntil)return;
+    if(placement&&onGround){const hit=placementHit(e.clientX,e.clientY);if(hit){showPlacement(hit);onGround(hit)}else showPlacement();lastHit=undefined;return;}
     const bounds=renderer.domElement.getBoundingClientRect();
     pointer.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
     ray.setFromCamera(pointer,camera);
@@ -71,7 +91,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       ??hits.find(h=>h.object.userData.priority===2)
       ??hits.find(h=>h.object.userData.priority===1)
       ??hits[0];
-    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround(point.toArray());}else onEmpty?.();lastHit=undefined;return;}
+    if(!chosen){if(candidates&&onGround){const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3());if(point)onGround({point:point.toArray(),local:point.toArray(),reason:'Fixed XY point'});}else onEmpty?.();lastHit=undefined;return;}
     const hit=chosen.object.userData.hit as Hit;
     if(hit.handle!==undefined)onHandle(hit.handle);
     else {lastHit={name:hit.name,member:hit.member};onPick(lastHit,e.ctrlKey||e.metaKey||e.shiftKey);}
@@ -218,7 +238,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     }
   });
   theme();
-  return {drawPrimitives,setCamera,useGizmo,theme,cancel,
+  return {drawPrimitives,setPointPlacement,setCamera,useGizmo,theme,cancel,
     cameraSnapshot(){return {position:camera.position.toArray(),target:orbit.target.toArray(),zoom:camera.zoom,fitWide,gridScale:grid.scale.x}},
     restoreCamera(snapshot:{position:V;target:V;zoom:number;fitWide:boolean;gridScale:number}){camera.position.fromArray(snapshot.position);orbit.target.fromArray(snapshot.target);camera.zoom=snapshot.zoom;fitWide=snapshot.fitWide;grid.scale.setScalar(snapshot.gridScale);if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);orbit.update();dirty=true},
     frameAll(picks:Pick[]=[]){

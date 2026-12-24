@@ -51,6 +51,11 @@ export function extrudeOpenCurve(profile:Curve,direction:Vector):Surface{
  return extrusionSurface(profile,direction.p)
 }
 export function extrudeClosedProfile(profile:Curve,direction:Vector){return closedExtrusion(profile,direction.p)}
+export function pointOnCurve(curve:Curve,parameter:number):Point{return point(...sample(curve,parameter))}
+export function pointOnPlane(plane:Plane,u:number,v:number,w=0):Point{
+ if(![u,v,w].every(Number.isFinite))throw Error('Use finite local metre coordinates');
+ return point(...add(plane.frame.origin,add(add(mul(plane.frame.x,u),mul(plane.frame.y,v)),mul(plane.frame.z,w))))
+}
 export function vectorLine(origin:Point,direction:Vector,distance:number):Curve{
  if(!Number.isFinite(distance)||distance<=0)throw Error('Positive length required');
  const result=line(origin,point(...add(origin.p,mul(unit(direction.p),distance))));
@@ -132,6 +137,8 @@ const str=(label:string,value:string,options?:string[]):Port=>({label,kind:'stri
 export const extraGeometryCommands:Command[]=[
  {name:'vector',icon:'ArrowUpRight',label:'Vector',category:'Geometry',ports:[num('X',1),num('Y'),num('Z')],handle:'vector'},
  {name:'lineToVector',icon:'ArrowUpRight',label:'Line to vector',category:'Geometry',ports:[ref('Line','curve')]},
+ {name:'pointOnCurve',icon:'LocateFixed',label:'Point on curve',category:'Geometry',ports:[ref('Curve','curve'),num('Parameter',.5)]},
+ {name:'pointOnPlane',icon:'LocateFixed',label:'Point on workplane',category:'Geometry',ports:[ref('Plane','plane'),num('Local U (m)',0),num('Local V (m)',0),num('Local W (m)',0)]},
  {name:'vectorLine',icon:'ArrowRight',label:'Line from vector',category:'Geometry',ports:[ref('Origin','point'),ref('Direction','vector'),num('Length',2)],handles:[{label:'Move origin',mode:'point',argument:0},{label:'Rotate direction',mode:'vector',argument:1},{label:'Stretch length',mode:'length',argument:2}]},
  {name:'evaluateCurveAt',icon:'LocateFixed',label:'Evaluate curve',category:'Geometry',ports:[ref('Curve','curve'),num('Parameter',.5)]},
  {name:'evaluateCurveFrame',icon:'Frame',label:'Evaluate curve frame',category:'Geometry',ports:[ref('Curve','curve'),num('Parameter',.5),ref('Up direction','vector'),num('Frame width',1),num('Frame height',1)]},

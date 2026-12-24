@@ -47,3 +47,5 @@
 .graph-node[data-focus-role=target] {outline:1px dashed var(--muted-foreground);}
 .graph-node.selected .graph-node-title {color:var(--focus)}
 .graph-node.selected {outline:2px solid var(--focus)}
+.snap-marker {position:absolute;z-index:2;pointer-events:none;transform:translate(10px,-50%);padding:3px 6px;border-radius:4px;background:var(--background);color:var(--scene-ink);font:11px ui-monospace,monospace;white-space:nowrap;border:1px solid var(--focus)}
+.snap-marker::before {content:"";position:absolute;left:-15px;top:50%;width:9px;height:9px;transform:translateY(-50%);border:2px solid var(--focus);border-radius:50%;background:var(--background)}

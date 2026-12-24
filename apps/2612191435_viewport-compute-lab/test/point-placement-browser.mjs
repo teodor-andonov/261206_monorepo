@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(20000);page.on('dialog',d=>d.accept());
+await page.addInitScript(()=>{window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle('snap-test',{create:true})}});
+const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=async()=>{try{await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor()}catch(e){console.log(await page.getByRole('status').innerText());throw e}};
+const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};const row=n=>page.locator('[data-name="'+n+'"] .entry'),form=page.locator('#command-form'),inspect=page.locator('#inspect'),viewport=page.locator('#viewport'),canvas=viewport.locator('canvas');
+const field=async(label,value,host=form)=>{const input=host.getByLabel(label,{exact:true});await input.fill(String(value));await input.press('Tab')};
+const apply=async()=>{await form.getByRole('button',{name:'Apply',exact:true}).click();await valid()};
+const create=async(name,nums={},refs={})=>{await click(name);for(const [k,v] of Object.entries(nums))await field(k,v);for(const [k,v] of Object.entries(refs))await form.getByLabel(k,{exact:true}).selectOption(v);await apply()};
+const unit=v=>{const n=Math.hypot(...v);return v.map(x=>x/n)},dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const screenPoint=async p=>{const b=await canvas.boundingBox(),camera=await viewport.evaluate(e=>({p:e.dataset.cameraPosition.split(',').map(Number),back:e.dataset.cameraDirection.split(',').map(Number)}));const forward=camera.back.map(n=>-n),right=unit(cross(forward,[0,0,1])),up=unit(cross(right,forward)),delta=p.map((n,i)=>n-camera.p[i]),z=dot(delta,forward),tan=Math.tan(43*Math.PI/360),zoom=Math.min(1,(b.width/b.height)/1.28);return [b.x+b.width/2+dot(delta,right)/z/tan*zoom*b.height/2,b.y+b.height/2-dot(delta,up)/z/tan*zoom*b.height/2]};
+const runSaved=async()=>{const files=await page.evaluate(async()=>{const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle('snap-test'),files={};for await(const item of dir.values())if(item.kind==='file')files[item.name]=await(await item.getFile()).text();return files});const directory=mkdtempSync(join(tmpdir(),'snap-test-'));try{for(const [name,text] of Object.entries(files))writeFileSync(join(directory,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8'});assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout)}finally{rmSync(directory,{recursive:true,force:true})}};
+const near=(a,b)=>a.forEach((x,i)=>assert(Math.abs(x-b[i])<1e-7,JSON.stringify([a,b])));
+try{
+ await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
+ for(const [X,Y,Z] of [[0,0,0],[2,0,2],[0,2,0]])await create('Point',{X,Y,Z});
+ await create('Plane from three points',{}, {Origin:'point1','X point':'point2','Y point':'point3'});
+ await create('Line through points',{}, {Start:'point1',End:'point2'});
+ await row('line1').click();await click('Zoom');await page.waitForTimeout(200);await click('Line through points');await form.getByLabel('Workplane',{exact:true}).selectOption('ref:planeFromPoints1');
+ const [mx,my]=await screenPoint([1,0,1]);await page.mouse.move(mx,my);await page.waitForTimeout(100);assert.match(await viewport.getAttribute('data-snap-reason'),/Segment midpoint.*line1/);await page.mouse.click(mx,my);
+ await form.getByLabel('Axis constraint',{exact:true}).selectOption('U');await field('Placement distance (m)',1);await click('Place distance');await apply();
+ assert.match(await source(),/pointOnCurve\(line1, 0.5\)/);assert.match(await source(),/export const line2 = line\(point4, point5\)/);
+ await create('Vector',{X:1,Y:0,Z:1});await create('Line from vector',{Length:3},{Origin:'point1',Direction:'vector1'});
+ await row('vectorLine1').click();await click('Zoom');const box=await canvas.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,250);await page.waitForTimeout(250);
+ await click('Line through points');await form.getByLabel('Axis constraint',{exact:true}).selectOption('none');await form.getByLabel('Workplane',{exact:true}).selectOption('XY');
+ const [ex,ey]=await screenPoint([3/Math.sqrt(2),0,3/Math.sqrt(2)]);await page.mouse.move(ex,ey);await page.waitForTimeout(120);assert.match(await viewport.getAttribute('data-snap-reason'),/Endpoint.*vectorLine1.*off plane/);await page.mouse.click(ex,ey);
+ await form.getByLabel('Workplane',{exact:true}).selectOption('ref:planeFromPoints1');await form.getByLabel('Associate workplane point',{exact:true}).click();await field('Placement U (m)',1);await field('Placement V (m)',1);await click('Place local point');await apply();
+ assert.match(await source(),/pointOnCurve\(vectorLine1, 1\)/);assert.match(await source(),/pointOnPlane\(planeFromPoints1, 1, 1, 0\)/);
+ await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();const first=await runSaved();near(first.point4.p,[1,0,1]);near(first.point5.p,[1+Math.SQRT1_2,0,1+Math.SQRT1_2]);near(first.point6.p,[3/Math.sqrt(2),0,3/Math.sqrt(2)]);near(first.point7.p,[Math.SQRT1_2,1,Math.SQRT1_2]);
+ await row('point2').click();await field('X',4,inspect);await valid();await click('Save project');await page.getByRole('status').filter({hasText:'Pushed project files'}).waitFor();const changed=await runSaved();near(changed.point4.p,[2,0,1]);near(changed.point5.p,first.point5.p);assert.notDeepEqual(changed.point7.p,first.point7.p);
+ const before=await source(),cam=await viewport.getAttribute('data-cameraPosition');await row('line1').click();await page.keyboard.press('e');await click('Line through points');assert(await row('vectorLine1').isDisabled());await form.getByLabel('Workplane',{exact:true}).selectOption('XZ');await form.getByLabel('Axis constraint',{exact:true}).selectOption('V');await form.getByLabel('Object snaps',{exact:true}).click();await page.keyboard.press('Escape');await page.keyboard.press('Escape');assert(await page.locator('#focus-bar').isVisible());assert.equal(await source(),before);await page.keyboard.press('Escape');
+ console.log('Tilted-plane midpoint and off-plane endpoint at 2 zoom levels, local axis distance fixed vs associative, source/Node update and Edit cancel passed');
+}finally{await browser.close()}
