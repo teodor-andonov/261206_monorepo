@@ -1,5 +1,6 @@
-import type {Files,Evaluation} from './portable-eval.ts';
-import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,type Folder,type Snapshot} from './project-folder.ts';
+import {decodeAssets} from './rhino-browser.ts';
+import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
+import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
 import {starterFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument} from './portable-source.ts';
@@ -79,11 +80,11 @@ const projectHighlight=HighlightStyle.define([
  {tag:[tags.variableName,tags.propertyName,tags.name],color:'var(--foreground)'},
  {tag:[tags.operator,tags.punctuation,tags.bracket],color:'var(--muted-foreground)'}
 ]);
-const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename],extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}})]})});
+const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename] as string,extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}})]})});
 function updateEditor(value:string){syncingEditor=true;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value}});syncingEditor=false}
-const source=()=>files['project.ts'];
+const source=()=>files['project.ts'] as string;
 function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'truncate text-destructive':'truncate text-muted-foreground'}
-function setFiles(next:Files,focus=filename){sourceRevision++;invalidatePreviews();files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename]??'');}
+function setFiles(next:Files,focus=filename){sourceRevision++;invalidatePreviews();files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).filter(k=>typeof files[k]==='string').map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename] as string??'');}
 let references=dataReferences(model.values);
 function current(name:string){return model.values[name]??references.resolve(name)?.value}
 function refForPick(p:Pick){return references.pick(p)?.expression}
@@ -196,7 +197,7 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
 function currentFocusPlan(){return focusTarget?dependencyPlan(focusTarget):undefined}
 function normalPlan(){return !focusTarget&&!draft&&!pickTarget&&selection.name&&!multi.length?dependencyPlan(selection):undefined}
 function dependencyPlan(target:Pick){
- const text=ready?source():lastRun['project.ts'];
+ const text=ready?source():lastRun['project.ts'] as string;
  if(focusCached?.model===model&&focusCached.source===text&&focusCached.name===target.name)return {...focusCached.plan,target};
  const defs=definitions(text);
  const classify=(name:string):FocusRole=>{
@@ -570,14 +571,14 @@ $('#open').onclick=async()=>{
  const submitted=captureSource();busy=true;try{const dir=await choose({mode:'readwrite'});requireCurrent(submitted);status('Opening project folder.');const disk=validateProject(await readFolder(dir));requireCurrent(submitted);await applyFiles(disk,true,submitted);attachFolder(dir,{app:{...files},disk:{...disk}});status('Opened project folder: '+dir.name)}
  catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))status(String(e),true)}finally{busy=false;render()}
 };
-$('#download-file').onclick=()=>download(filename,files[filename]);
+$('#download-file').onclick=()=>download(filename,files[filename] as string);
 async function copyProject(attach:boolean){
  if(busy)return;const choose=folderPicker();if(!choose)return;
  const submitted=captureSource();busy=true;try{const dir=await choose({mode:'readwrite'});requireCurrent(submitted);
   if(!attach&&folder&&(await dir.isSameEntry(folder)||await folder.resolve(dir))){status('Choose a destination outside the currently connected project folder.',true);return}
   status(attach?'Saving project folder…':'Exporting project source…');
   const previous=await readFolder(dir),desired=validateProject(submitted.files);
-  if(Object.keys(desired).some(k=>Object.hasOwn(previous,k)&&previous[k]!==desired[k])&&!confirm('Replace matching project files in '+dir.name+'? Other files are preserved.'))return;
+  if(Object.keys(desired).some(k=>Object.hasOwn(previous,k)&&!sameFile(previous[k],desired[k]))&&!confirm('Replace matching project files in '+dir.name+'? Other files are preserved.'))return;
   const evaluated=await runFiles(desired);requireCurrent(submitted);await writeFolder(dir,desired,previous);
   if(attach){const disk=await readFolder(dir);attachFolder(dir,{app:{...desired},disk});if(submitted.revision===sourceRevision){acceptEvaluation(submitted,evaluated,false,true);status('Saved ordinary project files. Run node run.ts in that folder.')}else status('Saved earlier source snapshot; newer edits remain unsaved. Run or Save again.',true)}
   else status('Exported runnable project source to '+dir.name+' · current folder unchanged');
@@ -594,10 +595,34 @@ async function syncProject(){
   if(direction==='push'){const desired=validateProject(app);const result=await runFiles(desired);requireCurrent(submitted);await writeFolder(dir,desired,disk);baseline={app:{...desired},disk:await readFolder(dir)};if(submitted.revision===sourceRevision){acceptEvaluation(submitted,result,false,true);status('Pushed project files to '+dir.name)}else status('Pushed earlier source snapshot; newer edits remain unsaved. Run or Save again.',true)}
  }catch(e){status('Sync failed: '+String(e),true)}finally{busy=false;render()}
 }
+function chooseRhinoFile():Promise<File|undefined>{
+ return new Promise(resolve=>{const input=el('input');input.type='file';input.accept='.3dm';input.onchange=()=>resolve(input.files?.[0]);input.oncancel=()=>resolve(undefined);input.click()})
+}
+async function referenceRhino(refreshPath?:string){
+ if(busy||!ready||activity)return;
+ const submitted=captureSource(),file=await chooseRhinoFile();if(!file)return;
+ busy=true;status('Reading Rhino 3DM copy...');
+ try{
+ requireCurrent(submitted);
+ const stem=file.name.replace(/\.3dm$/i,'').replace(/[^A-Za-z0-9_-]/g,'_')||'reference';let path=refreshPath??'assets/'+stem+'.3dm';
+ if(!refreshPath)for(let n=2;Object.hasOwn(files,path);n++)path='assets/'+stem+'_'+n+'.3dm';
+ const bytes=new Uint8Array(await file.arrayBuffer()),next={...submitted.files,[path]:bytes};
+ validateProject(next);const asset=(await decodeAssets({[path]:bytes}))[path];
+ let name=selection.name;
+ if(!refreshPath){
+  name=uniqueName(source(),'rhinoReference');
+  const imported=source().includes("from './rhino-reference.ts'")?source():"import {reference3dm} from './rhino-reference.ts';\n"+source();
+  next['project.ts']=changeVisible(appendCommand(imported,name,'reference3dm',[JSON.stringify(path),JSON.stringify(Object.keys(asset.objects))]),[...shownNames(),name]);
+ }
+ await applyFiles(next,false,submitted);selection={name};status(refreshPath?'Refreshed Rhino copy by GUID; missing members remain inspectable':'Referenced '+Object.keys(asset.objects).length+' Rhino objects ('+asset.units+')');viewport.frameAll();
+ }catch(e){status(String(e),true)}finally{busy=false;render()}
+}
+$('#reference-rhino').onclick=()=>void referenceRhino();
+$('#refresh-rhino').onclick=()=>{const path=(memberFor(selection)??current(selection.name))?.properties?.asset;if(typeof path==='string')void referenceRhino(path);else status('Select a Rhino reference to refresh',true)};
 $('#save').onclick=()=>void(folder?syncProject():copyProject(true));
 $('#export').onclick=()=>void copyProject(false);
 window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
-fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename])};
+fileSelect.onchange=()=>{filename=fileSelect.value;updateEditor(files[filename] as string)};
 $<HTMLSelectElement>('#representation').onchange=()=>openRepresentation($<HTMLSelectElement>('#representation').value);$('#run').onclick=()=>void evaluate(false,true);$('#filter').oninput=()=>{commandCursor=0;renderCommands()};$('#explorer-filter').oninput=renderExplorer;$('#undo').onclick=()=>void history(true);$('#redo').onclick=()=>void history(false);
 window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;const editing=!!target?.closest('.cm-editor,textarea,select,[role=dialog],input,[contenteditable=true],button');
  if((e.key===' '||e.key==='Enter')&&draft&&!busy&&!pickTarget&&draft.args.every(Boolean)&&!target?.closest('.cm-editor,textarea,select,[role=dialog],button')&&(e.key==='Enter'||!editing)){e.preventDefault();(document.activeElement as HTMLElement)?.blur();void applyDraft();return}
@@ -607,3 +632,7 @@ $('#focus-mode').onclick=()=>focusTarget?exitFocus():beginFocus();$('#focus-sele
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
 window.addEventListener('testlab:themechange',theme);theme();setFiles(starterFiles);void evaluate(true);
+
+
+
+

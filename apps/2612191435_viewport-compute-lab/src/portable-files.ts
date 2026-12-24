@@ -1,3 +1,5 @@
+import rhinoReference from '../portable-project/rhino-reference.ts?raw';
+import rhinoCodec from '../portable-project/rhino-codec.ts?raw';
 import core from '../portable-project/core.ts?raw';
 import commands from '../portable-project/commands.ts?raw';
 import project from '../portable-project/project.ts?raw';
@@ -5,7 +7,7 @@ import run from '../portable-project/run.ts?raw';
 import pkg from '../portable-project/package.json?raw';
 import readme from '../portable-project/README.md?raw';
 import type {Files} from './portable-eval.ts';
-export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
+export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
 
 
 export function newProjectFiles():Files{
@@ -14,3 +16,4 @@ export function newProjectFiles():Files{
  if(!commandRegistry)throw Error('Missing default command catalogue');
  return {...starterFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry+'\n'};
 }
+

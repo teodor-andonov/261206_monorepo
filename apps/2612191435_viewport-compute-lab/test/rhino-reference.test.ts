@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {synthetic,refreshed,r} from './rhino-fixture.mjs';
+import {decode3dm} from '../portable-project/rhino-codec.ts';
+import {reference3dm,setRhinoAssets} from '../portable-project/rhino-reference.ts';
+import {validateProject,sameFiles,syncDirection} from '../src/project-folder.ts';
+test('Rhino asset bytes, metre conversion, metadata, GUID based refresh',()=>{
+ const f=synthetic(),path='assets/fixture.3dm',original=f.bytes.slice();
+ const asset=decode3dm(r,path,f.bytes),p=asset.objects[f.point];
+ assert.deepEqual(p.geometry[0].points,[[1,2,3]]);assert.equal(p.properties.name,'Fixture point');
+ assert.equal(p.properties.layer,'Synthetic layer');assert.equal(p.properties.material,'Synthetic material');assert.equal((p.properties.userText as any).role,'Fixture point');assert.equal((p.properties.groups as any[])[0].name,'Synthetic group');
+ assert.equal(asset.objects[f.poly].geometry[0].points.length,3);assert.equal(asset.objects[f.curve].geometry[0].points.length,129);
+ assert.equal(asset.objects[f.face].geometry[0].type,'quad');assert(asset.objects[f.box].geometry.length);
+ setRhinoAssets({[path]:asset});const v=reference3dm(path,[f.point,f.poly]);assert.equal(v.members![0].id,f.point);
+ const changed=decode3dm(r,path,refreshed(f));setRhinoAssets({[path]:changed});const refreshedResult=reference3dm(path,[f.point,f.poly]);assert.deepEqual(refreshedResult.members![0].geometry[0].points,[[5,2,3]]);assert.equal(refreshedResult.members![1].kind,'rhino-missing');
+ assert.deepEqual(original,f.bytes);assert.throws(()=>reference3dm('assets/missing.3dm',[]),/Missing/);
+ const wrong=new r.File3dm();wrong.settings().modelUnitSystem=r.UnitSystem.None;assert.throws(()=>decode3dm(r,path,wrong.toByteArray()),/units/);wrong.delete();
+ const files={'project.ts':'export const x=1',[path]:f.bytes},copy=validateProject({'project.ts':'export const x=1',[path]:f.bytes.slice()});
+ assert(sameFiles(files,copy));assert.equal(syncDirection(files,{...copy,[path]:refreshed(f)},{app:files,disk:copy}),'pull');assert.throws(()=>validateProject({'project.ts':'x','../fixture.3dm':f.bytes}));
+});
