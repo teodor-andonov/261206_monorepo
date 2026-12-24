@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {point,line,rail,plane,loft,multiSectionLoft,sample,onLoft,surfaceDefinition,evaluateSurface,surfacePartials,tessellateSurface,definedSurface} from '../portable-project/core.ts';
+import {evaluateSurfaceAt,move,rotate,scale,orient,vector,vectorLine} from '../portable-project/commands.ts';
+const near=(a:number[],b:number[])=>a.forEach((n,i)=>assert(Math.abs(n-b[i])<1e-8,JSON.stringify([a,b])));
+test('ordered loft preserves exact sections, normalized derivatives and transformations',()=>{
+ const a=point(0,0,0),b=point(4,0,0),c=point(0,0,2),d=point(2,1,2),e=point(4,0,2),f=point(0,1,4),g=point(4,1,4);
+ const sections=[line(a,b),rail(c,d,e),line(f,g)],s=multiSectionLoft(sections,[0,.3,1]),def=surfaceDefinition(s);
+ for(const [i,v] of [0,.3,1].entries())for(const u of [0,.17,.5,.8,1])near(onLoft(s,u,v),sample(sections[i],u));
+ assert.match(surfacePartials(def,.5,.3).diagnostics.join(' '),/one-sided.*station/);
+ assert.throws(()=>multiSectionLoft(sections,[0,.8,.4]),/increase/);assert.throws(()=>multiSectionLoft(sections,[0,1]),/count/);
+ const reversed=loft(sections[0],line(g,f));near(onLoft(reversed,0,1),g.p);
+ const xy=plane(a,'XY',4,2),hit=evaluateSurfaceAt(xy,.75,.75);near(hit.point.p,[1,.5,0]);near(hit.normal!.p,[0,0,1]);near(hit.frame!.frame.z,[0,0,1]);
+ const ruled=loft(line(a,b),line(c,e)),q=evaluateSurfaceAt(ruled,.5,.5);near(q.normal!.p,[0,-1,0]);near(sample(vectorLine(q.point,q.normal!,2),1),[2,-2,1]);
+ const singular=evaluateSurfaceAt(loft(line(a,b),line(a,b)),.5,.5);assert.equal(singular.normal,undefined);assert.match(singular.diagnostics.join(' '),/Singular/);
+ const curved=evaluateSurfaceAt(s,.5,.16);const delta=1e-5,raw=evaluateSurface(def,.5+delta,.16),raw2=evaluateSurface(def,.5-delta,.16),du=surfacePartials(def,.5,.16).u!;near(raw.map((x,i)=>(x-raw2[i])/(2*delta)),du);
+ assert(curved.normal);assert(tessellateSurface(def,{uSegments:8,vSegments:3}).length!==tessellateSurface(def).length);near(onLoft(definedSurface(def,{uSegments:5,vSegments:4}),.3,.6),onLoft(s,.3,.6));
+ near(onLoft(move(s,vector(1,2,3)),.3,.6),onLoft(s,.3,.6).map((n,i)=>n+[1,2,3][i]));assert.equal(surfaceDefinition(rotate(s,xy,90)).type,'loft');
+ near(onLoft(scale(s,a,2),.3,.6),onLoft(s,.3,.6).map(n=>n*2));
+ const target=plane(point(0,0,8),'XZ',4,2);near(onLoft(orient(s,xy,target),0,0),[0,0,8]);
+});

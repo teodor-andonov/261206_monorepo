@@ -1,5 +1,5 @@
-import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
-export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
+import {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,mapCurveDefinition,definedCurve,curveDefinition,curveDerivative,curveLength,curveTolerance,normalizedParameter,sample,loft,multiSectionLoft,surfaceDefinition,evaluateSurface,surfacePartials,definedSurface,mapSurfaceDefinition,grid,onLoft,extrudeQuad,add,sub,mul,cross,dot,length,unit,frame,framedPlane,plane,planeFromPoints,intersection,view,page,camera,type V,type Value,type Point,type Curve,type Plane,type Frame,type Loft,type Surface,type SurfaceInput,type Grid,type Cell,type Member,type Primitive,type Quad,type Command,type Port,type Guide,type PageItem,type Camera,memberAt,memberEntries,pathKey,isMemberSelection,selectionEntries,containsPath,type MemberPath,type MemberSelection} from './core.ts';
+export {point,line,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,loft,multiSectionLoft,grid,plane,planeFromPoints,intersection,camera,view,page} from './core.ts';
 
 export type Vector=Value&{kind:'vector';p:V};
 export function vector(x:number,y:number,z:number):Vector{
@@ -27,6 +27,15 @@ export function evaluateCurveFrame(curve:Curve,parameter:number,up:Vector,width:
  if(length(right)<=curveTolerance)return {...hit,frameStatus:'undefined: up is parallel to tangent'};
  const plane=framedPlane(frame(hit.point.p,right,up.p),width,height);
  return {...hit,frame:plane,frameStatus:'Z follows tangent; Y points toward up'}
+}
+export function evaluateSurfaceAt(surface:SurfaceInput,u:number,v:number,width=1,height=1):{point:Point;u:number;v:number;tangentU?:Vector;tangentV?:Vector;normal?:Vector;frame?:Plane;diagnostics:string[]}{
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('Use positive frame dimensions');
+ const def=surfaceDefinition(surface),p=point(...evaluateSurface(def,u,v)),d=surfacePartials(def,u,v),diagnostics=[...d.diagnostics];
+ const tangentU=d.u&&length(d.u)>curveTolerance?vector(...unit(d.u)):undefined,tangentV=d.v&&length(d.v)>curveTolerance?vector(...unit(d.v)):undefined;
+ const n=tangentU&&tangentV?cross(tangentU.p,tangentV.p):undefined,normal=n&&length(n)>curveTolerance?vector(...unit(n)):undefined;
+ if(!normal)diagnostics.push('Singular surface normal: U/V derivatives are missing, zero or parallel');
+ const local=normal&&tangentU&&tangentV?framedPlane(frame(p.p,tangentU.p,tangentV.p),width,height):undefined;
+ return {point:p,u:normalizedParameter(u),v:normalizedParameter(v),...(tangentU?{tangentU}:{}),...(tangentV?{tangentV}:{}),...(normal?{normal}:{}),...(local?{frame:local}:{}),diagnostics}
 }
 export function measureCurveLength(curve:Curve,tolerance=1e-6){return curveLength(curveDefinition(curve),tolerance)}
 export function divideCurve(curve:Curve,segments:number){
@@ -142,6 +151,8 @@ export const geometryCommands:Command[]=[
  {name:'planeFromPoints',icon:'Frame',label:'Plane from three points',category:'Geometry',ports:[ref('Origin','point'),ref('X point','point'),ref('Y point','point'),num('Width',4),num('Height',3)]},
  {name:'plane',icon:'Square',label:'Bounded plane',category:'Geometry',ports:[ref('Origin','point'),{label:'Orientation',kind:'string',default:'XY',options:['XY','XZ','YZ']},num('Width',4),num('Height',3)],handles:[{label:'Move plane origin',mode:'point',argument:0}]},
  {name:'intersection',icon:'Shapes',label:'Intersect bounded planes',category:'Geometry',ports:[ref('First plane','plane'),ref('Second plane','plane')]},
+ {name:'multiSectionLoft',icon:'Layers',label:'Loft through ordered sections',category:'Geometry',ports:[{label:'Ordered sections',kind:'objects',accept:['curve'],default:[]},{label:'V stations (empty = uniform)',kind:'json',default:[]}]},
+ {name:'evaluateSurfaceAt',icon:'Frame',label:'Evaluate surface UV',category:'Geometry',ports:[ref('Surface','surface','plane'),num('U',.5),num('V',.5),num('Frame width',1),num('Frame height',1)]},
  {name:'loft',icon:'Layers',label:'Loft between curves',category:'Geometry',ports:[ref('First curve','curve'),ref('Second curve','curve')]},
  {name:'grid',icon:'Grid2X2',label:'Divide surface by guides',category:'Collections',ports:[ref('Surface','surface'),{label:'Guides',kind:'guides',default:[{id:'left',at:0},{id:'middle',at:.5},{id:'right',at:1}]}]}
 ];
@@ -301,7 +312,7 @@ function scaledProperties(p:Record<string,unknown>|undefined,s:number){
 }
 function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
 function mapMember(v:Member,m:Mapping):Member{
- if(v.kind==='curve')return {...v,...mapValue(v,m)} as Member;
+ if(v.kind==='curve'||v.kind==='surface'||v.kind==='plane')return {...v,...mapValue(v,m)} as Member;
  const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
  if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,corners:cell.corners.map(m.point) as Quad,normal:unit(m.direction(cell.normal))} as Cell}
  return result;
@@ -313,7 +324,7 @@ function mapValue(v:Value,m:Mapping):Value{
  if(v.kind==='vector'){const p=v as Vector;return vector(...m.direction(p.p))}
  if(v.kind==='curve'){const c=v as Curve;return c.definition?{...c,...definedCurve(mapCurveDefinition(c.definition,m.point)),properties:scaledProperties(c.properties,m.scale)} as Curve:{...c,points:c.points.map(m.point),geometry:mapPrimitives(c.geometry,m),properties:scaledProperties(c.properties,m.scale)} as Curve}
  if(v.kind==='plane'){const p=v as Plane;return framedPlane(frame(m.point(p.p),m.direction(p.frame.x),m.direction(p.frame.y)),p.width*m.scale,p.height*m.scale)}
- if(v.kind==='surface'){const s=v as Loft;return loft(mapValue(s.lower,m) as Curve,mapValue(s.upper,m) as Curve)}
+ if(v.kind==='surface'){const s=v as Surface,def=mapSurfaceDefinition(surfaceDefinition(s),m.point,m.direction,m.scale);if(def.type==='loft'){const l=s as Loft,sections=(l.sections??[l.lower,l.upper]).filter(Boolean).map(c=>mapValue(c,m) as Curve);if(sections.length===def.sections.length)return multiSectionLoft(sections,[...def.stations])}return definedSurface(def)}
  const mapped:Value={...v,geometry:mapPrimitives(v.geometry,m),members:v.members?.map(x=>mapMember(x,m)),properties:scaledProperties(v.properties,m.scale)};
  if('corners' in v&&'normal' in v){const c=v as Cell;return {...mapped,corners:c.corners.map(m.point) as Quad,normal:unit(m.direction(c.normal))} as Cell}
  if('surface' in v&&'edges' in v){const g=v as GuideGrid;return {...mapped,surface:mapValue(g.surface,m) as Loft,edges:g.edges.map(e=>({...e,a:m.point(e.a),b:m.point(e.b),normal:unit(m.direction(e.normal))}))} as GuideGrid}

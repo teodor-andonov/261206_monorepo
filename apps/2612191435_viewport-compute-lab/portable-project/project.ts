@@ -1,5 +1,5 @@
 import {memberAt,memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,multiSectionLoft,evaluateSurfaceAt,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -39,6 +39,12 @@ export const frontPlane = plane(topOrigin,"XZ",4,4);
 export const upper = intersection(upperPlane,frontPlane);
 export const lower = rail(A,B,C);
 export const span = line(A,C);
+export const middleA=point(-2,0,1);
+export const middleB=point(0,0.8,1);
+export const middleC=point(2,0,1);
+export const middleSection=rail(middleA,middleB,middleC);
+export const sectionLoft=multiSectionLoft([lower,middleSection,upper],[0,0.4,1]);
+export const sectionHit=evaluateSurfaceAt(sectionLoft,0.5,0.3,0.5,0.5);
 export const skin = loft(lower,upper);
 export const cells = grid(skin,[{"id":"left","at":0},{"id":"middle","at":0.5},{"id":"right","at":1}]);
 export const panels = makePanels(cells,200,{});
@@ -149,7 +155,7 @@ export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assem
 export const display=["P1","P2","P3","P4","sharedLine","brace","ray","segmentVector","openPath","pathChord","cubicExample","splineExample","arcExample","circleExample","reverseArc","curveHit","curveFrame","tangentExample","arcDivisions","fitDivisions","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed"];
 export const groups={
  "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
- "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule","movedCurves","movedLoft","division"],
+ "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","middleA","middleB","middleC","middleSection","sectionLoft","sectionHit","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule","movedCurves","movedLoft","division"],
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels","gradientSkin","gradientCells","gradientPanels"],
  "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","facadeAttractor","facadeDepth","modules","framingParts","pickedFins","ruleFins","cap","assembly","pickedModule","glazedPanels","glazedOnly","facadeSchedule","moduleOffset","copiedModule","measurements","assessment"],
  "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],

@@ -41,7 +41,12 @@ export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition
 export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
-export type Loft = Value & {kind:'surface';lower:Curve;upper:Curve};
+export type SurfaceDefinition=
+ | {readonly type:'plane';readonly frame:Frame;readonly width:number;readonly height:number}
+ | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]};
+export type Surface=Value&{kind:'surface';definition?:SurfaceDefinition};
+export type Loft=Surface&{lower:Curve;upper:Curve;sections?:Curve[]};
+export type SurfaceInput=Surface|Plane;
 export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
@@ -211,11 +216,62 @@ export function intersection(a:Plane,b:Plane):Curve{
  if(!(hi-lo>1e-8))throw Error('No segment in bounded planes');return definedCurve({type:'line',start:add(p,mul(dir,lo)),end:add(p,mul(dir,hi))},'intersection');
 }
 export function sample(c:Curve,t:number):V{return evaluateCurve(curveDefinition(c),t)}
-export const onLoft=(s:Loft,u:number,v:number):V=>mix(sample(s.lower,u),sample(s.upper,u),v);
-export function loft(lower:Curve,upper:Curve):Loft{
- const s:Loft={kind:'surface',lower,upper,geometry:[]};
- s.geometry=Array.from({length:32},(_,i)=>({type:'quad',points:[onLoft(s,i/32,0),onLoft(s,(i+1)/32,0),onLoft(s,(i+1)/32,1),onLoft(s,i/32,1)],opacity:.25}));
- return s;
+export function surfaceDefinition(value:SurfaceInput):SurfaceDefinition{
+ if(value.kind==='plane')return {type:'plane',frame:value.frame,width:value.width,height:value.height};
+ if(value.definition)return value.definition;
+ const legacy=value as Loft;
+ if(!legacy.lower||!legacy.upper)throw Error('Expected a mathematical surface definition');
+ return {type:'loft',sections:[curveDefinition(legacy.lower),curveDefinition(legacy.upper)],stations:[0,1]}
+}
+function loftInterval(def:Extract<SurfaceDefinition,{type:'loft'}>,v:number){
+ const next=def.stations.findIndex(t=>t>v),i=next<0?def.stations.length-2:Math.max(0,next-1);
+ const span=def.stations[i+1]-def.stations[i];return {i,span,t:(v-def.stations[i])/span}
+}
+export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
+ u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='plane')return add(def.frame.origin,add(mul(def.frame.x,(u-.5)*def.width),mul(def.frame.y,(v-.5)*def.height)));
+ const {i,t}=loftInterval(def,v);return mix(evaluateCurve(def.sections[i],u),evaluateCurve(def.sections[i+1],u),t)
+}
+export type SurfacePartials={u?:V;v?:V;diagnostics:string[]};
+export function surfacePartials(def:SurfaceDefinition,u:number,v:number):SurfacePartials{
+ u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='plane')return {u:mul(def.frame.x,def.width),v:mul(def.frame.y,def.height),diagnostics:[]};
+ const {i,t,span}=loftInterval(def,v),a=def.sections[i],b=def.sections[i+1],duA=curveDerivative(a,u),duB=curveDerivative(b,u);
+ const du=t<=1e-9?duA:t>=1-1e-9?duB:duA&&duB?mix(duA,duB,t):undefined;
+ const dv=mul(sub(evaluateCurve(b,u),evaluateCurve(a,u)),1/span),diagnostics:string[]=[];
+ if(!du)diagnostics.push('U tangent undefined at curve corner or seam');
+ if(v===0||v===1)diagnostics.push('V derivative one-sided at boundary');
+ else if(def.stations.slice(1,-1).some(s=>Math.abs(s-v)<=1e-9))diagnostics.push('V derivative one-sided at section station (C0)');
+ if(u===0||u===1)diagnostics.push('U derivative at boundary');
+ return {u:du,v:dv,diagnostics}
+}
+export type SurfacePreviewQuality={uSegments?:number;vSegments?:number};
+export function tessellateSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??1;
+ if(!Number.isInteger(nu)||nu<1||nu>128||!Number.isInteger(nv)||nv<1||nv>64)throw Error('Use U segments 1-128 and V subdivisions 1-64 per station interval');
+ const stations=def.type==='loft'?def.stations:[0,1],out:Primitive[]=[];
+ for(let k=1;k<stations.length;k++)for(let j=0;j<nv;j++){
+  const v0=stations[k-1]+(stations[k]-stations[k-1])*j/nv,v1=stations[k-1]+(stations[k]-stations[k-1])*(j+1)/nv;
+  for(let i=0;i<nu;i++)out.push({type:'quad',points:[evaluateSurface(def,i/nu,v0),evaluateSurface(def,(i+1)/nu,v0),evaluateSurface(def,(i+1)/nu,v1),evaluateSurface(def,i/nu,v1)],opacity:.25})
+ }
+ return out
+}
+export function definedSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Surface{
+ return {kind:'surface',definition:def,geometry:tessellateSurface(def,quality),properties:{method:def.type,...(def.type==='loft'?{stations:[...def.stations],continuity:'piecewise linear in V (C0)'}:{})}}
+}
+export const onLoft=(s:SurfaceInput,u:number,v:number):V=>evaluateSurface(surfaceDefinition(s),u,v);
+export function multiSectionLoft(sections:Curve[],stations:number[]=[]):Loft{
+ if(!Array.isArray(sections)||sections.length<2||sections.length>64)throw Error('Loft needs 2-64 ordered curves');
+ if(!Array.isArray(stations))throw Error('Stations must be an ordered array');
+ const v=stations.length?stations.map(normalizedParameter):sections.map((_,i)=>i/(sections.length-1));
+ if(v.length!==sections.length||v[0]!==0||v.at(-1)!==1||v.some((x,i)=>i>0&&x-v[i-1]<=1e-9))throw Error('Stations must match section count, increase from 0 to 1');
+ const def:SurfaceDefinition={type:'loft',sections:sections.map(curveDefinition),stations:v};
+ return {...definedSurface(def),lower:sections[0],upper:sections.at(-1)!,sections:[...sections]}
+}
+export function loft(lower:Curve,upper:Curve):Loft{return multiSectionLoft([lower,upper])}
+export function mapSurfaceDefinition(def:SurfaceDefinition,mapPoint:(p:V)=>V,mapDirection:(p:V)=>V,scale:number):SurfaceDefinition{
+ if(def.type==='plane')return {...def,frame:frame(mapPoint(def.frame.origin),mapDirection(def.frame.x),mapDirection(def.frame.y)),width:def.width*scale,height:def.height*scale};
+ return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]}
 }
 export function grid(surface:Loft,guides:Guide[]):Grid{
  if(guides.length<2||guides.length>100||new Set(guides.map(g=>g.id)).size!==guides.length||guides.some((g,i)=>!g.id||/[\/]/.test(g.id)||!Number.isFinite(g.at)||g.at<0||g.at>1||(i>0&&g.at<=guides[i-1].at)))throw Error('Guides must have unique IDs and increasing positions in [0,1]');
