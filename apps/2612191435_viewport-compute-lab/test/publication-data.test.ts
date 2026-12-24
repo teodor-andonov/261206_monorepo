@@ -12,7 +12,7 @@ test('named exact occurrence and partial provenance, independent coincident obje
  const find=(n:string)=>{const found=json.objects.find(o=>o.address.binding===n);assert(found&&'properties' in found);return found};
  assert.equal(find('panels').properties?.depthMm,model.values.panels.members![0].properties.depthMm);assert.deepEqual(find('movedCurves').address.path,['0']);
  assert(find('P1').sharedPrimitiveOccurrences?.some(a=>a.binding==='aliasPoint'));assert(!find('P1').sharedPrimitiveOccurrences?.some(a=>a.binding==='independentPoint'));assert(find('opaquePoint').partial);
- assert(json.sourceDependencies.some((d:any)=>d.binding==='cells'));assert.equal(json.tables.find(t=>t.name==='baySchedule')!.rowAddresses?.[0].expression,'bay.wall');
+ assert(json.sourceDependencies.some((d:any)=>d.binding==='cells'));assert.equal(json.tables.find(t=>t.name==='baySchedule')!.rowAddresses?.[0].expression,'finishedBay');
  const csv=scheduleCsv(model,'specialTable');assert.match(csv,/"row,1","row,1","quote "" and newline\nline",0,false/);
  const artifacts=await publishData(model,fixture,request);assert.deepEqual(artifacts.map(a=>a.name),['study.json','study-specialTable.csv','study-baySchedule.csv']);
  assert.notEqual((await revision(fixture)).sha256,(await revision(files)).sha256);

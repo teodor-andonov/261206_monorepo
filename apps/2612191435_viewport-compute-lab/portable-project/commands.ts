@@ -444,7 +444,10 @@ export const adaptiveCommands:Command[]=[
 // Architectural examples are ordinary project recipes. No global registry or mutation.
 type Level=Value&{kind:'level';name:string;elevation:number};
 type WallType=Value&{kind:'wallType';name:string;thickness:number};
-type WallHost=Value&{kind:'wallHost';name:string;baseline:Curve;base:Level;top:Level;wallType:WallType;frame:Frame;length:number;height:number};
+type Wall=Value&{kind:'wall';name:string;baseline:Curve;base:Level;top:Level;wallType:WallType;frame:Frame;length:number;height:number;cuts?:CutData[]};
+type OpeningType=Value&{kind:'openingType';name:string;fill:'door'|'window'|'void';width:number;height:number};
+type PlacedOpening=Value&{kind:'door'|'window'|'opening';mark:string;placement:Plane;openingType:OpeningType};
+type CutData={mark:string;host:string;type:string;fill:OpeningType['fill'];stationM:number;sillM:number;widthM:number;heightM:number;openingVolumeM3:number};
 const named=(value:string,label:string)=>{if(typeof value!=='string'||!value.trim())throw Error(label+' must have a name');return value.trim()};
 const dimension=(value:number,label:string)=>{if(!Number.isFinite(value)||value<=curveTolerance)throw Error(label+' must be positive');return value};
 export function level(name:string,elevation:number):Level{
@@ -455,65 +458,85 @@ export function wallType(name:string,thickness:number):WallType{
  const label=named(name,'Wall type');dimension(thickness,'Wall thickness');
  return {kind:'wallType',name:label,thickness,properties:{name:label,thicknessM:thickness}};
 }
-export function wallHost(name:string,baseline:Curve,base:Level,top:Level,type:WallType):WallHost{
- const label=named(name,'Host'),def=curveDefinition(baseline);
- if(def.type!=='line')throw Error('Wall host requires an exact straight baseline');
- const delta=sub(def.end,def.start);
- if(Math.abs(delta[2])>curveTolerance)throw Error('Wall baseline must be horizontal');
- const lengthM=dimension(Math.hypot(delta[0],delta[1]),'Wall axis length');
- const height=dimension(top.elevation-base.elevation,'Wall height (top minus base)');
- dimension(type.thickness,'Wall thickness');
- const x:V=[delta[0]/lengthM,delta[1]/lengthM,0],z:V=[0,0,1],y=cross(z,x),origin:V=[def.start[0],def.start[1],base.elevation];
- return {kind:'wallHost',name:label,baseline,base,top,wallType:type,frame:{origin,x,y,z},length:lengthM,height,
-  properties:{name:label,type:type.name,base:base.name,top:top.name,baseM:base.elevation,topM:top.elevation,lengthM,heightM:height,thicknessM:type.thickness,station:'metres from baseline start',axisX:x,normalY:y,origin,units:'m'}};
-}
-const wallPoint=(host:WallHost,station:number,lateral:number,height:number):V=>add(host.frame.origin,add(mul(host.frame.x,station),add(mul(host.frame.y,lateral),mul(host.frame.z,height))));
-function wallPrism(host:WallHost,s0:number,s1:number,h0:number,h1:number,l0:number,l1:number):{geometry:Primitive[];volumeM3:number}{
-
+// Local wall coordinates: X along baseline, Y across thickness, Z up.
+const wallPoint=(host:{frame:Frame},station:number,lateral:number,height:number):V=>add(host.frame.origin,add(mul(host.frame.x,station),add(mul(host.frame.y,lateral),mul(host.frame.z,height))));
+function wallPrism(host:{frame:Frame},s0:number,s1:number,h0:number,h1:number,l0:number,l1:number):{geometry:Primitive[];volumeM3:number}{
  const a=wallPoint(host,s0,l0,h0),b=wallPoint(host,s1,l0,h0),c=wallPoint(host,s1,l0,h1),d=wallPoint(host,s0,l0,h1);
  const e=wallPoint(host,s0,l1,h0),f=wallPoint(host,s1,l1,h0),g=wallPoint(host,s1,l1,h1),k=wallPoint(host,s0,l1,h1);
- // An exact rectangular extrusion has only six planar faces; no curve tessellation stripes.
  return {geometry:[[a,b,c,d],[f,e,k,g],[e,a,d,k],[b,f,g,c],[a,e,f,b],[d,c,g,k]].map(points=>({type:'quad',points})),volumeM3:(s1-s0)*(h1-h0)*(l1-l0)};
-
 }
-export function wallBody(host:WallHost):Value{
- const thickness=host.wallType.thickness,body=wallPrism(host,0,host.length,0,host.height,-thickness/2,thickness/2);
- return {kind:'wall',geometry:body.geometry,properties:{host:host.name,type:host.wallType.name,lengthM:host.length,heightM:host.height,thicknessM:thickness,grossVolumeM3:host.length*host.height*thickness,openingVolumeM3:0,netVolumeM3:host.length*host.height*thickness,method:'closed planar extrusion'}};
+export function wall(name:string,baseline:Curve,base:Level,top:Level,type:WallType):Wall{
+ const label=named(name,'Wall'),def=curveDefinition(baseline);
+ if(def.type!=='line')throw Error('Wall requires an exact straight baseline');
+ const delta=sub(def.end,def.start);
+ if(Math.abs(delta[2])>curveTolerance)throw Error('Wall baseline must be horizontal');
+ const lengthM=dimension(Math.hypot(delta[0],delta[1]),'Wall axis length'),height=dimension(top.elevation-base.elevation,'Wall height (top minus base)'),thickness=dimension(type.thickness,'Wall thickness');
+ const x:V=[delta[0]/lengthM,delta[1]/lengthM,0],z:V=[0,0,1],y=cross(z,x),origin:V=[def.start[0],def.start[1],base.elevation],f={origin,x,y,z};
+ const body=wallPrism({frame:f},0,lengthM,0,height,-thickness/2,thickness/2);
+ return {kind:'wall',name:label,baseline,base,top,wallType:type,frame:f,length:lengthM,height,geometry:body.geometry,
+  properties:{name:label,host:label,type:type.name,base:base.name,top:top.name,baseM:base.elevation,topM:top.elevation,lengthM,heightM:height,thicknessM:thickness,grossVolumeM3:body.volumeM3,openingVolumeM3:0,netVolumeM3:body.volumeM3,station:'metres from baseline start',axisX:x,normalY:y,origin,units:'m',method:'closed planar extrusion'}};
 }
-export const architecturalCommands:Command[]=[
- {name:'level',label:'Level',category:'Architecture',icon:'Minus',ports:[str('Name','Level'),num('Elevation (m)',0)]},
- {name:'wallType',label:'Wall type',category:'Architecture',icon:'Box',ports:[str('Name','Wall 200'),num('Thickness (m)',.2)]},
- {name:'wallHost',label:'Straight wall host',category:'Architecture',icon:'PanelTop',ports:[str('Name','Bay'),ref('Baseline','curve'),ref('Base level','level'),ref('Top level','level'),ref('Type','wallType')]},
- {name:'wallBody',label:'Wall body',category:'Architecture',icon:'Box',ports:[ref('Host','wallHost')]}
-];
-
-type OpeningType=Value&{kind:'openingType';name:string;fill:'door'|'window'|'void';width:number;height:number};
-type OpeningRequest=Value&{kind:'openingRequest';mark:string;host:WallHost;openingType:OpeningType;station:number;sill:number};
-export function openingType(name:string,fill:'door'|'window'|'void',width:number,height:number):OpeningType{
+// Opening plane X is local width, Y is local height, Z is normal. Origin is centre of sill.
+export function wallPlane(host:Wall,station:number,sill:number):Plane{
+ if(host.kind!=='wall'||!host.frame)throw Error('Choose a wall with a placement frame');
+ if(![station,sill].every(Number.isFinite))throw Error('Station and sill must be finite metres');
+ const p=framedPlane(frame(wallPoint(host,station,0,sill),host.frame.x,host.frame.z),.6,.6);
+ return {...p,properties:{...p.properties,stationM:station,sillM:sill,orientation:'X along wall, Y up',units:'m'}};
+}
+export function openingType(name:string,fill:OpeningType['fill'],width:number,height:number):OpeningType{
  const label=named(name,'Opening type');if(!['door','window','void'].includes(fill))throw Error('Opening fill must be door, window or void');
  dimension(width,'Opening width');dimension(height,'Opening height');
  return {kind:'openingType',name:label,fill,width,height,properties:{name:label,fill,widthM:width,heightM:height}};
 }
-export function openingRequest(mark:string,host:WallHost,type:OpeningType,station:number,sill:number):OpeningRequest{
- const label=named(mark,'Opening mark');
- if(!Number.isFinite(station)||!Number.isFinite(sill))throw Error(label+': station and sill must be finite');
- return {kind:'openingRequest',mark:label,host,openingType:type,station,sill,properties:{mark:label,host:host.name,type:type.name,fill:type.fill,stationM:station,sillM:sill,widthM:type.width,heightM:type.height}};
+function validPlacement(p:Plane):Frame{
+ const f=p?.frame,tol=curveTolerance*10;
+ if(p?.kind!=='plane'||!f||![f.origin,f.x,f.y,f.z].every(finiteV)||[f.x,f.y,f.z].some(v=>Math.abs(length(v)-1)>tol)||
+  Math.abs(dot(f.x,f.y))>tol||length(sub(cross(f.x,f.y),f.z))>tol)throw Error('Opening needs a valid orthonormal placement plane');
+ return f;
 }
-type Cut={request:OpeningRequest;x0:number;x1:number;z0:number;z1:number};
-function checkedCuts(host:WallHost,requests:OpeningRequest[]):Cut[]{
- const seen=new Set<string>(),cuts:Cut[]=[];
- for(const r of requests){
-  if(r.host!==host)throw Error(r.mark+': opening refers to a different host');
-  if(seen.has(r.mark))throw Error(r.mark+': duplicate opening mark');seen.add(r.mark);
-  const {width,height}=r.openingType,x0=r.station-width/2,x1=r.station+width/2,z0=r.sill,z1=r.sill+height;
-  if(x0<0||x1>host.length||z0<0||z1>host.height)throw Error(r.mark+': opening outside host bounds');
-  const c={request:r,x0,x1,z0,z1};
-  for(const p of cuts)if(Math.min(p.x1,c.x1)>Math.max(p.x0,c.x0)&&Math.min(p.z1,c.z1)>Math.max(p.z0,c.z0))throw Error(r.mark+': overlaps '+p.request.mark);
+function placedOpening(mark:string,placement:Plane,type:OpeningType,fill:OpeningType['fill'],properties:Record<string,unknown>={}):PlacedOpening{
+ const label=named(mark,'Opening mark');
+ if(!properties||typeof properties!=='object'||Array.isArray(properties))throw Error(label+': expected named opening properties');
+ if(type?.kind!=='openingType'||type.fill!==fill)throw Error(label+': choose a '+fill+' opening type');
+ const width=dimension(type.width,'Opening width'),height=dimension(type.height,'Opening height'),f=validPlacement(placement);
+ // Independent fill has its own 70 mm depth, not a wall-dependent mesh.
+ const local={frame:{origin:f.origin,x:f.x,y:mul(f.z,-1),z:f.y}},halfDepth=.035,margin=Math.min(.055,width/5,height/5),left=-width/2,right=width/2,geometry:Primitive[]=[];
+ if(fill==='void'){
+  const ps=[wallPoint(local,left,0,0),wallPoint(local,right,0,0),wallPoint(local,right,0,height),wallPoint(local,left,0,height)];
+  geometry.push(...ps.map((p,i):Primitive=>({type:'line',points:[p,ps[(i+1)%4]],color:0x92a4bd})));
+ }else{
+  const bar=(x0:number,x1:number,z0:number,z1:number,color:number,opacity=1)=>{geometry.push(...wallPrism(local,x0,x1,z0,z1,-halfDepth,halfDepth).geometry.map(p=>({...p,color,opacity})))};
+  bar(left,left+margin,0,height,0x57646d);bar(right-margin,right,0,height,0x57646d);
+  bar(left+margin,right-margin,height-margin,height,0x57646d);
+  if(fill==='window')bar(left+margin,right-margin,0,margin,0x57646d);
+  bar(left+margin,right-margin,fill==='window'?margin:0,height-margin,fill==='window'?0x87bbd8:0x967759,fill==='window'?.45:1);
+ }
+ const placementProps=placement.properties??{};
+ return {kind:fill==='void'?'opening':fill,mark:label,placement,openingType:type,geometry,properties:{...properties,mark:label,type:type.name,fill,widthM:width,heightM:height,origin:f.origin,widthDirection:f.x,heightDirection:f.y,...(typeof placementProps.stationM==='number'?{stationM:placementProps.stationM,sillM:placementProps.sillM}:{}),units:'m'}};
+}
+export function door(mark:string,placement:Plane,type:OpeningType,properties:Record<string,unknown>={}){return placedOpening(mark,placement,type,'door',properties)}
+export function window(mark:string,placement:Plane,type:OpeningType,properties:Record<string,unknown>={}){return placedOpening(mark,placement,type,'window',properties)}
+export function opening(mark:string,placement:Plane,type:OpeningType,properties:Record<string,unknown>={}){return placedOpening(mark,placement,type,'void',properties)}
+type Cut={data:CutData;x0:number;x1:number;z0:number;z1:number};
+function checkedCuts(host:Wall,openings:PlacedOpening[]):Cut[]{
+ if(host.kind!=='wall'||!host.frame||host.cuts)throw Error('Cut openings requires the original uncut wall');
+ if(!Array.isArray(openings))throw Error('Choose an ordered list of opening results');
+ const seen=new Set<string>(),cuts:Cut[]=[],tol=curveTolerance*10;
+ for(const o of openings){
+  if(!['door','window','opening'].includes(o?.kind)||!o.openingType)throw Error('Choose independent door, window or opening results');
+  if(seen.has(o.mark))throw Error(o.mark+': duplicate opening mark');seen.add(o.mark);
+  const f=validPlacement(o.placement),delta=sub(f.origin,host.frame.origin),station=dot(delta,host.frame.x),sill=dot(delta,host.frame.z);
+  if(Math.abs(dot(delta,host.frame.y))>tol||Math.min(length(sub(f.x,host.frame.x)),length(add(f.x,host.frame.x)))>tol||length(sub(f.y,host.frame.z))>tol)throw Error(o.mark+': opening plane must be on the wall centre plane, width along the baseline and height upright (normal perpendicular to wall face)');
+  const {width,height}=o.openingType;
+  const x0=station-width/2,x1=station+width/2,z0=sill,z1=sill+height;
+  if(x0< -tol||x1>host.length+tol||z0< -tol||z1>host.height+tol)throw Error(o.mark+': opening outside wall bounds');
+  const c={data:{mark:o.mark,host:host.name,type:o.openingType.name,fill:o.openingType.fill,stationM:station,sillM:sill,widthM:width,heightM:height,openingVolumeM3:width*height*host.wallType.thickness},x0:Math.max(0,x0),x1:Math.min(host.length,x1),z0:Math.max(0,z0),z1:Math.min(host.height,z1)};
+  for(const p of cuts)if(Math.min(p.x1,c.x1)>Math.max(p.x0,c.x0)&&Math.min(p.z1,c.z1)>Math.max(p.z0,c.z0))throw Error(o.mark+': overlaps '+p.data.mark);
   cuts.push(c);
  }
  return cuts;
 }
-function partitionWall(host:WallHost,cuts:Cut[]):Primitive[]{
+function partitionWall(host:Wall,cuts:Cut[]):Primitive[]{
  const xs=[...new Set([0,host.length,...cuts.flatMap(c=>[c.x0,c.x1])])].sort((a,b)=>a-b),zs=[...new Set([0,host.height,...cuts.flatMap(c=>[c.z0,c.z1])])].sort((a,b)=>a-b);
  const occupied=(i:number,j:number)=>i>=0&&j>=0&&i<xs.length-1&&j<zs.length-1&&!cuts.some(c=>(xs[i]+xs[i+1])/2>c.x0&&(xs[i]+xs[i+1])/2<c.x1&&(zs[j]+zs[j+1])/2>c.z0&&(zs[j]+zs[j+1])/2<c.z1);
  const h=host.wallType.thickness/2,geometry:Primitive[]=[];
@@ -529,50 +552,35 @@ function partitionWall(host:WallHost,cuts:Cut[]):Primitive[]{
  }
  return geometry;
 }
-function openingOutline(host:WallHost,c:Cut):Primitive[]{
- const points=[wallPoint(host,c.x0,0,c.z0),wallPoint(host,c.x1,0,c.z0),wallPoint(host,c.x1,0,c.z1),wallPoint(host,c.x0,0,c.z1)];
- return points.map((p,i)=>({type:'line',points:[p,points[(i+1)%4]],color:0x92a4bd}));
-}
-function openingProps(host:WallHost,c:Cut){
- const r=c.request,t=r.openingType;
- return {mark:r.mark,host:host.name,type:t.name,fill:t.fill,stationM:r.station,sillM:r.sill,widthM:t.width,heightM:t.height,openingVolumeM3:t.width*t.height*host.wallType.thickness};
-}
-function openingFill(host:WallHost,c:Cut):Value{
- const r=c.request,t=r.openingType,margin=Math.min(.055,t.width/5,t.height/5),halfDepth=Math.min(.035,host.wallType.thickness/2);
- const geometry:Primitive[]=[];
- const bar=(x0:number,x1:number,z0:number,z1:number,color:number,opacity=1)=>{geometry.push(...wallPrism(host,x0,x1,z0,z1,-halfDepth,halfDepth).geometry.map(p=>({...p,color,opacity})))};
- bar(c.x0,c.x0+margin,c.z0,c.z1,0x57646d);bar(c.x1-margin,c.x1,c.z0,c.z1,0x57646d);
- bar(c.x0+margin,c.x1-margin,c.z1-margin,c.z1,0x57646d);
- if(t.fill==='window')bar(c.x0+margin,c.x1-margin,c.z0,c.z0+margin,0x57646d);
- bar(c.x0+margin,c.x1-margin,c.z0+(t.fill==='window'?margin:0),c.z1-margin,t.fill==='window'?0x87bbd8:0x967759,t.fill==='window'?.45:1);
- return {kind:t.fill,geometry,properties:openingProps(host,c)};
-}
-export function resolveWall(host:WallHost,requests:OpeningRequest[]):{wall:Value;openings:Record<string,Value>;fills:Record<string,Value>}{
- const cuts=checkedCuts(host,requests),gross=host.length*host.height*host.wallType.thickness;
- const openingVolume=cuts.reduce((sum,c)=>sum+Number(openingProps(host,c).openingVolumeM3),0);
- return {wall:{kind:'wall',geometry:partitionWall(host,cuts),properties:{host:host.name,type:host.wallType.name,lengthM:host.length,heightM:host.height,thicknessM:host.wallType.thickness,grossVolumeM3:gross,openingVolumeM3:openingVolume,netVolumeM3:gross-openingVolume,method:'rectangular partition with void boundary faces'}},
-  openings:Object.fromEntries(cuts.map(c=>[c.request.mark,{kind:'opening',geometry:openingOutline(host,c),properties:openingProps(host,c)}])),
-  fills:Object.fromEntries(cuts.filter(c=>c.request.openingType.fill!=='void').map(c=>[c.request.mark,openingFill(host,c)]))};
-}
-architecturalCommands.push(
- {name:'openingType',label:'Opening type',category:'Architecture',icon:'DoorOpen',ports:[str('Name','Window 1200'),str('Fill','window',['door','window','void']),num('Width (m)',1.2),num('Height (m)',1.2)]},
- {name:'openingRequest',label:'Hosted opening request',category:'Architecture',icon:'PanelTop',ports:[str('Mark','W-01'),ref('Host','wallHost'),ref('Type','openingType'),num('Station (m)',3),num('Sill (m)',.9)]},
- {name:'resolveWall',label:'Resolve wall openings',category:'Architecture',icon:'LayoutGrid',ports:[ref('Host','wallHost'),{label:'Opening requests',kind:'objects',accept:['openingRequest'],default:[],ordered:true,minItems:0}]}
-);
 
-type ResolvedWall=ReturnType<typeof resolveWall>;
-export function buildingSchedule(resolved:ResolvedWall,binding:string):Value{
- const name=named(binding,'Resolved wall binding');
- if(resolved.wall?.kind!=='wall'||!resolved.openings||!resolved.fills)throw Error('Schedule requires a resolved wall');
- const wall=resolved.wall.properties!,rows:Record<string,unknown>[]=[{mark:'Wall',host:wall.host,type:wall.type,widthM:wall.lengthM,heightM:wall.heightM,quantity:1,grossM3:wall.grossVolumeM3,openingM3:wall.openingVolumeM3,netM3:wall.netVolumeM3}];
- const rowAddresses=[name+'.wall'];
- for(const [mark,opening] of Object.entries(resolved.openings)){
-  const p=opening.properties!,fill=resolved.fills[mark];
-  rows.push({mark,host:p.host,type:p.type,widthM:p.widthM,heightM:p.heightM,quantity:1,openingM3:p.openingVolumeM3});
-  rowAddresses.push(name+(fill?'.fills':'.openings')+'['+JSON.stringify(mark)+']');
- }
- return {kind:'table',properties:{count:rows.length,openingCount:rows.length-1,fillCount:Object.keys(resolved.fills).length,grossVolumeM3:wall.grossVolumeM3,openingVolumeM3:wall.openingVolumeM3,netVolumeM3:wall.netVolumeM3,rows,rowAddresses}};
+// Only the wall is returned. Independent door/window geometry remains at its own source addresses.
+export function cutOpenings(host:Wall,openings:PlacedOpening[]):Wall{
+ const cuts=checkedCuts(host,openings),gross=host.length*host.height*host.wallType.thickness,openingVolume=cuts.reduce((sum,c)=>sum+c.data.openingVolumeM3,0);
+ return {...host,geometry:partitionWall(host,cuts),cuts:cuts.map(c=>c.data),
+  properties:{...host.properties,grossVolumeM3:gross,openingVolumeM3:openingVolume,netVolumeM3:gross-openingVolume,openingCount:cuts.length,openingMarks:cuts.map(c=>c.data.mark),method:'rectangular partition with void boundary faces'}};
 }
-architecturalCommands.push(
- {name:'buildingSchedule',label:'Building schedule',category:'Architecture',icon:'Table',ports:[ref('Resolved wall','record'),str('Source binding','bay')]}
-);
+export function buildingSchedule(resolved:Wall,binding:string,openingAddresses:Record<string,string>):Value{
+ const name=named(binding,'Finished wall binding');
+ if(resolved.kind!=='wall'||!resolved.cuts)throw Error('Schedule requires a finished wall');
+ const wall=resolved.properties!,rows:Record<string,unknown>[]=[{mark:'Wall',host:wall.host,type:wall.type,widthM:wall.lengthM,heightM:wall.heightM,quantity:1,grossM3:wall.grossVolumeM3,openingM3:wall.openingVolumeM3,netM3:wall.netVolumeM3}],rowAddresses=[name];
+ if(!openingAddresses||Array.isArray(openingAddresses)||Object.keys(openingAddresses).length!==resolved.cuts.length)throw Error('Provide one source address for each opening mark');
+ for(const p of resolved.cuts){
+  const address=named(openingAddresses[p.mark],p.mark+' source address');
+  rows.push({mark:p.mark,host:p.host,type:p.type,widthM:p.widthM,heightM:p.heightM,quantity:1,openingM3:p.openingVolumeM3});rowAddresses.push(address);
+ }
+ if(new Set(rowAddresses).size!==rowAddresses.length)throw Error('Schedule needs distinct source addresses');
+ return {kind:'table',properties:{count:rows.length,openingCount:resolved.cuts.length,fillCount:resolved.cuts.filter(c=>c.fill!=='void').length,grossVolumeM3:wall.grossVolumeM3,openingVolumeM3:wall.openingVolumeM3,netVolumeM3:wall.netVolumeM3,rows,rowAddresses}};
+}
+const openingPorts=(mark:string):Port[]=>[str('Mark',mark),ref('Placement plane','plane'),ref('Type','openingType'),{label:'Properties',kind:'json',default:{}}];
+export const architecturalCommands:Command[]=[
+ {name:'level',label:'Level',category:'Architecture',icon:'Minus',ports:[str('Name','Level'),num('Elevation (m)',0)]},
+ {name:'wallType',label:'Wall type',category:'Architecture',icon:'Box',ports:[str('Name','Wall 200'),num('Thickness (m)',.2)]},
+ {name:'openingType',label:'Opening type',category:'Architecture',icon:'DoorOpen',ports:[str('Name','Window 1200'),str('Fill','window',['door','window','void']),num('Width (m)',1.2),num('Height (m)',1.2)]},
+ {name:'wall',label:'Wall',category:'Architecture',icon:'PanelTop',ports:[str('Name','Bay'),ref('Baseline','curve'),ref('Base level','level'),ref('Top level','level'),ref('Type','wallType')],inputHandles:{argument:1,value:'baseline',modes:['point']}},
+ {name:'wallPlane',label:'Wall placement plane',category:'Architecture',icon:'Frame',ports:[ref('Wall','wall'),num('Station (m)',1),num('Sill (m)',0)],handles:[{label:'Move station',argument:1,mode:'frameOffsetX'},{label:'Move sill',argument:2,mode:'frameOffsetY'}]},
+ {name:'door',label:'Door',category:'Architecture',icon:'DoorOpen',ports:openingPorts('D-01'),inputHandles:{argument:1,value:'placement',modes:['point','frameOffsetX','frameOffsetY']}},
+ {name:'window',label:'Window',category:'Architecture',icon:'PanelTop',ports:openingPorts('W-01'),inputHandles:{argument:1,value:'placement',modes:['point','frameOffsetX','frameOffsetY']}},
+ {name:'opening',label:'Void opening',category:'Architecture',icon:'Square',ports:openingPorts('V-01'),inputHandles:{argument:1,value:'placement',modes:['point','frameOffsetX','frameOffsetY']}},
+ {name:'cutOpenings',label:'Cut wall openings',category:'Architecture',icon:'LayoutGrid',ports:[ref('Wall','wall'),{label:'Openings',kind:'objects',accept:['door','window','opening'],default:[],ordered:true,minItems:0}],replaceDisplayArgument:0},
+ {name:'buildingSchedule',label:'Building schedule',category:'Architecture',icon:'Table',ports:[ref('Finished wall','wall'),str('Source binding','finishedBay'),{label:'Opening addresses by mark',kind:'json',default:{}}]}
+];

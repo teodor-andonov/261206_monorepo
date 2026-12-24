@@ -23,8 +23,10 @@ test('recipe and descriptors are independent and project code can add functions'
 
 
 import {definitions,editArgument,appendCommand} from '../src/portable-source.ts';
+// The compact demo inlines placement planes; void openings are covered without adding demo rows.
+const commandExamples={...files,'project.ts':files['project.ts']+'\nexport const samplePlane=wallPlane(bay,2,0);\nexport const voidType=openingType("Void","void",.5,.5);\nexport const sampleVoid=opening("V-01",samplePlane,voidType);\n'};
 test('every declared command has an executable spatial example; no hardcoded operation table',()=>{
- const model=evaluate(files),defs=[...definitions(files['project.ts']).values()];
+ const model=evaluate(commandExamples),defs=[...definitions(commandExamples['project.ts']).values()];
  for(const c of model.commands){const example=defs.find(d=>d.command===c.name);assert(example,c.name);assert(model.values[example!.name],c.name)}
  assert(model.values.assembly.members!.some(m=>m.kind==='fin'&&m.geometry.length));
  assert(model.values.assembly.members!.some(m=>m.kind==='mullion'));
@@ -35,10 +37,10 @@ test('every declared command has an executable spatial example; no hardcoded ope
  assert.notDeepEqual(moved.values.analysis.properties!.rows,model.values.analysis.properties!.rows);
 });
 test('every command can append a fresh invocation with example inputs',()=>{
- const model=evaluate(files),defs=[...definitions(files['project.ts']).values()];
+ const model=evaluate(commandExamples),defs=[...definitions(commandExamples['project.ts']).values()];
  for(const c of model.commands){
   const d=defs.find(d=>d.command===c.name)!;
-  const code=appendCommand(files['project.ts'],'testCommand',c.name,d.args.map(a=>a.text));
+  const code=appendCommand(commandExamples['project.ts'],'testCommand',c.name,d.args.map(a=>a.text));
   assert(evaluate({...files,'project.ts':code}).values.testCommand,c.name)
  }
 });

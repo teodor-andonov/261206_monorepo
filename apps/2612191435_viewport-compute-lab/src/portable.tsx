@@ -8,10 +8,10 @@ import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
 import {starterProjectFiles,newProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
-import {definitions,replaceSpan,editArgument,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
+import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
 import {renderPage,AddressedTable} from './ui/page-view';
-import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem} from '../portable-project/core.ts';
+import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem,type HandleMode} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
 import {EditorState,StateEffect,StateField} from '@codemirror/state';
 import {EditorView,lineNumbers,highlightActiveLine,Decoration,keymap,type DecorationSet} from '@codemirror/view';
@@ -51,7 +51,7 @@ const workspacePanels=mountWorkspace(root,v=>{visibleOnly=v;renderExplorer()},ac
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
 type Draft={descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
-type PickTarget={port:Port;index:number;edit?:string};
+type PickTarget={port:Port;index:number;edit?:string;path?:number[]};
 let representation='';
 let focusTarget:Pick|undefined,editContext=defaultEditContext(),suppressed=new Set<string>(),focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
 let placementSelection:number|undefined;
@@ -285,7 +285,7 @@ function scopedMarks(draw:Mark[],candidates?:Set<string>){
   return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick};
  })
 }
-type HandlePlan=Gizmo&{rewrite:(p:V,d:V)=>string};
+type HandlePlan=Gizmo&{direct?:boolean;rewrite:(p:V,d:V)=>string};
 let activeHandle=0,dragPreview:Evaluation|undefined,dragGeneration=0,dragPlan:HandlePlan|undefined;
 const numeric=(n:number)=>String(Number(n.toFixed(4)));
 function handles():HandlePlan[]{return handlePlans(selection,definitions(source()),multi.length>0)}
@@ -295,21 +295,32 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
  const coord=(target:string,p:V)=>{let next=source();for(let i=0;i<3;i++)next=editArgument(next,target,i,numeric(p[i]));return next};
  const position=(target:string):V|undefined=>{const value=current(target);return value?.geometry?.[0]?.points.at(-1)};
  const validCoords=(target:string,kind:'point'|'vector')=>{const d=defs.get(target),desc=model.commands.find(c=>c.name===d?.command);return !!d&&desc?.handle===kind&&d.args.length>=3&&d.args.slice(0,3).every(a=>typeof a.literal==='number')};
- const shape=v.geometry?.find(p=>p.type==='line'),origin=shape?.points[0],end=shape?.points.at(-1),direction=origin&&end&&length(sub(end,origin))>1e-9?unit(sub(end,origin)):undefined;
  const plans:HandlePlan[]=[];
- if(cmd.handle&&validCoords(name,cmd.handle)&&position(name)){const pos=position(name)!;plans.push({label:cmd.handle==='point'?'Move point':'Rotate vector',mode:cmd.handle==='point'?'point':'vector',position:cmd.handle==='point'?pos:[0,0,0],direction:cmd.handle==='vector'?unit(pos):undefined,rewrite:(p,d)=>coord(name,cmd.handle==='point'?p:mul(d,length(pos)))})}
- for(const rule of cmd.handles??[]){const arg=def.args[rule.argument],target=arg?.ref;
-  if(rule.mode==='point'&&target&&validCoords(target,'point')&&position(target))plans.push({label:rule.label,mode:'point',position:position(target)!,rewrite:p=>coord(target,p)});
-  if(rule.mode==='vector'&&target&&validCoords(target,'vector')&&position(target)&&origin&&direction)plans.push({label:rule.label,mode:'vector',position:origin,direction,rewrite:(_,d)=>coord(target,mul(d,length(position(target)!)))});
-  if(typeof arg?.literal==='number'){
-   const scalar=(base:V,axis:V,factor=1)=>{const direction=unit(axis),minimum=.0001;plans.push({label:rule.label,mode:'length',position:add(base,mul(direction,(arg.literal as number)/factor)),direction,measure:{origin:base,factor,minimum},rewrite:p=>editArgument(source(),name,rule.argument,numeric(Math.max(minimum,dot(sub(p,base),direction)*factor)))})};
-   if(rule.mode==='length'&&origin&&end&&direction)scalar(origin,direction);
-   if(rule.mode==='radius'&&v.kind==='curve'){const def=(v as Curve).definition;if(def?.type==='arc')scalar(def.origin,add(mul(def.x,Math.cos(def.start)),mul(def.y,Math.sin(def.start))))}
-   if((rule.mode==='planeWidth'||rule.mode==='planeHeight')&&v.kind==='plane'){const basis=(v as Plane).frame;scalar(basis.origin,rule.mode==='planeWidth'?basis.x:basis.y,2)}
+ if(cmd.handle&&validCoords(name,cmd.handle)&&position(name)){const pos=position(name)!;plans.push({label:cmd.handle==='point'?'Move point':'Rotate vector',direct:true,mode:cmd.handle==='point'?'point':'vector',position:cmd.handle==='point'?pos:[0,0,0],direction:cmd.handle==='vector'?unit(pos):undefined,rewrite:(p,d)=>coord(name,cmd.handle==='point'?p:mul(d,length(pos)))})}
+ function addRules(owner:string,desc:Command,args:Argument[],value:Value,path:number[]=[],depth=0,modes?:HandleMode[]){
+  if(depth>3)return;
+  const shape=value.geometry?.find(p=>p.type==='line'),origin=shape?.points[0],end=shape?.points.at(-1),direction=origin&&end&&length(sub(end,origin))>1e-9?unit(sub(end,origin)):undefined;
+  for(const rule of desc.handles??[]){if(modes&&!modes.includes(rule.mode))continue;const arg=args[rule.argument],target=arg?.ref;
+   if(rule.mode==='point'&&target&&validCoords(target,'point')&&position(target))plans.push({label:rule.label,mode:'point',position:position(target)!,rewrite:p=>coord(target,p)});
+   if(rule.mode==='vector'&&target&&validCoords(target,'vector')&&position(target)&&origin&&direction)plans.push({label:rule.label,mode:'vector',position:origin,direction,rewrite:(_,d)=>coord(target,mul(d,length(position(target)!)))});
+   if(typeof arg?.literal==='number'){
+    const scalar=(base:V,axis:V,factor=1,minimum=.0001)=>{const direction=unit(axis);plans.push({label:rule.label,direct:owner===name,mode:'length',position:add(base,mul(direction,(arg.literal as number)/factor)),direction,measure:{origin:base,factor,minimum},rewrite:p=>editArgumentPath(source(),owner,[...path,rule.argument],numeric(Math.max(minimum,dot(sub(p,base),direction)*factor)))})};
+    if(rule.mode==='length'&&origin&&end&&direction)scalar(origin,direction);
+    if(rule.mode==='radius'&&value.kind==='curve'){const d=(value as Curve).definition;if(d?.type==='arc')scalar(d.origin,add(mul(d.x,Math.cos(d.start)),mul(d.y,Math.sin(d.start))))}
+    if(value.kind==='plane'){
+     const basis=(value as Plane).frame;
+     if(rule.mode==='planeWidth'||rule.mode==='planeHeight')scalar(basis.origin,rule.mode==='planeWidth'?basis.x:basis.y,2);
+     if(rule.mode==='frameOffsetX'||rule.mode==='frameOffsetY'){const axis=rule.mode==='frameOffsetX'?basis.x:basis.y;scalar(sub(basis.origin,mul(axis,arg.literal)),axis,1,-Infinity)}
+    }
+   }
+  }
+  if(desc.orderedHandles&&(!modes||modes.includes('point'))){const rule=desc.orderedHandles;for(const [i,target] of listReferences(args[rule.argument]?.text??'[]').entries())if(validCoords(target,'point')&&position(target))plans.push({label:rule.label+' '+(i+1),mode:'point',position:position(target)!,rewrite:p=>coord(target,p)})}
+  if(desc.inputHandles){const rule=desc.inputHandles,input=args[rule.argument],evaluated=(value as unknown as Record<string,Value>)[rule.value];
+   if(input?.call&&evaluated){const child=model.commands.find(c=>c.name===input.call!.command);if(child)addRules(owner,child,input.call.args,evaluated,[...path,rule.argument],depth+1,rule.modes??modes)}
+   else if(input?.ref){const d=defs.get(input.ref),child=model.commands.find(c=>c.name===d?.command),referenced=current(input.ref);if(d&&child&&referenced&&input.ref!==owner)addRules(input.ref,child,d.args,referenced,[],depth+1,rule.modes??modes)}
   }
  }
- if(cmd.orderedHandles){const rule=cmd.orderedHandles;for(const [i,target] of listReferences(def.args[rule.argument]?.text??'[]').entries())if(validCoords(target,'point')&&position(target))plans.push({label:rule.label+' '+(i+1),mode:'point',position:position(target)!,rewrite:p=>coord(target,p)})}
- return plans
+ addRules(name,cmd,def.args,v);return plans
 }
 function currentFocusPlan(){return focusTarget?dependencyPlan(focusTarget):undefined}
 function dependencyPlan(target:Pick){
@@ -317,9 +328,9 @@ function dependencyPlan(target:Pick){
  const id=pickKey(target);if(focusCached?.model===model&&focusCached.source===text&&focusCached.name===id)return focusCached.plan;
  const defs=definitions(text);
  const classify=(name:string):'handles'|'derived'=>{
-  const def=defs.get(name),cmd=model.commands.find(c=>c.name===def?.command),plans=handlePlans({name},defs);
+  const plans=handlePlans({name},defs);
   // Only actual direct viewport handles. Inspector-only inputs and derived curves driven by point references stay green.
-  return plans.length&&(cmd?.handle||cmd?.handles?.some(rule=>typeof def?.args[rule.argument]?.literal==='number'&&plans.some(h=>h.label===rule.label)))?'handles':'derived'
+  return plans.some(h=>h.direct)?'handles':'derived'
  };
  const plan=upstreamFocus(text,model,target,classify);focusCached={model,source:text,name:id,plan};return plan;
 }
@@ -380,12 +391,12 @@ const viewport=makeViewport($('#viewport'),(p,additive,exact)=>{if(!pickTarget)$
 function onPickReference(name:string){
  const target=pickTarget!;if(draft&&target.port.accept?.includes('point')){const pending=draft.pending[name],value=current(name) as Point|undefined;if(pending)placementAnchor=pending.point;else if(value?.kind==='point'){placementAnchor=value.p;pointLastReason='Exact point reference: '+name}}
  if(target.port.kind==='objects'){
-  const text=target.edit?definitions(source()).get(target.edit)?.args[target.index]?.text:draft?.args[target.index];
+  const text=target.edit?argumentAt(definitions(source()).get(target.edit),target.path??[target.index])?.text:draft?.args[target.index];
   const refs=appendList(listReferences(text??'[]'),name,!!target.port.repeat);
   name=referenceList(refs);
  }
  preview=undefined;draftError=undefined;
- if(target.edit){pickTarget=undefined;try{void commitReference(editArgument(source(),target.edit,target.index,name),target.edit)}catch(e){status(String(e),true)}}
+ if(target.edit){pickTarget=undefined;try{void commitReference(editArgumentPath(source(),target.edit,target.path??[target.index],name),target.edit)}catch(e){status(String(e),true)}}
  else if(draft){draft.args[target.index]=name;if(!target.port.ordered)nextPick();render();queuePreview()}
 }
 function donePicking(){if(!draft||!pickTarget?.port.ordered)return;if(!portReady(pickTarget.port,draft.args[pickTarget.index])){status('Pick at least '+(pickTarget.port.minItems??1)+' '+pickTarget.port.label.toLowerCase(),true);return}pickTarget=undefined;nextPick();render();queuePreview()}
@@ -459,7 +470,7 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
   body=<NativeSelect className="w-full" aria-label={label} value={selected} disabled={disabled} onChange={e=>update(JSON.stringify(e.target.value))}>{port.options.map(o=><NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}</NativeSelect>;
  }else{
   let shown=value;try{if(port.kind==='string')shown=JSON.parse(value)}catch{}
-  body=<Field aria-label={label} type={port.kind==='number'?'number':'text'} step="any" value={opts.mixed?'':shown} placeholder={opts.mixed?'Mixed':undefined} disabled={disabled} commit={s=>{try{update(rawInput(port,s))}catch(e){status(String(e),true)}}}/>;
+  body=<Field aria-label={label} type={port.kind==='number'&&Number.isFinite(Number(shown))?'number':'text'} step="any" value={opts.mixed?'':shown} placeholder={opts.mixed?'Mixed':undefined} disabled={disabled} commit={s=>{try{update(rawInput(port,s))}catch(e){status(String(e),true)}}}/>;
  }
  return <div className="grid min-w-0 gap-2"><Label>{port.label}</Label>{body}</div>;
 }
@@ -482,6 +493,13 @@ function batchInspector(){
   }
  }
  return <><h2 className="text-base font-medium break-words text-[var(--focus)]">{picks.length} selected</h2><p className="text-sm text-muted-foreground">{picks.map(p=>p.name+(p.member?' / '+p.member:'')).join(', ')}</p><div className="grid min-w-0 gap-2"><div className="text-sm font-medium">Common editable inputs</div>{fields.length?fields:<p className="text-sm text-muted-foreground">No common supported inputs.</p>}</div></>
+}
+function inspectorArgument(name:string,port:Port,arg:Argument,path:number[],disabled:boolean,isView=false,memberRoot?:string):ReactNode{
+ if(isView&&port.kind==='references')return <p className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;
+ const nested=arg.call&&!arg.ref?model.commands.find(c=>c.name===arg.call!.command):undefined;
+ if(nested&&arg.call&&path.length<=3)return <div className="grid min-w-0 gap-2 border-l pl-2"><Label>{port.label}: {nested.label}</Label>{nested.ports.map((p,i)=>arg.call!.args[i]&&<Fragment key={i}>{inspectorArgument(name,p,arg.call!.args[i],[...path,i],disabled)}</Fragment>)}</div>;
+ const supported=writableInput(port,arg),editable=!disabled&&supported;
+ return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
 }
 function inspectorContent(){
  if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}{mode()!=='normal'&&<p className="text-xs text-muted-foreground">Apply creates the result without leaving Edit.</p>}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
@@ -511,7 +529,7 @@ function inspectorContent(){
 
  {table&&<><div className="text-xs text-muted-foreground">Authored data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
 
- {def&&cmd&&<>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const supported=writableInput(p,a),editable=!disabled&&supported;return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>startReference({port:p,index:i,edit:selection.name}),followRef:p.kind==='objects'?followInput:undefined,follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small><Action onClick={()=>focusSource(selection.name,i,true)}>Open {p.label} expression in Script</Action>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
+ {def&&cmd&&<>{cmd.ports.map((p,i)=>def.args[i]&&<Fragment key={i}>{inspectorArgument(selection.name,p,def.args[i],[i],disabled,v.kind==='view',def.args[0]?.ref)}</Fragment>)}</>}
 
  {!cmd&&!table&&!def?.value.editable&&(!def||def.value.literal===undefined)&&<p className="text-xs text-muted-foreground">No directly editable inputs.</p>}
  </div><Separator/>
@@ -666,10 +684,10 @@ function render(){
  const selected=visualPicks().flatMap(expandedPick),drawModel=dragPreview??model;
  const extra=[...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
  let draw=normalScene(drawModel,[...revealed,...extra]);
- if(preview&&draft){const projected=viewSettings(preview.values[draft.name],draft.name);draw=projected?viewMarks(preview,projected):draw.concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
+ if(preview&&draft){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
- const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name})}
+ const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft){const replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(draft.pending),draft.name],true))};if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name})}
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
  renderExplorer();renderInspector();syncSourceMarker();renderGraphPanel();renderCommands();
  if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else viewport.setPointPlacement()
@@ -706,7 +724,7 @@ async function commit(next:string,select=selection,accept?:()=>boolean){
 function draftSource(){const d=draft!;return appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const names=[...shownNames(),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
+async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=d.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(d.args[d.descriptor.replaceDisplayArgument])?.pick;const names=[...shownNames().filter(n=>!replaced||!pickContains(replaced,pickForRef(n))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
 function sessionOnly(s:SessionSnapshot):SessionSnapshot{return {selected:s.selected,target:s.target,editContext:s.editContext,revealed:s.revealed,suppressed:s.suppressed,rangeAnchor:s.rangeAnchor,representation:s.representation,placementSelection:s.placementSelection}}
 async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
  const submitted=captureSource(),next=from.at(-1)!,session=captureSession();

@@ -16,7 +16,9 @@ export function computeGraph(source:string,evaluation:Evaluation,scope='',select
 }
 function buildGraph(source:string,evaluation:Evaluation):GraphNode[]{
  const defs=definitions(source),index=dataReferences(evaluation.values),nodes:GraphNode[]=[];
- const resolveArg=(arg:Argument,port?:Port)=> {
+ const resolveArg=(arg:Argument,port?:Port):{refs:DataReference[];partial:boolean}=> {
+  if(arg.call&&!arg.ref){const cmd=evaluation.commands.find(c=>c.name===arg.call!.command);if(cmd){const children=arg.call.args.map((child,i)=>resolveArg(child,cmd.ports[i]));return {refs:[...new Map(children.flatMap(c=>c.refs).map(r=>[r.expression,r])).values()],partial:children.some(c=>c.partial)}}}
+
   const names=arg.ref?[arg.ref]:arg.refs??(port?.kind==='references'&&Array.isArray(arg.literal)?arg.literal.filter((x):x is string=>typeof x==='string'):[]);
   const refs=names.flatMap(n=>{const ref=index.resolve(n);return ref?[ref]:[]});
   return {refs,partial:!arg.editable||names.length!==refs.length}
