@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {synthetic,refreshed} from './rhino-fixture.mjs';
-import {mkdtempSync,writeFileSync,mkdirSync,rmSync,symlinkSync,existsSync} from 'node:fs';
+import {synthetic,refreshed,r} from './rhino-fixture.mjs';
+import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync,symlinkSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
@@ -29,12 +29,19 @@ try{
  await click('Vector');await form.getByLabel('Z',{exact:true}).fill('3');await form.getByLabel('Z',{exact:true}).press('Tab');await click('Apply');await status(/Valid executable/);
  await row('importedCurve2').click();await click('Move');await form.getByLabel('Vector',{exact:true}).selectOption('vector1');await click('Apply');await status(/Valid executable/);
  await row('move1').click();await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:'0',exact:true}).click();await click('Loft through ordered sections');await form.getByLabel('Ordered sections importedCurve2',{exact:true}).check();await click('Apply');await status(/Valid executable/);
+ await row('importedPoint1').click();await row('importedCurve2').click({modifiers:['Control']});await row('multiSectionLoft1').click({modifiers:['Control']});
+ const pendingDownload=page.waitForEvent('download');await click('Export 3DM + mesh');const downloaded=await pendingDownload;await status(/3DM export: 3 written; 0 rejected/);
+ const fromUi=r.File3dm.fromByteArray(new Uint8Array(readFileSync(await downloaded.path())));const uiManifest=JSON.parse(fromUi.strings().getvalue('Lab::manifest'));assert.equal(fromUi.objects().count,3);assert.equal(fromUi.settings().modelUnitSystem.value,r.UnitSystem.Meters.value);assert.equal(uiManifest.objects.find(o=>o.address.binding==='multiSectionLoft1').quality,'tessellated');
  await page.evaluate(()=>window.__rhinoFolder='rhino-export');await click('Export project');await status(/Exported runnable/);
  const files=await page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),folder=await root.getDirectoryHandle('rhino-export'),result={};for await(const item of folder.values()){if(item.kind==='file')result[item.name]=await(await item.getFile()).text();else if(item.name==='assets'){for await(const f of item.values())result['assets/'+f.name]=Array.from(new Uint8Array(await(await f.getFile()).arrayBuffer()))}}return result});
  mkdirSync(join(dir,'assets'));mkdirSync(join(dir,'node_modules'));symlinkSync(fileURLToPath(new URL('../../../node_modules/rhino3dm/',import.meta.url)),join(dir,'node_modules','rhino3dm'),'junction');
  for(const [name,value] of Object.entries(files))writeFileSync(join(dir,name),typeof value==='string'?value:Buffer.from(value));
  assert.deepEqual(Buffer.from(files['assets/fixture.3dm']),Buffer.from(fixture.bytes));const run=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(run.status,0,run.stderr);const result=JSON.parse(run.stdout);assert.equal(result.rhinoReference1.members.length,5);assert.deepEqual(result.importedPoint1.p,[3,2,3]);assert.equal(result.multiSectionLoft1.kind,'surface');assert.equal(result.importedCurve2.properties.rhino.guid,fixture.curve);
+ writeFileSync(join(dir,'request.json'),JSON.stringify({occurrences:['importedPoint1','importedCurve2','multiSectionLoft1'].map(binding=>({binding,path:[]})),units:'meters',fidelity:'native-or-tessellated'}));
+ const exported=spawnSync(process.execPath,['export-3dm.ts','request.json','export.3dm'],{cwd:dir,encoding:'utf8'});assert.equal(exported.status,0,exported.stderr);const report=JSON.parse(exported.stdout);assert.deepEqual(report.objects.map(({guid,...rest})=>rest),uiManifest.objects.map(({guid,...rest})=>rest));
+ const nodeFile=r.File3dm.fromByteArray(new Uint8Array(readFileSync(join(dir,'export.3dm'))));assert.equal(nodeFile.objects().count,3);assert.deepEqual(nodeFile.objects().get(1).geometry().location,fromUi.objects().get(1).geometry().location);
+ assert.notEqual(spawnSync(process.execPath,['export-3dm.ts','request.json','export.3dm'],{cwd:dir,encoding:'utf8'}).status,0);nodeFile.delete();fromUi.delete();
  await click('Open project');await status(/Opened project folder/);await page.locator('[data-name="rhinoReference1"] .entry').click();
  await pickFile('Refresh 3DM',refreshed(fixture));await status(/Refreshed Rhino copy/);await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:fixture.poly,exact:true}).click();assert.match(await inspect.textContent(),/Missing GUID/);
- console.log('Browser reference and GUID refresh, viewport pick, portable Node reopen passed.');
+ console.log('Browser reference, GUID refresh, editable import/Move/Loft, viewport pick and independent 3DM browser/Node export/reopen passed.');
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true})}

@@ -1,5 +1,6 @@
 import {importPayload,type RhinoMember} from '../portable-project/rhino-reference.ts';
-import {decodeAssets} from './rhino-browser.ts';
+import {decodeAssets,browserRhino} from './rhino-browser.ts';
+import {export3dm,type ExportRequest} from '../portable-project/rhino-export.ts';
 import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
 import {starterFiles,newProjectFiles} from './portable-files.ts';
@@ -542,7 +543,7 @@ async function history(back:boolean){if(busy)return;const from=back?undoStack:re
  const submitted=captureSource(),next=from.at(-1)!;busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');
  try{const result=await runFiles(next);requireCurrent(submitted);from.pop();to.push(submitted.files);setFiles(next);lastRun={...next};busy=false;showResult(result)}
  catch(e){busy=false;status(String(e),true);render()}}
-function download(name:string,data:string,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function download(name:string,data:string|Uint8Array,type='text/plain'){const url=URL.createObjectURL(new Blob([typeof data==='string'?data:new Uint8Array(data)],{type}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 let folder:Folder|undefined,baseline:Snapshot|undefined,cleanProject:Files={...starterFiles};
 const picker=()=> (window as unknown as {showDirectoryPicker?:(options:{mode:'readwrite'})=>Promise<Folder>}).showDirectoryPicker;
 function attachFolder(next:Folder|undefined,base?:Snapshot){
@@ -641,6 +642,23 @@ async function importSelectedRhino(allowProxy=false){
  if(!added.length){status(report.join(' | '),true);alert(report.join('\n'));return}
  text=changeVisible(text,[...shownNames(),...added]);if(await commit(text,{name:added[0]})){status('Imported '+added.length+' editable object(s); original reference preserved');alert(report.join('\n'))}
 }
+async function exportRhino(allowTessellation:boolean){
+ if(busy||!ready||activity)return;
+ const submitted=captureSource(),chosen=selectedPicks().filter(p=>p.name);
+ if(!chosen.length){status('Select one or more named model outputs first',true);return}
+ const request:ExportRequest={occurrences:chosen.map(p=>({binding:p.name,path:p.member?keyPath(p.member):[]})),units:'meters',fidelity:allowTessellation?'native-or-tessellated':'native-only'};
+ busy=true;status('Encoding selected Rhino geometry...');
+ try{
+  const r=await browserRhino();requireCurrent(submitted);
+  const {report,bytes}=export3dm(r,model.values,request);
+  const successful=report.objects.filter(o=>o.guid);
+  if(successful.length)download('lab-export-'+new Date().toISOString().replace(/[:.]/g,'-')+'.3dm',bytes,'application/octet-stream');
+  status('3DM export: '+successful.length+' written; '+(report.objects.length-successful.length)+' rejected',!successful.length);
+  alert(report.objects.map(o=>o.name+': '+o.quality+' — '+o.detail).join('\n')+'\n\nExport units: metres, Z-up. Full report and logical IDs are embedded in 3DM User Text.');
+ }catch(e){status(String(e),true)}finally{busy=false;render()}
+}
+$('#export-rhino').onclick=()=>void exportRhino(false);
+$('#export-rhino-mesh').onclick=()=>void exportRhino(true);
 $('#import-rhino').onclick=()=>void importSelectedRhino(false);
 $('#import-rhino-proxy').onclick=()=>void importSelectedRhino(true);
 $('#reference-rhino').onclick=()=>void referenceRhino();
