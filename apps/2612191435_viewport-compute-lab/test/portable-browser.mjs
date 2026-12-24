@@ -1,4 +1,4 @@
-import {targetOnly,sourceHistory} from './mode-helpers.mjs';
+import {sourceHistory} from './mode-helpers.mjs';
 import {chooseOutput,chooseParent} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -39,7 +39,7 @@ try{
  assert.match(await source(),/move\(\[A, C\], trVector\)/);
  await sourceHistory(page);await select('A point');await page.getByRole('option',{name:'B point',exact:true}).click({modifiers:['Control']});
  const baseline=await source();await field('X','-1');assert((await source()).includes('A = point(-1,0,0)'));assert((await source()).includes('B = point(-1,-0.7,0)'));await sourceHistory(page);assert.equal(await source(),baseline);
- await targetOnly(page);assert(await page.locator('#focus-bar').isVisible());await click('Zoom');await click('Exit Edit (Tab)');assert.equal(await source(),baseline);
+ await click('Zoom');assert.equal(await source(),baseline);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#entry-list [aria-selected=true]').count(),0);await page.keyboard.press('f');
  await select('panels collection');await child('middle/right');
  assert((await page.locator('#inspect').textContent()).includes('depthMm 200'));
@@ -99,10 +99,10 @@ try{
  assert.match(await source(),/point\(123, 0, 0\)/);await sourceHistory(page);
  // Compact definition Explorer; traverse real containment, then create a source-backed reference.
  await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member[data-ref^="memberAt(nestedPanels"]').count(),0);
- await child('Module A');await child('middle/right');await targetOnly(page);await click('Zoom');await page.waitForTimeout(150);
+ await child('Module A');await child('middle/right');await click('Zoom');await page.waitForTimeout(150);
  const memberBox=await page.locator('#viewport canvas').boundingBox();await page.keyboard.down('Alt');await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);await page.keyboard.up('Alt');
  assert.match(await page.locator('#inspect .output-address').innerText(),/middle\/right/);
- assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));await click('Exit Edit (Tab)');
+ assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));
  await click('Pick members');assert((await page.locator('#inspect').innerText()).includes('Module A / middle/right'));await click('Apply');await valid();
  assert.match(await source(),/pickMembers\(nestedPanels, \[\["Module A","middle\/right"\]\]\)/);
  await click('Move');await page.locator('#inspect').getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();

@@ -190,29 +190,21 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert(largeGraph.find(n=>n.name==='big')!.outputs.length===1);
 });
 
-import {upstreamFocus,focusMarks,defaultEditContext,contextRole,roleInteractive,selectionBlue,derivedGreen,contextGray,editableOrange,downstreamPink} from '../src/focus-model.ts';
+import {upstreamFocus,selectionBlue,derivedGreen,contextGray,editableOrange,downstreamPink} from '../src/focus-model.ts';
 test('Focus follows known upstream calls, retains target and deduplicates shared primitives',()=>{
  const e=evaluate(files),settings={objects:e.display,camera:'axon',colors:{}},normal=viewMarks(e,settings);
  const plan=upstreamFocus(files['project.ts'],e,{name:'assembly'},n=>n==='facadeAttractor'||n.startsWith('low')?'handles':'derived');
  for(const name of ['modules','framingParts','pickedFins','ruleFins','cap','guideSurface','facadeDepth','facadeAttractor','lowA','bays','divisions'])assert(plan.roles.has(name),name);
  assert.equal(plan.roles.get('copiedModule'),'downstream');
- const marks=focusMarks(e,normal,settings,plan);
- assert(marks.some(m=>m.focusRole==='target'&&m.pick.name==='assembly'));
- assert(marks.some(m=>m.focusRole==='handles'&&m.pick.name==='facadeAttractor'));
- assert(marks.some(m=>m.focusRole==='derived'));
- assert(marks.some(m=>m.focusRole==='context'));
- assert(marks.every(m=>m.primitive.opacity===m.sourcePrimitive?.opacity));
- const c=defaultEditContext();assert(!roleInteractive('context',c));assert(roleInteractive('context',{...c,interact:true}));
- const hidden=focusMarks(e,normal,settings,plan,{...c,context:false,handles:false});assert(!hidden.some(m=>m.focusRole==='context'||m.focusRole==='handles'));
- const revealed=focusMarks(e,normal,settings,plan,{...c,context:false},[{name:'P1'}]);assert(revealed.some(m=>m.pick.name==='P1'&&m.focusRole==='context'));
- assert.equal(new Set(marks.map(m=>m.sourcePrimitive)).size,marks.length);
- assert.deepEqual(normal,viewMarks(e,settings));
- const picked=upstreamFocus(files['project.ts'],e,{name:'pickedModule'},()=> 'derived');const pickMarks=focusMarks(e,normal,settings,picked,{...defaultEditContext(),context:false,handles:false,derived:false,downstream:false});assert(pickMarks.length&&pickMarks.every(m=>m.focusRole==='target'));assert(pickMarks.every(m=>m.pick.name==='assembly'));
+ assert.equal(plan.roles.get('facadeAttractor'),'handles');
+ assert.equal(new Set(normal.map(m=>m.sourcePrimitive)).size,normal.length);
+ const picked=upstreamFocus(files['project.ts'],e,{name:'pickedModule'},()=> 'derived');
+ assert(picked.targetOccurrences.every(m=>m.name==='assembly'));
  const nested=upstreamFocus(files['project.ts'],e,{name:'assembly',member:pathKey(['F/b6/b7/d0/d1','panel'])},()=> 'derived');
- assert(focusMarks(e,normal,settings,nested).filter(m=>m.focusRole==='target').every(m=>m.pick.member===nested.target.member));
+ assert.deepEqual(nested.targetOccurrences,[nested.target]);
  const raw=files['project.ts']+'\nexport const big=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));',more=evaluate({...files,'project.ts':raw});
  const p=upstreamFocus(raw,more,{name:'big',member:pathKey(['5999'])},()=> 'derived');assert(p.partial);
- assert.equal(focusMarks(more,normal,settings,p).filter(m=>m.focusRole==='target').length,1);
+ assert.deepEqual(p.targetOccurrences,[p.target]);
 });
 
 import {isRowRecord,rowRecordFromValue} from '../src/record-table.ts';

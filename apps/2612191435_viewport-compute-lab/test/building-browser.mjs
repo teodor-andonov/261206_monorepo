@@ -1,4 +1,4 @@
-import {targetOnly,sourceHistory} from './mode-helpers.mjs';
+import {sourceHistory} from './mode-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
@@ -51,7 +51,7 @@ try{
  assert.equal(await page.getByLabel('Show wall1 in view',{exact:true}).isChecked(),false,'uncut input hidden by authored display');
  assert.equal(await page.getByLabel('Show cutOpenings1 in view',{exact:true}).isChecked(),true);
  assert.equal(await page.getByLabel('Show window3 in view',{exact:true}).isChecked(),true,'independent component stays visible');
- await targetOnly(page);await click('Zoom');await page.waitForTimeout(300);await page.screenshot({path:join(tmpdir(),'bobi-222-building-holes.png')});await click('Exit Edit (Tab)');
+ await click('Zoom');await page.waitForTimeout(300);await page.screenshot({path:join(tmpdir(),'bobi-222-building-holes.png')});
 
  // Physical drag on an independent window edits the named placement source and propagates.
  await row('wallPlane2').click();await click('Zoom');await row('window2').click();await click('Move station');await page.waitForTimeout(200);
@@ -84,8 +84,8 @@ try{
  await editSource(await source()+'\nexport const buildCamera=camera("axon");\nexport const buildView=view(["cutOpenings1","door2","window2","window3"],buildCamera,{"cutOpenings1":0xc2b7a6});\nexport const buildSheet=page("Building study",[{type:"view",ref:"buildView",x:.04,y:.04,w:.92,h:.43},{type:"table",ref:"buildingSchedule1",x:.04,y:.51,w:.92,h:.45}]);\n');
  await row('buildSheet').click();await inspect.getByRole('button',{name:'Open page',exact:true}).click();await page.locator('#review').getByRole('row',{name:'Inspect window3',exact:true}).click();
  assert.equal(await inspect.locator('.output-address').innerText(),'window3');await page.screenshot({path:join(tmpdir(),'bobi-222-building-schedule.png')});
- await row('buildView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();await row('window3').click();await targetOnly(page);await click('Zoom');await page.waitForTimeout(250);
- const box=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(box.x+box.width/2,box.y+box.height/2);assert.equal(await inspect.locator('.output-address').innerText(),'window3');await click('Exit Edit (Tab)');
+ await row('buildView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();await row('window3').click();await click('Zoom');await page.waitForTimeout(250);
+ const box=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(box.x+box.width/2,box.y+box.height/2);assert.equal(await inspect.locator('.output-address').innerText(),'window3');
  await row('level2').click();await field('Elevation (m)',4,inspect);await valid();await prop('wall1','grossVolumeM3',4.8);
  await row('wallType1').click();await field('Thickness (m)',.3,inspect);await valid();
  await prop('wall1','grossVolumeM3',7.2);await prop('wall2','grossVolumeM3',2.4);

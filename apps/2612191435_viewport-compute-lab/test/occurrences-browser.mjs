@@ -6,7 +6,6 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(20000);
 const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
-const edit=async s=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(s);await click('Run');await valid()};
 const selected=()=>page.locator('#entry-list [aria-selected=true]').evaluateAll(es=>es.map(e=>e.closest('[data-name]').dataset.name));
 const canvas=page.locator('#viewport canvas');
 const pick=async(alt=false)=>{const box=await canvas.boundingBox();await canvas.click({position:{x:box.width/2,y:box.height/2},modifiers:alt?['Alt']:[]})};

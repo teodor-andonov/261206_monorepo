@@ -24,8 +24,8 @@ try{
  // One pane toggle, two invocation surfaces.
  const panelHeight=()=>page.locator('#source-panel').evaluate(e=>e.getBoundingClientRect().height);
  const before=await panelHeight();assert(before>100);await run('source panel','action:sourcePanel');await page.waitForFunction(()=>document.querySelector('#source-panel').getBoundingClientRect().height<2);await click('Source');await page.waitForFunction(()=>document.querySelector('#source-panel').getBoundingClientRect().height>70);
- await row('P1').click();await run('edit mode','action:editMode');assert(await page.locator('#focus-bar').isVisible());await click('Exit Edit (Tab)');assert(!await page.locator('#focus-bar').isVisible());
- await row('P1').click();await page.keyboard.press('Tab');assert(await page.locator('#focus-bar').isVisible());await page.keyboard.press('Tab');assert(!await page.locator('#focus-bar').isVisible());await page.keyboard.press('f');
+ await row('sharedLine').click();await run('show inputs','action:showInputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
+ await page.keyboard.press('Escape');await row('P1').click();await page.keyboard.press('f');
  await run('hide selection','action:hide');await status('Valid executable project');assert(!await page.getByRole('checkbox',{name:'Show P1 in view',exact:true}).isChecked());
  await click('Undo');await status('Valid executable project');assert(await page.getByRole('checkbox',{name:'Show P1 in view',exact:true}).isChecked());
  await row('P1').click();await page.keyboard.press('h');await status('Valid executable project');assert(!await page.getByRole('checkbox',{name:'Show P1 in view',exact:true}).isChecked());await click('Undo');await status('Valid executable project');

@@ -1,4 +1,4 @@
-import {targetOnly,sourceHistory} from './mode-helpers.mjs';
+import {sourceHistory} from './mode-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {existsSync,readFileSync} from 'node:fs';
@@ -28,8 +28,8 @@ await row('buildingSheet').click();await inspect.getByRole('button',{name:'Open 
 await p.locator('#review').getByRole('row',{name:'Inspect W02',exact:true}).click();assert.equal(await inspect.locator('.output-address').innerText(),'W02');
 await p.screenshot({path:process.env.TEMP+'/bobi-222-demo-schedule.png'});
 await row('buildingView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();
-await row('W02').click();await targetOnly(p);await click('Zoom');await p.waitForTimeout(350);
+await row('W02').click();await click('Zoom');await p.waitForTimeout(350);
 const box=await p.locator('#viewport canvas').boundingBox();await p.mouse.click(box.x+box.width/2,box.y+box.height/2);assert.equal(await inspect.locator('.output-address').innerText(),'W02');
-await click('Exit Edit (Tab)');assert.equal(await p.getByLabel('Show bay in view',{exact:true}).isChecked(),false);
+assert.equal(await p.getByLabel('Show bay in view',{exact:true}).isChecked(),false);
 console.log('Demo inline placement literal and expression, handles, exact schedule and live viewport identity verified');
 }finally{await b.close()}

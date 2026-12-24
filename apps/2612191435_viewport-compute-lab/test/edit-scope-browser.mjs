@@ -18,23 +18,19 @@ try{
  assert.match(await scope(),/No writable member-local override/);
  const aliases=page.getByLabel('Shared geometry addresses',{exact:true});const opts=await aliases.locator('option').allTextContents();const owner=opts.find(x=>x.startsWith('memberAt(panels'));
  assert(owner,'direct panel address should be available');await aliases.selectOption({label:owner});
- assert.match(await scope(),/Owner: panels = makePanels/);assert.match(await scope(),/Member-local override/);
+ assert.match(await scope(),/Binding: panels = makePanels/);assert.match(await scope(),/Member-local override/);
  await field('Depth override (mm)','350');assert.equal(await depth().inputValue(),'350');
  await select('panels collection');await child('left/middle');assert.equal(await depth().inputValue(),'200');
  await sourceHistory(page);await select('panels collection');await child('middle/right');assert.equal(await depth().inputValue(),'200');
  await click('Inspect panels');assert.match(await scope(),/Shared call or data inputs/);
  await field('Default depth (mm)','275');await child('left/middle');assert.notEqual(await depth().inputValue(),'200');
  await select('panels collection');await child('middle/right');assert.notEqual(await depth().inputValue(),'200');await sourceHistory(page);
- await select('panels collection');await child('middle/right');await click('Edit');const pinned=await page.locator('#focus-target').innerText();
- await select('A point');assert.match(await scope(),/Editing input for/);assert.equal(await page.locator('#focus-target').innerText(),pinned);
- await field('X','-3');assert.equal(await page.locator('#focus-target').innerText(),pinned);await sourceHistory(page);await click('Exit Edit (Tab)');
  // Keep arbitrary TS valid and inspect the precise expression instead of claiming complete links.
  await page.locator('.cm-content').focus();await page.keyboard.press('Control+End');await page.keyboard.insertText('\nexport const conditional = line(true ? A : B, B);\n');await click('Run');await valid();
  await select('conditional curve');assert.match(await scope(),/Partial dependencies/);
  await click('Open Start expression in Script');assert.equal(await page.evaluate(()=>window.getSelection()?.toString()),'true ? A : B');
- await click('Edit');assert.match(await page.locator('#focus-note').innerText(),/untraced, not independent/);await click('Exit Edit (Tab)');
  await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('');
  assert(await page.locator('[data-node=conditional] .graph-partial').count());const start=page.getByRole('button',{name:'conditional input Start',exact:true});assert.match(await start.innerText(),/expression/);await start.click();
  assert.equal(await page.evaluate(()=>window.getSelection()?.toString()),'true ? A : B');
- assert.deepEqual(errors,[]);console.log('Exact output, explicit override, shared controls and Undo, pinned Edit, partial conditional and precise Script navigation passed');
+ assert.deepEqual(errors,[]);console.log('Exact output, explicit override, shared controls and Undo, partial conditional and precise Script navigation passed');
 }finally{await browser.close()}

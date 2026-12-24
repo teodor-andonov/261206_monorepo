@@ -61,10 +61,10 @@ try{
  await row('loft1').click();await click('Zoom');await shot('01-created-loft');
  await graph();assert((await page.getByRole('button',{name:'loft1 input First curve',exact:true}).innerText()).includes(first));
  assert((await page.getByRole('button',{name:'loft1 input Second curve',exact:true}).innerText()).includes(second));
- await script();await click('Edit');assert.equal(await page.locator('#focus-target').innerText(),'Edit: loft1');
- await row('point1').click();assert((await inspect.innerText()).includes('Editing input for loft1'));await click('Zoom');
+ await script();await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
+ await row('point1').click();await click('Zoom');
  await field('X',-4);await valid();assert.match(await source(),/point1 = point\(-4, 0, 0\)/);await shot('02-upstream-edit');
- await sourceHistory(page);assert.equal(await source(),loftSource);await click('Exit Edit (Tab)');assert(!await page.locator('#focus-bar').isVisible());
+ await sourceHistory(page);assert.equal(await source(),loftSource);await page.keyboard.press('Escape');
  // This is the only scripted source extension; the initial model was authored by commands.
  await editSource((await source())+'\nfunction offsetPoint(x:number){return point(x,1,2)}\ncommands.push({name:"offsetPoint",label:"Offset point",category:"Project recipes",ports:[{label:"Offset",kind:"number",default:2}]});\nexport const opaquePoint=offsetPoint(2+3);\n');
  await create('Offset point',{Offset:7});await row('offsetPoint1').click();await field('Offset',8);await valid();assert.match(await source(),/offsetPoint1 = offsetPoint\(8\)/);

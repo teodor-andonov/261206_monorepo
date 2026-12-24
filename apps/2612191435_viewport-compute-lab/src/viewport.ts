@@ -4,7 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
 import {selectionBlue,editableOrange,interactionAppearance} from './focus-colors.ts';
 import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
-export type Gizmo={label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
+export type Gizmo={detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 import {type Pick,pickContains} from '../portable-project/occurrence.ts';
 export {type Pick,pickContains,picksOverlap} from '../portable-project/occurrence.ts';
 type Hit=Pick & {handle?:number};
@@ -124,10 +124,11 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     return [...hits.values()].find(h=>pickKey(h)!==pickKey(first))??first;
   }
   function clearPreselection(){preselection.hidden=true;delete host.dataset.preselection;renderer.domElement.style.cursor=''}
+  let controls:Gizmo[]=[];
   let hovered:{x:number;y:number;exact:boolean}|undefined,hoverFrame=0;
   function showPreselection(){hoverFrame=0;if(!hovered||placement||isDragging){clearPreselection();return}
     const {x,y,exact}=hovered,hit=hitAt(x,y,exact);if(!hit){clearPreselection();return}
-    const address=hit.handle!==undefined?'Edit handle':describePick?.(hit,exact)??hit.name;
+    const address=hit.handle!==undefined?controls[hit.handle]?.detail??'Edit handle':describePick?.(hit,exact)??hit.name;
     const rect=renderer.domElement.getBoundingClientRect();preselection.style.left=x-rect.left+'px';preselection.style.top=y-rect.top+'px';preselection.textContent=address;preselection.hidden=false;host.dataset.preselection=address;renderer.domElement.style.cursor='pointer';
   }
   renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};hovered=undefined;clearPreselection()});
@@ -235,7 +236,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       appearance(mesh.object,color,opacity,true,opacity===1);put(mesh.object,selectable?hit:undefined);
       appearance(edgesMesh.object,selected?selectionBlue:new T.Color(color).multiplyScalar(.56),selected?Math.min(.88,opacity+.22):Math.min(1,opacity+(ghost?.08:.3)),!upstream,opacity===1&&!upstream,upstream?3:0,opacity<.92);put(edgesMesh.object)
     }
-    const handleColor=editableOrange;
+    controls=rules;const handleColor=editableOrange;
     rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
     // Temporary hide/reveal reuses buffers within a revision. On evaluation change, discard
     // absent resources; cap retained hidden entries so repeated context switches stay bounded.

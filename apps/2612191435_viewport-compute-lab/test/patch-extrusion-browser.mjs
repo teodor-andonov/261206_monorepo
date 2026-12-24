@@ -1,4 +1,3 @@
-import {targetOnly} from './mode-helpers.mjs';
 import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -28,8 +27,8 @@ try{
  await row('point1').click();for(const n of ['point2','point5','point4'])await row(n).click({modifiers:['Control']});
  await create('Polyline',{}, {Closure:'closed'});await create('Extrude closed profile',{}, {Profile:'polyline1',Displacement:'vector1'});
  await row('extrudeClosedProfile1').click();await child('endCap');assert.equal(await inspect.locator('.output-address').innerText(),'extrudeClosedProfile1.endCap');
- await targetOnly(page);await click('Zoom');await page.waitForTimeout(250);await page.keyboard.down('Alt');const b=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await page.keyboard.up('Alt');
- assert.equal(await inspect.locator('.output-address').innerText(),'extrudeClosedProfile1.endCap');await click('Exit Edit (Tab)');
+ await click('Zoom');await page.waitForTimeout(250);await page.keyboard.down('Alt');const b=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await page.keyboard.up('Alt');
+ assert.equal(await inspect.locator('.output-address').innerText(),'extrudeClosedProfile1.endCap');
  await create('Move',{}, {Vector:'vector1'});assert.match(await source(),/move\(\[extrudeClosedProfile1.endCap\], vector1\)/);
  await create('Evaluate surface UV',{U:.1,V:.5},{Surface:'extrudeClosedProfile1.side'});
  await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();const result=await runSaved();

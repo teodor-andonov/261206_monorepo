@@ -29,7 +29,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    <Button variant="outline" size="sm" id="new" aria-label="New project">New<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="open" aria-label="Open project">Open<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="save" aria-label="Save project">Save<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="export" aria-label="Export project">Export<span className="hidden sm:inline"> project</span></Button><Button size="sm" id="publish">Publish</Button>
    <Button variant="outline" size="sm" id="reference-rhino">Reference 3DM</Button><Button variant="outline" size="sm" id="refresh-rhino">Refresh 3DM</Button><Button variant="outline" size="sm" id="import-rhino">Import 3DM selection</Button><Button variant="outline" size="sm" id="import-rhino-proxy">Import proxies</Button><Button variant="outline" size="sm" id="export-rhino">Export 3DM native</Button><Button variant="outline" size="sm" id="export-rhino-mesh">Export 3DM + mesh</Button><span className="grow max-sm:hidden"/>
    <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
-   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Toggle Edit (Tab)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Edit</Button>
+   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Show inputs (Tab)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Show inputs</Button>
    <Button variant="outline" size="sm" id="source-toggle">Source</Button><Button variant="outline" size="sm" id="command">Commands</Button><Button variant="outline" size="sm" id="inspector-toggle">Inspector</Button>
   </header>
   <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
@@ -47,10 +47,6 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
     <div id="viewport" className="rounded-lg">
      <Badge variant="secondary" className="pointer-events-none absolute top-2 left-2 z-2">Perspective</Badge>
      <div id="pickbar" className="flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden/>
-     <div id="focus-bar" className="mode-bar rounded-lg border bg-popover p-2 shadow-sm" hidden>
-      <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="ghost" size="sm" id="focus-exit">Exit Edit (Tab)</Button></div>
-      <div id="focus-options" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"/><p id="focus-note" className="mt-1 text-xs text-muted-foreground"/>
-     </div>
      <Badge variant="secondary" id="viewport-hint" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
     </div>
     <section id="review" className="rounded-lg bg-card p-4" hidden/>
