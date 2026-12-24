@@ -1,6 +1,6 @@
 import {add,sub,mul,dot,length,frame,type Frame,type V,type CurveDefinition} from '../portable-project/core.ts';
 export type AxisLock='none'|'U'|'V';
-export type PointSnap={point:V;reference:string;kind:'point'|'endpoint'|'midpoint';parameter?:number;preferred?:boolean};
+export type PointSnap={point:V;reference:string;kind:'point'|'endpoint'|'midpoint';parameter?:number;preferred?:boolean;visible?:boolean};
 export type PointPlacement={frame:Frame;workplane:string;snaps:PointSnap[];objectSnap:boolean;gridStep:number;axis:AxisLock;anchor:V};
 export type PlacementHit={point:V;local:V;reason:string;snap?:PointSnap};
 export function worldWorkplane(name:string):Frame{
@@ -28,7 +28,7 @@ export function snapParameters(def:CurveDefinition):{parameter:number;kind:'endp
 export function closestSnap<T>(snaps:PointSnap[],screen:(p:V)=>T|undefined,distance:(p:T)=>number,config:PointPlacement,threshold=12){
  if(!config.objectSnap)return;
  const ranked=snaps.flatMap((s,index)=>{const projected=screen(s.point),local=localCoordinates(config.frame,s.point);if(projected===undefined||!allowedSnap(local,config.anchor,config.axis))return [];const d=distance(projected);return d<=threshold?[{snap:s,local,d,index}]:[]});
- ranked.sort((a,b)=>Math.abs(a.d-b.d)>.4?a.d-b.d:Number(!!b.snap.preferred)-Number(!!a.snap.preferred)||(a.snap.kind==='point'?0:a.snap.kind==='endpoint'?1:2)-(b.snap.kind==='point'?0:b.snap.kind==='endpoint'?1:2)||a.index-b.index);
+ ranked.sort((a,b)=>Math.abs(a.d-b.d)>.4?a.d-b.d:Number(!!b.snap.preferred)-Number(!!a.snap.preferred)||(a.snap.kind==='point'?0:a.snap.kind==='endpoint'?1:2)-(b.snap.kind==='point'?0:b.snap.kind==='endpoint'?1:2)||Number(!!b.snap.visible)-Number(!!a.snap.visible)||a.index-b.index);
  return ranked[0]
 }
 export function snapReason(s:PointSnap,local:V){return (s.kind==='point'?'Point':s.kind==='endpoint'?'Endpoint':'Segment midpoint')+' · '+s.reference+(s.parameter!==undefined?' @ '+Number(s.parameter.toFixed(6)):'')+' · associative'+(Math.abs(local[2])>1e-7?' · off plane (not projected)':'')}

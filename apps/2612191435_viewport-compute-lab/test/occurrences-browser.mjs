@@ -8,7 +8,7 @@ const source=async()=>{const d=page.waitForEvent('download');await click('Downlo
 const edit=async s=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(s);await click('Run');await valid()};
 const selected=()=>page.locator('#entry-list [aria-selected=true]').evaluateAll(es=>es.map(e=>e.closest('[data-name]').dataset.name));
 const canvas=page.locator('#viewport canvas');
-const pick=async()=>{const box=await canvas.boundingBox();await canvas.click({position:{x:box.width/2,y:box.height/2}})};
+const pick=async(alt=false)=>{const box=await canvas.boundingBox();await canvas.click({position:{x:box.width/2,y:box.height/2},modifiers:alt?['Alt']:[]})};
 const options=()=>page.getByLabel('Shared geometry addresses',{exact:true}).locator('option').allTextContents();
 try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
@@ -20,7 +20,7 @@ try{
   assert.deepEqual(await selected(),['a']);assert.deepEqual((await options()).slice(1),['b','nested[0]']);
  }
  await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'b'});assert.deepEqual(await selected(),['b']);await pick();assert.deepEqual(await selected(),['b']);
- await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'nested[0]'});assert.deepEqual(await selected(),['nested']);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);
+ await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'nested[0]'});assert.deepEqual(await selected(),['nested']);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await pick();assert.equal(await page.locator('.output-address').innerText(),'nested');await pick(true);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);
  await page.keyboard.press('i');await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await page.keyboard.press('Escape');
  await page.keyboard.press('e');await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await page.keyboard.press('Escape');
  // Source stays untouched by interaction.

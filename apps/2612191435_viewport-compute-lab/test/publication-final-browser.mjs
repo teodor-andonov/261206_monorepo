@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {PDFDocument,PDFArray,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
@@ -23,7 +24,7 @@ try{
  await page.goto(process.argv[2]??'http://127.0.0.1:4383/');await status(/Valid executable/);
  // Real editable building datum changes wall geometry and schedule, not a separately generated report.
  await row('topLevel').click();const elevation=page.locator('#inspect').getByLabel('Elevation (m)',{exact:true});await elevation.fill('3.4');await elevation.press('Tab');await status(/Valid executable/);
- await row('bay').click();const inspect=page.locator('#inspect');await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:'wall',exact:true}).click();
+ await row('bay').click();const inspect=page.locator('#inspect');await chooseOutput(page,'wall');
  await row('returnWall').click({modifiers:['Control']});await row('lower').click({modifiers:['Control']});
  await page.evaluate(()=>window.__publishFolder='publication-final');await click('Publish');const dialog=page.getByRole('dialog');await dialog.getByLabel('Output name').fill('architecture');
  for(const n of ['baySchedule','assessment','buildingSheet','facadeSheet','SVG','PNG','PDF','3DM'])await dialog.getByRole('checkbox',{name:n,exact:true}).check();

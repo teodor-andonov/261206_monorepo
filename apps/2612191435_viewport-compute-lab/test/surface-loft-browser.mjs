@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync} from 'node:fs';
@@ -8,7 +9,7 @@ const source=async()=>{const d=page.waitForEvent('download');await click('Downlo
 const field=async(label,value,host=form)=>{const input=host.getByLabel(label,{exact:true});await input.fill(String(value));await input.press('Tab')};
 const apply=async()=>{await form.getByRole('button',{name:'Apply',exact:true}).click();await valid()};
 const create=async(name,nums={},refs={})=>{await click(name);for(const [k,v] of Object.entries(nums))await field(k,v);for(const [k,v] of Object.entries(refs))await form.getByLabel(k,{exact:true}).selectOption(v);await apply()};
-const child=async n=>{await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+const child=async n=>{await chooseOutput(page,n)};
 try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
  for(const [X,Y,Z] of [[0,0,0],[4,0,0],[0,0,2],[2,1,2],[4,0,2],[0,1,4],[4,1,4]])await create('Point',{X,Y,Z});

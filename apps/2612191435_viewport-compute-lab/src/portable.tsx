@@ -13,8 +13,8 @@ import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type
 import {renderPage,AddressedTable} from './ui/page-view';
 import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem} from '../portable-project/core.ts';
 import type {Gizmo} from './viewport.ts';
-import {EditorState} from '@codemirror/state';
-import {EditorView,lineNumbers,highlightActiveLine} from '@codemirror/view';
+import {EditorState,StateEffect,StateField} from '@codemirror/state';
+import {EditorView,lineNumbers,highlightActiveLine,Decoration,type DecorationSet} from '@codemirror/view';
 import {javascript} from '@codemirror/lang-javascript';
 import {syntaxHighlighting,HighlightStyle} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
@@ -28,16 +28,16 @@ import {editableOrange} from './focus-colors.ts';
 import {listReferences,referenceList,appendList,reorderList,portReady,draftReady} from './command-session.ts';
 import {worldWorkplane,localCoordinates,worldCoordinates,constrainLocal,snapParameters,type AxisLock,type PointSnap,type PointPlacement,type PlacementHit} from './point-placement.ts';
 import {beginActivity,expandActivity,effectiveMode,escapeAction,canClearOnEmpty,type Activity,type InteractionMode} from './interaction-state.ts';
-import {isRowRecord,rowRecordFromValue} from './record-table.ts';
+import {isRowRecord} from './record-table.ts';
 import {mountWorkspace,showSyncDialog} from './ui/shell.tsx';
 import {renderRegion} from './ui/mount.tsx';
-import {ExplorerView,CommandPalette,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
+import {ExplorerView,CommandPalette,CallIdentity,type ExplorerGroup,type ExplorerRow} from './ui/construction.tsx';
 import {memberOverrideScope,writableInput} from './edit-scope';
 import {Fragment,type ReactNode} from 'react';
-import {Action,Field,Choice,ChildList} from './ui/fields';
+import {Action,Field,Choice} from './ui/fields';
+import {OutputTree} from './ui/output-tree';
 import {NativeSelect,NativeSelectOption} from './ui/shadcn/native-select';
 import {Label} from './ui/shadcn/label';
-import {Accordion,AccordionItem,AccordionTrigger,AccordionContent} from './ui/shadcn/accordion';
 import {Separator} from './ui/shadcn/separator';
 import {RecordTableEditor} from './ui/record-table-editor';
 import './ui/tokens.css';
@@ -82,6 +82,28 @@ let files:Files={...starterProjectFiles},filename='project.ts',model:Evaluation=
 let draft:Draft|undefined,pickTarget:PickTarget|undefined,preview:Evaluation|undefined,revealed=new Set<string>(),isolated=false,movePoint=false,undoStack:Files[]=[],redoStack:Files[]=[],lastRun:Files={...files};
 const code=$('#code'),fileSelect=$<HTMLSelectElement>('#file-select');
 let syncingEditor=false;
+type SourceMarker={from:number;address:string};
+const setSourceMarker=StateEffect.define<SourceMarker[]>();
+const sourceMarker=StateField.define<DecorationSet>({
+ create:()=>Decoration.none,update:(value,tr)=>{value=value.map(tr.changes);for(const effect of tr.effects)if(effect.is(setSourceMarker)){
+  const lines=new Map<number,string[]>();for(const m of effect.value){const from=tr.state.doc.lineAt(m.from).from,addresses=lines.get(from)??[];addresses.push(m.address);lines.set(from,addresses)}
+  value=Decoration.set([...lines].map(([from,addresses])=>Decoration.line({attributes:{class:'cm-selected-binding',title:'Selected output: '+addresses.join(', ')}}).range(from)),true)
+ }return value},provide:f=>EditorView.decorations.from(f)
+});
+let markerIdentity='',sourceMarkerQueued=false;
+function syncSourceMarker(){
+ if(sourceMarkerQueued)return;sourceMarkerQueued=true;queueMicrotask(()=>{sourceMarkerQueued=false;
+  const defs=definitions(source()),markers:SourceMarker[]=filename==='project.ts'?visualPicks().flatMap(p=>{const d=defs.get(p.name);return d?[{from:d.from,address:refForPick(p)??p.name}]:[]}):[];
+  const id=JSON.stringify([markers,sourceRevision,filename]);
+  code.dataset.selectedAddress=markers[0]?.address??'';code.dataset.selectedAddresses=JSON.stringify(markers.map(m=>m.address));
+  if(id!==markerIdentity){markerIdentity=id;const effects:StateEffect<unknown>[]=[setSourceMarker.of(markers)];if(markers[0]&&!graphActive&&!editor.hasFocus)effects.push(EditorView.scrollIntoView(markers[0].from,{y:'nearest'}));editor.dispatch({effects})}
+ })
+}
+function selectSourceAt(position:number){if(filename!=='project.ts'||draft||pickTarget||!ready||busy)return;
+ const definition=[...definitions(source()).values()].find(d=>position>=d.from&&position<=d.to);if(!definition||!current(definition.name))return;
+ const arg=definition.args.find(a=>position>=a.from&&position<=a.to&&a.ref);const reference=arg?.ref?references.resolve(arg.ref):undefined;
+ const picked=reference?.pick??{name:definition.name};if(!samePick(selection,picked)&&inModeScope(picked))choose(picked)
+}
 const projectHighlight=HighlightStyle.define([
  {tag:[tags.keyword,tags.operatorKeyword,tags.modifier],color:'var(--syntax-keyword)'},
  {tag:[tags.string,tags.special(tags.string)],color:'var(--syntax-string)'},
@@ -92,8 +114,8 @@ const projectHighlight=HighlightStyle.define([
  {tag:[tags.variableName,tags.propertyName,tags.name],color:'var(--foreground)'},
  {tag:[tags.operator,tags.punctuation,tags.bracket],color:'var(--muted-foreground)'}
 ]);
-const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename] as string,extensions:[lineNumbers(),highlightActiveLine(),javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}})]})});
-function updateEditor(value:string){syncingEditor=true;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value}});syncingEditor=false}
+const editor=new EditorView({parent:code,state:EditorState.create({doc:files[filename] as string,extensions:[lineNumbers(),highlightActiveLine(),sourceMarker,javascript({typescript:true}),syntaxHighlighting(projectHighlight),EditorView.theme({'&':{background:'var(--background)',color:'var(--foreground)',height:'100%',fontSize:'12px'},'.cm-gutters':{background:'var(--sidebar)',color:'var(--muted-foreground)',borderColor:'var(--border)'},'.cm-activeLine,.cm-activeLineGutter':{background:'var(--accent)'}}),EditorView.updateListener.of(u=>{if(u.docChanged&&!syncingEditor){files[filename]=u.state.doc.toString();sourceRevision++;ready=false;invalidatePreviews();movePoint=false;status('Source changed – Run to evaluate');render()}else if(u.selectionSet&&u.state.selection.main.empty&&!syncingEditor&&u.transactions.some(tr=>tr.isUserEvent('select.pointer'))){const position=u.state.selection.main.head;queueMicrotask(()=>selectSourceAt(position))}})]})});
+function updateEditor(value:string){syncingEditor=true;markerIdentity='';editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value},effects:setSourceMarker.of([])});syncingEditor=false;syncSourceMarker()}
 const source=()=>files['project.ts'] as string;
 function status(text:string,error=false){$('#status').textContent=text;$('#status').className=error?'truncate text-destructive':'truncate text-muted-foreground'}
 function setFiles(next:Files,focus=filename){sourceRevision++;invalidatePreviews();files={...next};filename=Object.hasOwn(files,focus)?focus:'project.ts';fileSelect.replaceChildren(...Object.keys(files).filter(k=>typeof files[k]==='string').map(k=>{const o=el('option',k);o.value=k;return o}));fileSelect.value=filename;updateEditor(files[filename] as string??'');}
@@ -162,8 +184,8 @@ function choose(p:Pick,additive=false){if(!inModeScope(p)||activity&&!pickTarget
   else if(draft){updateDraftArg(draft,target.index,JSON.stringify(paths))}return
  }
  const address=refForPick(p);if(address&&compatible(address,port)){onPickReference(address);return}status('Choose a compatible '+port.label,true);return}if(additive){const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);if(!selection.name&&focusTarget)selection=focusTarget;if(!focusTarget&&!isolated)revealed=new Set([...revealed].filter(ref=>{const q=references.resolve(ref)?.pick;return q&&selectedPicks().some(p=>picksOverlap(p,q))}))}
-else{selection=p;multi=[];rangeAnchor=p.name;if(!focusTarget)revealed.clear();showPath(p)}
-activeHandle=0;movePoint=false;render();$('#inspect').scrollTop=0;$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
+else{selection=p;multi=[];rangeAnchor=p.name;if(!focusTarget)revealed.clear();showPath(p);if(graphActive&&graphScope&&!computeGraph(source(),model,graphScope).some(n=>n.name===p.name))graphScope=Object.entries(model.groups).find(([,names])=>names.includes(p.name))?.[0]??''}
+activeHandle=0;movePoint=false;render();$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
 function compatible(name:string,port:Port){return compatibleValue(current(name),port.accept);}
 function namedWorkplane(){return pointPlane.startsWith('ref:')?pointPlane.slice(4):undefined}
 function pointFrame():Frame|undefined{
@@ -175,13 +197,13 @@ function supportsCommand(name:string){return model.commands.some(c=>c.name===nam
 function pointConfig(draw:Mark[]=[]):PointPlacement|undefined{
  if(!draft||!pickTarget?.port.accept?.includes('point'))return;const frame=pointFrame();if(!frame)return;
  const visible=new Map<string,Pick>();for(const m of draw)if(m.focusRole!=='context')for(const p of markOccurrences(m))if(inModeScope(p))visible.set(pickKey(p),p);
- const preferred=visualPicks(),snaps:PointSnap[]=[];
+ const preferred=visualPicks(),snaps:PointSnap[]=[],savedRules=actualVisibleRules();
  for(const p of [...visible.values()].sort((a,b)=>(references.order.get(pickKey(a))??Infinity)-(references.order.get(pickKey(b))??Infinity))){
-  const ref=references.pick(p);if(!ref)continue;const selected=preferred.some(q=>samePick(p,q));
-  if(ref.value.kind==='point'){const value=ref.value as Point;if(value.p)snaps.push({point:value.p,reference:ref.expression,kind:'point',preferred:selected})}
+  const ref=references.pick(p);if(!ref)continue;const selected=preferred.some(q=>pickContains(q,p)),visible=visibleAt(savedRules,p);
+  if(ref.value.kind==='point'){const value=ref.value as Point;if(value.p)snaps.push({point:value.p,reference:ref.expression,kind:'point',preferred:selected,visible})}
   else if(ref.value.kind==='curve'&&supportsCommand('pointOnCurve')){
    const value=ref.value as Curve;if(!value.definition)continue;
-   for(const snap of snapParameters(value.definition))snaps.push({point:sample(value,snap.parameter),reference:ref.expression,kind:snap.kind,parameter:snap.parameter,preferred:selected})
+   for(const snap of snapParameters(value.definition))snaps.push({point:sample(value,snap.parameter),reference:ref.expression,kind:snap.kind,parameter:snap.parameter,preferred:selected,visible})
   }
  }
  for(const [name,p] of Object.entries(usedPending(draft)))snaps.push({point:p.point,reference:name,kind:'point'});
@@ -233,13 +255,13 @@ function sceneSettings(e:Evaluation){return viewSettings(e.values[representation
 function normalScene(e:Evaluation,extra:Iterable<string>=revealed){const settings=sceneSettings(e),base=viewMarks(e,settings),additional=[...extra];return additional.length?mergeMarks([...base,...viewMarks(e,{...settings,objects:additional,temporary:true})],dataReferences(e.values).order):base.slice()}
 function isolateScene(e:Evaluation,picks:Pick[]=isolatedPicks){const settings=sceneSettings(e),index=dataReferences(e.values);return viewMarks(e,{...settings,objects:picks.flatMap(p=>{const ref=index.pick(p);return ref?[ref.expression]:[]}),temporary:true}).flatMap(m=>{const occurrences=markOccurrences(m).filter(q=>picks.some(p=>pickContains(p,q)));return occurrences.length?[{...m,pick:occurrences[0],occurrences}]:[]})}
 function scopedMarks(draw:Mark[],candidates?:Set<string>){
- const selected=visualPicks(),scope=activeMode()!=='normal';
+ const selected=visualPicks(),scope=activeMode()!=='normal',rules=candidates?actualVisibleRules():[];
  return draw.map(m=>{
   const projected=markOccurrences(m).filter(inModeScope);
   // Explicitly selected hidden aliases remain pickable without changing saved visibility.
-  const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickKey(p)===pickKey(q))&&inModeScope(p));
-  const occurrences=scope?[...projected].sort((a,b)=>Number(pickKey(b)===pickKey(m.pick))-Number(pickKey(a)===pickKey(m.pick))):[...projected,...chosen];
-  const pick=resolveOccurrence(occurrences,selected,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
+  const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickContains(q,p))&&inModeScope(p));
+  const occurrences=scope?[...projected].sort((a,b)=>Number(pickKey(b)===pickKey(m.pick))-Number(pickKey(a)===pickKey(m.pick))):[...projected,...chosen].sort((a,b)=>candidates?Number(visibleAt(rules,b))-Number(visibleAt(rules,a)):0);
+  const preferred=[...selected,...selected.flatMap(q=>occurrences.filter(p=>pickContains(q,p)))];const pick=resolveOccurrence(occurrences,preferred,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
   return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick&&m.focusRole!=='context'};
  })
 }
@@ -328,7 +350,8 @@ async function pumpDrag(){
   if(next.session===dragGeneration&&dragPlan){dragPreview=r;paintDrag(r);status(focusTarget?'Live preview - shared input; other outputs may change; release to commit':'Live preview - release to commit')}
  }catch{}finally{dragInFlight=false;if(dragPending)window.setTimeout(()=>void pumpDrag(),16)}
 }
-const viewport=makeViewport($('#viewport'),(p,additive)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(p,additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
+function viewportPick(p:Pick,exact=false):Pick{return exact||!!pickTarget||activeMode()!=='normal'?p:{name:p.name}}
+const viewport=makeViewport($('#viewport'),(p,additive,exact)=>{if(!pickTarget)$<HTMLInputElement>('#explorer-filter').value='';choose(viewportPick(p,exact),additive)},i=>{activeHandle=i;movePoint=true;render()},(phase,p,d)=>{
  if(phase==='start'){dragGeneration++;dragPlan=handles()[activeHandle];dragPending=undefined;return}
  if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();return}
  if(!dragPlan||!ready)return;
@@ -336,7 +359,7 @@ const viewport=makeViewport($('#viewport'),(p,additive)=>{if(!pickTarget)$<HTMLI
   if(phase==='preview'){dragPending={text:next,session:dragGeneration};void pumpDrag()}
   else{dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;void commit(next,selection)}
  }catch(e){status(String(e),true)}
-},hit=>acceptPointPlacement(hit),()=>{if(!draft&&!pickTarget)clearSelection()},p=>activateHandle(p));
+},hit=>acceptPointPlacement(hit),()=>{if(!draft&&!pickTarget)clearSelection()},(p,exact)=>activateHandle(viewportPick(p,exact)),(p,exact)=>{const chosen=viewportPick(p,exact);const value=memberFor(chosen)??current(chosen.name);return (refForPick(chosen)??chosen.name)+(value?' · '+value.kind:'')});
 function onPickReference(name:string){
  const target=pickTarget!;if(draft&&target.port.accept?.includes('point')){const pending=draft.pending[name],value=current(name) as Point|undefined;if(pending)placementAnchor=pending.point;else if(value?.kind==='point'){placementAnchor=value.p;pointLastReason='Exact point reference: '+name}}
  if(target.port.kind==='objects'){
@@ -447,42 +470,60 @@ function inspectorContent(){
  if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;queuePreview()}}/>{d.descriptor.ports.map((p,i)=><Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}{mode()!=='normal'&&<p className="text-xs text-muted-foreground">Apply returns to Normal and shows the new result.</p>}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
- const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[],children=(member??v).members??[],showOutput=!!member||!!selection.output;
+ const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
  const address=refForPick(selection)??selection.name;
  const alternatives=new Map<string,Pick>();
  for(const primitive of (member??v).geometry??[])for(const p of references.occurrences.get(primitive)??[]){
   if(pickKey(p)!==pickKey(selection)&&inModeScope(p))alternatives.set(pickKey(p),p)
  }
  const literal=def&&!def.callee&&isRowRecord(def.value.literal)?def.value.literal:undefined;
- const table=!member?(literal??rowRecordFromValue(v)):undefined;
- const consumers=[...definitions(source()).values()].filter(d=>d.args.some(a=>a.ref===selection.name||a.refs?.includes(selection.name))).map(d=>d.name);
- const properties=member?.properties??v.properties??{}, normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+ const table=literal;
+ const consumers=computeGraph(source(),model).filter(n=>n.name!==selection.name&&n.inputs.some(i=>i.refs.some(r=>picksOverlap(selection,r.pick)))).map(n=>n.name);
+ const properties=member?.properties??v.properties??{};
  const override=memberOverrideScope(cmd,def,member,path);
  const plan=focusTarget?currentFocusPlan():normalPlan();
  const disabled=!ready||busy,temporary=!!(focusTarget||isolated),geometry=hasGeometry(member??v),shown=isDrawn(selection);
- return <Fragment key={pickKey(selection)+':'+String(selection.output)}>
- <h2 className="text-base font-medium break-words text-[var(--focus)]">{member?member.id:selection.name}</h2><p className="text-sm text-muted-foreground">{shapeLabel(member??v)}</p>{geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{temporary?(shown?'Shown in temporary mode':'Not drawn separately in this mode'):isPreviewed(selection)&&shown&&!savedVisible(selection)?'Temporary preview (not saved)':savedVisible(selection)?'Shown in saved view':shown?'Shown through another call · not saved here':'Hidden in saved view · F to preview'}</p>}
- {showOutput?<><code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><Action onClick={()=>choose({name:selection.name})}>{def?.callee?'Inputs: '+selection.name+' = '+def.callee+'()':'Inspect '+selection.name}</Action>{path.length>1&&<Action onClick={()=>choose({name:selection.name,member:pathKey(path.slice(0,-1))})}>Parent output</Action>}{graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}{member&&hasGeometry(member)&&<div className="flex items-center gap-2"><Choice name={'Show '+address+' in view'} checked={temporary?shown:visibleAt(actualVisibleRules(),selection)} disabled={temporary||disabled||current(representation)?.kind==='page'} onChange={show=>toggleVisibility(selection,show)}> Visible in view</Choice></div>}</>:def?.callee&&<code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{selection.name+' = '+def.callee+'(…) '}</code>}
+ return <>
+ <Action variant="ghost" className="w-full min-w-0 justify-start px-1" aria-label={"Inspect "+selection.name} onClick={()=>choose({name:selection.name})}><CallIdentity name={selection.name} command={cmd} callee={def?.callee}/></Action>
+ <h2 className="sr-only">{selection.name}</h2>
+ <div id="inspector-inputs" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Inputs</h3>
  {<div id="edit-scope" className="grid gap-1 text-xs text-muted-foreground"><span>Owner: {selection.name}{def?.callee?' = '+def.callee+'()':''}</span>{member?<span>{override?'Member-local override: '+override.label+'; other inputs belong to the whole call.':'No writable member-local override. Edit the owning call or its upstream inputs.'}</span>:<span>Shared call or data inputs: changes may affect other outputs.</span>}{focusTarget&&!samePick(selection,focusTarget)&&<span>Editing input for {refForPick(focusTarget)??focusTarget.name} — changes may affect other outputs.</span>}{plan?.partial&&<><span data-testid="partial-dependencies">Partial dependencies: untraced values may also control this result.</span>{plan.unresolved.find(u=>u.name!==selection.name)&&(()=>{const u=plan.unresolved.find(u=>u.name!==selection.name)!;return <Action onClick={()=>focusSource(u.name,u.index,true)}>Open untraced input: {u.name}</Action>})()}</>}</div>}
- {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
+
  {def&&!cmd&&!def.value.editable&&<Action onClick={()=>focusSource(selection.name,undefined,true)}>Open expression in Script</Action>}
  {def&&!cmd&&def.value.editable&&['number','string','boolean'].includes(v.kind)&&typeof def.value.literal!=='undefined'&&<Field aria-label="Value" value={String(def.value.literal)} disabled={!ready} commit={s=>{try{const value=v.kind==='number'?Number(s):v.kind==='boolean'?s==='true':s;if(v.kind==='number'&&!Number.isFinite(value))throw Error('Not a finite number');void commit(replaceSpan(source(),def.value,JSON.stringify(value)),selection)}catch(e){status(String(e),true)}}}/>}
- {table&&<><div className="text-sm font-medium">Data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
- {def&&cmd&&<>{!member&&<><div className="text-sm font-medium">Inputs · {cmd.label}</div>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const supported=writableInput(p,a),editable=!disabled&&supported;return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>startReference({port:p,index:i,edit:selection.name}),followRef:p.kind==='objects'?followInput:undefined,follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small><Action onClick={()=>focusSource(selection.name,i,true)}>Open {p.label} expression in Script</Action>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
+
+ {table&&<><div className="text-xs text-muted-foreground">Authored data</div><RecordTableEditor key={JSON.stringify(table)} input={table} editable={!!literal&&!disabled} onApply={async value=>{if(!literal||!def)return false;return commit(replaceSpan(source(),def.value,JSON.stringify(value,null,2)),selection)}} onError={message=>status(message,true)}/></>}
+
+ {def&&cmd&&<>{cmd.ports.map((p,i)=>{const a=def.args[i];if(!a)return null;if(v.kind==='view'&&p.kind==='references')return <p key={i} className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;const supported=writableInput(p,a),editable=!disabled&&supported;return <Fragment key={i}>{inputControl(p,p.kind==='reference'?(a.ref??a.text):a.text,s=>{try{void commit(editArgument(source(),selection.name,i,s),selection)}catch(e){status(String(e),true)}},{editable,memberRoot:p.kind==='memberKeys'?def.args[0]?.ref:undefined,pick:()=>startReference({port:p,index:i,edit:selection.name}),followRef:p.kind==='objects'?followInput:undefined,follow:a.ref&&current(a.ref)?()=>followInput(a.ref!):undefined})}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression · read-only</small><Action onClick={()=>focusSource(selection.name,i,true)}>Open {p.label} expression in Script</Action>{a.ref&&current(a.ref)&&p.kind!=='reference'&&<Action onClick={()=>followInput(a.ref!)}>Follow {p.label}</Action>}</>}</Fragment>})}</>}
+
+ {!cmd&&!table&&!def?.value.editable&&(!def||def.value.literal===undefined)&&<p className="text-xs text-muted-foreground">No directly editable inputs.</p>}
+ </div><Separator/>
+ <div id="inspector-used-by" className="grid min-w-0 gap-1"><h3 className="text-sm font-medium">Used by</h3>{consumers.length?consumers.map(n=><Action variant="ghost" key={n} className="w-full min-w-0 justify-start px-1" disabled={!inModeScope({name:n})} onClick={()=>choose({name:n})} aria-label={n}><CallIdentity name={n} callee={definitions(source()).get(n)?.callee} command={descriptor(n)}/></Action>):<p className="text-xs text-muted-foreground">No known downstream references.</p>}</div><Separator/>
+ <div id="inspector-outputs" data-selected-path={selection.member??pathKey([])} className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Outputs <span className="text-xs font-normal text-muted-foreground">{shapeLabel(v)}</span></h3><OutputTree key={selection.name} name={selection.name} value={v} selection={selection} address={refForPick} canSelect={inModeScope} onSelect={choose}/></div><Separator/>
+ <div id="inspector-properties" className="grid min-w-0 gap-2"><h3 className="text-sm font-medium">Selected output properties</h3>
+ <code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><p className="text-xs text-muted-foreground">{shapeLabel(member??v)}</p>
+ {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{temporary?(shown?"Shown in temporary mode":"Not drawn separately in this mode"):isPreviewed(selection)&&shown&&!savedVisible(selection)?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Shown through another call · not saved here":"Hidden in saved view · F to preview"}</p>}
+ {member&&geometry&&<Choice name={"Show "+address+" in view"} checked={temporary?shown:visibleAt(actualVisibleRules(),selection)} disabled={temporary||disabled||current(representation)?.kind==="page"} onChange={show=>toggleVisibility(selection,show)}>Visible in view</Choice>}
+ {graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}
+ {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
+
  {member&&override&&<div className="grid min-w-0 gap-2"><Label>{override.label}</Label><Field type="number" step="any" aria-label={override.label} value={String(member.properties[override.property]??'')} disabled={disabled} commit={s=>{if(!s.trim()){status('Use Clear override to restore rule',true);return}try{void commit(overrideMember(source(),selection.name,override.argument,member.id,Number(s)),selection)}catch(e){status(String(e),true)}}}/><Action disabled={disabled} onClick={()=>{try{void commit(overrideMember(source(),selection.name,override.argument,member.id,undefined),selection)}catch(e){status(String(e),true)}}}>Clear override</Action></div>}
- {handles().map((h,i)=><Action key={i} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);if(movePoint)previewHidden(selection);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}</>}
- {!member&&consumers.length>0&&<><div className="text-sm font-medium">Used by</div>{consumers.map(n=><Action key={n} disabled={!inModeScope({name:n})} onClick={()=>choose({name:n})}>{n}</Action>)}</>}
+
+ {handles().map((h,i)=><Action key={i} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);if(movePoint)previewHidden(selection);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}
+
  {member?.source&&<p className="text-sm text-muted-foreground">Source member: {member.source}</p>}
- <Accordion defaultValue={showOutput||children.length>0||v.kind==='table'?['output']:[]}><AccordionItem value="output"><AccordionTrigger>Output · {shapeLabel(member??v)}</AccordionTrigger><AccordionContent keepMounted className="grid gap-2">
- {Object.entries(properties).filter(([k,val])=>!(v.kind==='table'&&!member&&(k==='rows'||k==='rowAddresses'))&&!cmd?.ports.some((p,i)=>normalized(p.label)===normalized(k)&&def?.args[i]?.literal===val)).map(([k,val])=><div key={k} className="flex flex-wrap gap-1 break-all text-xs"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
+
+ {Object.entries(properties).filter(([k,val])=>!(v.kind==='table'&&!member&&(k==='rows'||k==='rowAddresses'))).map(([k,val])=><div key={k} className="flex flex-wrap gap-1 break-all text-xs"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
  {v.kind==='table'&&!member&&<AddressedTable model={model} value={v} onPick={p=>choose(p)}/>}
- {children.length?<ChildList items={children.map(c=>({id:c.id,label:typeof c.access==='number'?'['+c.access+']':c.id,kind:shapeLabel(c),ref:refForPick({name:selection.name,member:pathKey([...path,c.id])}),disabled:!inModeScope({name:selection.name,member:pathKey([...path,c.id])})}))} onChoose={id=>choose({name:selection.name,member:pathKey([...path,id])})}/>:!showOutput&&def?.callee&&<Action onClick={()=>choose({name:selection.name,output:true})}>Inspect output</Action>}
- </AccordionContent></AccordionItem></Accordion><div className="flex flex-wrap gap-1.5">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div></Fragment>
+
+ {!Object.keys(properties).length&&<p className="text-xs text-muted-foreground">{geometry?"No additional named properties.":"No additional named data."}</p>}
+<div className="flex flex-wrap gap-1.5">{(v.kind==='view'||v.kind==='page')&&<Action onClick={()=>openRepresentation(selection.name)}>Open {v.kind}</Action>}</div>
+ </div></>
 }
-let inspectorIdentity='';
+let inspectorIdentity='',inspectorPickIdentity='';
 function renderInspector(){
- const host=$('#inspect'),identity=draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)+':'+String(selection.output);
- renderRegion(host,<><div className="text-sm font-semibold">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):pickKey(selection)}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}
+ const host=$('#inspect'),identity=draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name;
+ renderRegion(host,<><div className="text-sm font-semibold">{draft?'Creating':'Inspector'}</div><Separator/><Fragment key={draft?'draft:'+draft.descriptor.name:multi.length?'multi:'+selectedPicks().map(pickKey).join('|'):selection.name}>{inspectorContent()}</Fragment></>);if(inspectorIdentity!==identity){host.scrollTop=0;inspectorIdentity=identity}const exact=draft||multi.length?'':pickKey(selection);if(inspectorPickIdentity!==exact){inspectorPickIdentity=exact;if(selection.member&&!draft&&!multi.length)requestAnimationFrame(()=>{if(inspectorPickIdentity!==exact)return;const chosen=host.querySelector('#inspector-outputs [aria-current=true]');chosen?.scrollIntoView({block:'nearest'});host.querySelector('#inspector-outputs h3')?.scrollIntoView({block:'start'})})}
 }
 const collapsedGroups=new Set<string>();let rangeAnchor='';
  const shapeLabel=(v:Value|Member)=>{if(!v.members)return v.kind;const types=[...new Set(v.members.map(m=>m.kind))];return types.length===1&&types[0]!==v.kind?types[0]+' ['+v.members.length+'] · '+v.kind:v.kind+' ['+v.members.length+']'};
@@ -523,20 +564,20 @@ function renderGraphPanel(){
  for(const group of Object.keys(model.groups)){const option=el('option',group);option.value=group;scope.append(option)}if(graphScope&&!Object.hasOwn(model.groups,graphScope))graphScope='';scope.value=graphScope;
  if(graphOutput)graphOutput=references.resolve(graphOutput.expression);
  const nodes=computeGraph(source(),model,graphScope,selection),focus=currentFocusPlan(),plan=focus??normalPlan();
- const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphWire?graphWire.from.expression+' → '+graphWire.to+(graphWire.index+1):graphOutput?'Choose a compatible input':'Pick an output port, then an input';
+ const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphWire?graphWire.from.expression+' → '+graphWire.to+(graphWire.index+1):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Pick an output port, then an input';
  $('#graph-apply').hidden=!graphWire;$('#graph-cancel').hidden=!graphOutput&&!graphWire;
- drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!activity,roleFor:name=>!inModeScope({name})?'context':plan?.target.name===name?'target':plan?.roles.get(name),onNode:name=>{if(!inModeScope({name}))return;if(pickTarget){choose({name});return}if(activity)return;choose({name});focusSource(name)},onOutput:r=>{if(!inModeScope(r.pick))return;if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;graphWire=undefined;choose({...r.pick,output:!r.pick.member});focusSource(r.pick.name)},onInput:(node,input)=>{
+ drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!activity,roleFor:name=>!inModeScope({name})?'context':plan?.target.name===name?'target':plan?.roles.get(name),onNode:name=>{if(!inModeScope({name}))return;if(pickTarget){choose({name});return}if(activity)return;choose({name})},onOutput:r=>{if(!inModeScope(r.pick))return;if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;graphWire=undefined;choose(r.pick)},onInput:(node,input)=>{
   if(activity||!inModeScope({name:node.name}))return;
   if(input.partial){choose({name:node.name});focusSource(node.name,input.index,true);return}
   if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
    graphWire={from:graphOutput,to:node.name,index:input.index};renderGraphPanel();
-  }else if(input.refs.length===1&&!graphOutput){followInput(input.refs[0].expression);focusSource(input.refs[0].pick.name)}
-  else {choose({name:node.name});focusSource(node.name);if(graphOutput)status('Choose a compatible, directly editable reference input.',true)}
+  }else if(input.refs.length===1&&!graphOutput){followInput(input.refs[0].expression)}
+  else {choose({name:node.name});if(graphOutput)status('Choose a compatible, directly editable reference input.',true)}
  }});
 }
 function setGraph(active:boolean){
  graphActive=active;$('#code').hidden=active;$('#graph-panel').hidden=!active;fileSelect.hidden=active;$('#download-file').hidden=active;
- if(active){if(!graphScope)graphScope=Object.entries(model.groups).find(([,names])=>names.includes(selection.name))?.[0]??'';renderGraphPanel()}else{graphOutput=undefined;graphWire=undefined;}
+ if(active){if(!graphScope)graphScope=Object.entries(model.groups).find(([,names])=>names.includes(selection.name))?.[0]??'';renderGraphPanel()}else{graphOutput=undefined;graphWire=undefined;markerIdentity='';syncSourceMarker();}
 }
 $<HTMLSelectElement>('#graph-scope').onchange=()=>{graphScope=$<HTMLSelectElement>('#graph-scope').value;renderGraphPanel();$('#graph-scroll').scrollTo(0,0)};
 $('#graph-minus').onclick=()=>{graphZoom=Math.max(.28,graphZoom-.15);renderGraphPanel()};
@@ -595,11 +636,11 @@ function render(){
  const rules=handles();const gizmo=movePoint?rules[activeHandle]:undefined;
  const focus=activeMode()==='edit'?currentFocusPlan():undefined;if(focus){draw=focusDraw(drawModel,focus);if(preview&&draft)draw=draw.concat(marks(preview,[...Object.keys(draft.pending),draft.name],true));if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name})}else {const plan=activeMode()==='normal'&&!activity?.expanded?normalPlan():undefined;if(plan)draw=normalMarks(draw,plan.roles)}
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
- renderExplorer();renderInspector();renderGraphPanel();renderCommands();
+ renderExplorer();renderInspector();syncSourceMarker();renderGraphPanel();renderCommands();
  if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,movePoint?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else viewport.setPointPlacement()
  renderFocusBar(focus);$('#viewport').dataset.focusTarget=focus?refForPick(focus.target)??focus.target.name:'';reportFocusMarks(draw);
  $('#isolation-bar').hidden=activeMode()!=='isolate';$<HTMLButtonElement>('#exit-isolate').disabled=!!activity;
- $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':activity?.expanded?'Full model temporarily available for this command':focus?'Gray context locked · Esc exits Edit':isolated?'Fixed isolated set · Esc restores view':revealed.size?'Temporary preview · clear selection to hide':'Click geometry to inspect · double-click for handles';
+ $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':activity?.expanded?'Full model temporarily available for this command':focus?'Gray context locked · Esc exits Edit':isolated?'Fixed isolated set · Esc restores view':revealed.size?'Temporary preview · clear selection to hide':'Click result · Alt-click member · double-click for handles';
  $<HTMLButtonElement>('#isolate-mode').disabled=!!focus||!!draft||!!pickTarget||pageActive||!isolated&&!selection.name;$('#isolate-mode').setAttribute('aria-pressed',String(isolated));
  const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}{mode()!=='normal'&&!activity?.expanded&&<Action disabled={busy} onClick={expandScope}>Use full model</Action>}{activity?.expanded&&<span className="text-xs">Temporary full model</span>}<Action onClick={cancel}>Cancel</Action></>);
  for(const id of ['new','open','save','export'])$<HTMLButtonElement>('#'+id).disabled=busy;

@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -11,7 +12,7 @@ const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=async(
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};const row=n=>page.locator('[data-name="'+n+'"] .entry'),form=page.locator('#command-form'),inspect=page.locator('#inspect');
 const field=async(label,value,host=form)=>{const input=host.getByLabel(label,{exact:true});await input.fill(String(value));await input.press('Tab')};
 const create=async(name,nums={},refs={})=>{await click(name);for(const [k,v] of Object.entries(nums))await field(k,v);for(const [k,v] of Object.entries(refs))await form.getByLabel(k,{exact:true}).selectOption(v);await form.getByRole('button',{name:'Apply',exact:true}).click();await valid();console.log('Created',name)};
-const child=async n=>{await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+const child=async n=>{await chooseOutput(page,n)};
 const runSaved=async()=>{const files=await page.evaluate(async()=>{const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle('curve-evaluation'),files={};for await(const item of dir.values())if(item.kind==='file')files[item.name]=await(await item.getFile()).text();return files});const directory=mkdtempSync(join(tmpdir(),'curve-eval-'));try{for(const [name,text] of Object.entries(files))writeFileSync(join(directory,name),text);const run=spawnSync(process.execPath,['run.ts'],{cwd:directory,encoding:'utf8'});assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout)}finally{rmSync(directory,{recursive:true,force:true})}};
 const near=(a,b)=>a.forEach((x,i)=>assert(Math.abs(x-b[i])<1e-7,JSON.stringify([a,b])));
 try{

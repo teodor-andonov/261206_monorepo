@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -12,7 +13,7 @@ const option=n=>page.getByRole('option',{name:n,exact:true});
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
 const metrics=()=>page.locator('#viewport').evaluate(e=>JSON.parse(e.dataset.focusMarks));
 const role=(name)=>page.locator('[data-name="'+name+'"]').getAttribute('data-focus-role');
-const child=async name=>{await click('Choose child');await page.locator('.child-options').getByRole('button',{name,exact:true}).click()};
+const child=async name=>{await chooseOutput(page,name)};
 try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();
  const baseline=await source();const normal=await metrics();
@@ -64,7 +65,7 @@ try{
  assert((await metrics()).target<focused.target);await click('Exit Edit (Esc)');assert.equal(await source(),baseline);
  // Partial arbitrary TS remains inspectable, not exact; a hidden 6,000-point output reveals one picked item, not 6,000 rows.
  const code=baseline+'\nexport const many=Array.from({length:6000},(_,i)=>point(i%100,0,Math.floor(i/100)));\n';
- await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(code);await click('Run');await valid();await option('many array').click();await click('Choose child');await page.getByLabel('Filter children',{exact:true}).fill('5999');await page.locator('.child-options').getByRole('button',{name:'5999',exact:true}).click();
+ await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(code);await click('Run');await valid();await option('many array').click();await page.getByLabel('Filter children',{exact:true}).fill('5999');await chooseOutput(page,'5999');
  await click('Edit');assert.equal(await page.locator('#focus-bar').getAttribute('data-partial'),'true');assert.equal((await metrics()).target,1);assert.equal(await page.locator('#entry-list .portable-member').count(),0);await click('Exit Edit (Esc)');assert.equal(await source(),code);
  assert.deepEqual(errors,[]);console.log('Edit colors and scoped picking, E/I/Escape, empty-space isolation, typing safety, physical live edit, Undo, nested selection, partial 6000-point output and restore passed',focused)
 }finally{await browser.close()}

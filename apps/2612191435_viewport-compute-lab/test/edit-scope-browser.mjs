@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -6,7 +7,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const click=n=>page.getByRole(['Script','Graph'].includes(n)?'tab':'button',{name:n,exact:true}).click();
 const select=n=>page.getByRole('option',{name:n,exact:true}).click();
 const valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
-const child=async n=>{await click('Choose child');await page.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+const child=async n=>{await chooseOutput(page,n)};
 const scope=()=>page.locator('#edit-scope').innerText();
 const depth=()=>page.getByLabel('Depth override (mm)',{exact:true});
 const field=async(label,val)=>{const f=page.getByLabel(label,{exact:true});await f.fill(val);await f.press('Tab');await valid()};
@@ -20,7 +21,7 @@ try{
  await field('Depth override (mm)','350');assert.equal(await depth().inputValue(),'350');
  await select('panels collection');await child('left/middle');assert.equal(await depth().inputValue(),'200');
  await click('Undo');await valid();await select('panels collection');await child('middle/right');assert.equal(await depth().inputValue(),'200');
- await click('Inputs: panels = makePanels()');assert.match(await scope(),/Shared call or data inputs/);
+ await click('Inspect panels');assert.match(await scope(),/Shared call or data inputs/);
  await field('Default depth (mm)','275');await child('left/middle');assert.notEqual(await depth().inputValue(),'200');
  await select('panels collection');await child('middle/right');assert.notEqual(await depth().inputValue(),'200');await click('Undo');await valid();
  await select('panels collection');await child('middle/right');await click('Edit');const pinned=await page.locator('#focus-target').innerText();

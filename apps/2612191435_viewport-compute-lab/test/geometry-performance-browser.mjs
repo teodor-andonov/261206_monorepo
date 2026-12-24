@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync} from 'node:fs';
@@ -16,7 +17,7 @@ try{
  const download=page.waitForEvent('download');await click('Download file');const baseline=readFileSync(await(await download).path(),'utf8');
  const large=baseline.replace(/export const display=\[[^;]+\];/,'export const display=["big","P1"];')+'\nexport const big=Array.from({length:6000},(_,i)=>{const x=i%100*0.24+P1.p[0],z=Math.floor(i/100)*0.24;return {kind:"panel",properties:{i},geometry:[{type:"quad",points:[[x,0,z],[x+.2,0,z],[x+.2,0,z+.2],[x,0,z+.2]],color:0x99aabb}]}});\n';
  await page.locator('.cm-content').focus();await page.keyboard.press('Control+a');await page.keyboard.insertText(large);const a=await metrics();await click('Run');await valid();const b=await metrics();console.log('cold 6000 geometry',JSON.stringify({...delta(a,b),live:b.live}));assert(b.live>=12000);
- await measured('6000 select whole call',()=>select('big array'));await measured('6000 select exact member',async()=>{await click('Choose child');await page.getByLabel('Filter children',{exact:true}).fill('1234');await page.locator('.child-options').getByRole('button',{name:'1234',exact:true}).click()});
+ await measured('6000 select whole call',()=>select('big array'));await measured('6000 select exact member',async()=>{await page.getByLabel('Filter children',{exact:true}).fill('1234');await chooseOutput(page,'1234')});
  await measured('6000 alternate selection',()=>select('P1 point'));await measured('6000 filter and panel',async()=>{await page.locator('#explorer-filter').fill('big');await page.locator('#explorer-filter').fill('');await click('Source');await click('Source')});
  const x=page.getByLabel('X',{exact:true});const value=await x.inputValue();
  const changed=await measured('6000 shared input geometry change',async()=>{await x.fill(String(Number(value)+1));await x.press('Tab');await valid()},false);

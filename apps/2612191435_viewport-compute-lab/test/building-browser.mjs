@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -37,7 +38,7 @@ try{
  await click('Resolve wall openings');await form.getByLabel('Host',{exact:true}).selectOption('wallHost1');
  for(let i=1;i<=3;i++)if(await form.getByLabel('Add Opening requests',{exact:true}).locator('option[value=openingRequest'+i+']').count())await form.getByLabel('Add Opening requests',{exact:true}).selectOption('openingRequest'+i);
  await apply();
- const child=async n=>{await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+ const child=async n=>{await chooseOutput(page,n)};
  const wall=async()=>{await row('resolveWall1').click();await child('wall')};
  const nearVolume=async(expected)=>{const v=Number((await inspect.textContent()).match(/netVolumeM3\s*([0-9.e+-]+)/)?.[1]);assert(Math.abs(v-expected)<1e-9,String(v))};
  await wall();await nearVolume(2.604);
@@ -68,7 +69,7 @@ try{
  await create('Building schedule',{'Source binding':'resolveWall1'},{'Resolved wall':'resolveWall1'});
  await row('buildingSchedule1').click();await page.getByRole('row',{name:'Inspect resolveWall1.fills["W-02"]',exact:true}).click();
  assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
- await inspect.getByRole('button',{name:'Inputs: resolveWall1 = resolveWall()',exact:true}).click();
+ await inspect.getByRole('button',{name:'Inspect resolveWall1',exact:true}).click();
  await inspect.getByRole('button',{name:'Follow Opening requests openingRequest3',exact:true}).click();
  assert.equal(await inspect.getByLabel('Mark',{exact:true}).inputValue(),'W-02');assert.match(await inspect.textContent(),/Computed or unsupported expression/);
  await editSource(await source()+'\nexport const buildCamera=camera("axon");\nexport const buildView=view(["resolveWall1.wall","resolveWall1.fills"],buildCamera,{"resolveWall1/wall":0xc2b7a6,"resolveWall1/fills/W-01":0x78abc6,"resolveWall1/fills/W-02":0x78abc6});\nexport const buildSheet=page("Building study",[{type:"view",ref:"buildView",x:.04,y:.04,w:.92,h:.43},{type:"table",ref:"buildingSchedule1",x:.04,y:.51,w:.92,h:.45}]);\n');

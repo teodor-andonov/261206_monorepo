@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -76,7 +77,7 @@ try{
  await create('Panel analysis',{'Threshold (mm)':250},{'Panel collection':'makePanels1'});
  await row('summarizePanels1').click();assert.match(await inspect.textContent(),/count\s*24/);assert.match(await inspect.textContent(),/totalDepthMm\s*4800/);
  // Exact UV center is an ordinary typed output, and an upstream edit recomputes its normal.
- const chooseChild=async n=>{await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:n,exact:true}).click()};
+ const chooseChild=async n=>{await chooseOutput(page,n)};
  await create('Evaluate cell center',{'Frame width':.4,'Frame height':.4},{Cell:'memberAt(guideGrid1, ["F/b2/b3/d0/d1"])!'});
  await create('Line from vector',{Length:.2},{Origin:'evaluateCellCenter1.point',Direction:'evaluateCellCenter1.normal'});
  await row('evaluateCellCenter1').click();await chooseChild('normal');const normalBefore=await inspect.textContent();

@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -13,7 +14,7 @@ const source=async()=>{const d=page.waitForEvent('download');await click('Downlo
 const option=n=>page.getByRole('option',{name:n,exact:true});
 try{
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();
- const child=async name=>{await page.getByRole('button',{name:'Choose child',exact:true}).click();await page.locator('.child-options').getByRole('button',{name,exact:true}).click()};
+ const child=async name=>{await chooseOutput(page,name)};
  await option('division record').click();await child('surface1');await child('edges');await child('U/b0/d0/b0/d1');
  await click('Move');await page.getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();assert((await source()).includes('division.surface1.edges["U/b0/d0/b0/d1"]'));
  await click('Undo');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();

@@ -1,3 +1,4 @@
+import {chooseOutput,chooseParent} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -13,7 +14,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const valid=()=>page.getByRole('status').filter({hasText:/Valid executable project|Opened project folder/}).waitFor();
 const select=(name)=>page.getByRole('option',{name,exact:true}).click();
 const click=(name)=>page.getByRole('button',{name,exact:true}).click();
-const child=async(name)=>{await page.locator('#inspect').getByRole('button',{name:'Choose child',exact:true}).click();await page.locator('#inspect .child-options').getByRole('button',{name,exact:true}).click()};
+const child=async(name)=>{await chooseOutput(page,name)};
 const source=async()=>{const pending=page.waitForEvent('download');await click('Download file');return readFileSync(await (await pending).path(),'utf8')};
 const chooseFolder=name=>page.evaluate(n=>window.__projectPickerName=n,name);
 const savedFiles=name=>page.evaluate(async name=>{
@@ -99,19 +100,19 @@ try{
  await select('nestedPanels collection');assert.equal(await page.locator('#entry-list .portable-member[data-ref^="memberAt(nestedPanels"]').count(),0);
  await child('Module A');await child('middle/right');await click('Isolate');await click('Zoom');await page.waitForTimeout(150);
  const memberBox=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(memberBox.x+memberBox.width/2,memberBox.y+memberBox.height/2);
- assert.equal(await page.locator('#inspect h2').innerText(),'middle/right');
+ assert.match(await page.locator('#inspect .output-address').innerText(),/middle\/right/);
  assert((await page.locator('#inspect .output-address').innerText()).includes('Module A'));await click('Exit isolation');
  await click('Pick members');assert((await page.locator('#inspect').innerText()).includes('Module A / middle/right'));await click('Apply');await valid();
  assert.match(await source(),/pickMembers\(nestedPanels, \[\["Module A","middle\/right"\]\]\)/);
  await click('Move');await page.locator('#inspect').getByLabel('Vector',{exact:true}).selectOption('trVector');await click('Apply');await valid();
  assert.match(await source(),/move\(\[pickMembers\d+\], trVector\)/);await click('Undo');await valid();await click('Undo');await valid();
  await select('nestedPanels collection');await child('Module A');await child('left/middle');
- await click('Parent output');assert.equal(await page.locator('#inspect h2').innerText(),'Module A');
+ await chooseParent(page);assert.match(await page.locator('#inspect .output-address').innerText(),/Module A/);
  await click('Inspect nestedPanels');assert.equal(await page.locator('#inspect h2').innerText(),'nestedPanels');
  // Full 12-bay nested assembly: generated component and its producing function.
  await select('assembly collection');await child('F/b6/b7/d0/d1');await child('frame');await child('left');await child('fixing1');
  assert((await page.locator('#inspect .output-address').innerText()).includes('frame'));
- await click('Parent output');await click('Parent output');await click('Parent output');
+ await chooseParent(page);await chooseParent(page);await chooseParent(page);
  // Aggregate owners have no single primitive alias; navigate the exact producing member through Explorer/Inspector.
  await select('modules collection');await child('F/b6/b7/d0/d1');await field('Depth override (mm)','180');
  assert.match(await source(),/"F\/b6\/b7\/d0\/d1":180/);await click('Undo');await valid();

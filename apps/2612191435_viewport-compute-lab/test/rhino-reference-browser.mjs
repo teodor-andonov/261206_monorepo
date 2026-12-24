@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {synthetic,refreshed,r} from './rhino-fixture.mjs';
@@ -20,15 +21,15 @@ try{
  await pickFile('Reference 3DM',fixture.bytes);await status(/Referenced 5 Rhino objects/);
  await page.locator('[data-name="rhinoReference1"] .entry').click();
  const inspect=page.locator('#inspect');assert.match(await inspect.textContent(),/Millimeters/);
- await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:fixture.point,exact:true}).click();
+ await chooseOutput(page,fixture.point);
  assert.match(await inspect.textContent(),/Fixture point/);assert.match(await inspect.textContent(),/Synthetic layer/);assert.match(await inspect.textContent(),/Fixture point/);
- await click('Zoom');const canvas=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(canvas.x+canvas.width/2,canvas.y+canvas.height/2);assert.match(await inspect.textContent(),/Fixture point/);
+ await click('Zoom');const canvas=await page.locator('#viewport canvas').boundingBox();await page.locator('#viewport canvas').click({position:{x:canvas.width/2,y:canvas.height/2},modifiers:['Alt']});assert.match(await inspect.textContent(),/Fixture point/);
  await page.locator('[data-name="rhinoReference1"] .entry').click();await click('Import 3DM selection');await status(/Imported 4 editable/);
  const row=n=>page.locator('[data-name="'+n+'"] .entry'),form=page.locator('#command-form');
  await row('importedPoint1').click();const x=inspect.getByLabel('X',{exact:true});await x.fill('3');await x.press('Tab');await status(/Valid executable/);assert(await inspect.getByRole('button',{name:'Move point',exact:true}).isVisible());
  await click('Vector');await form.getByLabel('Z',{exact:true}).fill('3');await form.getByLabel('Z',{exact:true}).press('Tab');await click('Apply');await status(/Valid executable/);
  await row('importedCurve2').click();await click('Move');await form.getByLabel('Vector',{exact:true}).selectOption('vector1');await click('Apply');await status(/Valid executable/);
- await row('move1').click();await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:'0',exact:true}).click();await click('Loft through ordered sections');await click('Pick Ordered sections');await row('importedCurve2').click();await click('Done picking');await click('Apply');await status(/Valid executable/);
+ await row('move1').click();await chooseOutput(page,'0');await click('Loft through ordered sections');await click('Pick Ordered sections');await row('importedCurve2').click();await click('Done picking');await click('Apply');await status(/Valid executable/);
  await row('importedPoint1').click();await row('importedCurve2').click({modifiers:['Control']});await row('multiSectionLoft1').click({modifiers:['Control']});
  const pendingDownload=page.waitForEvent('download');await click('Export 3DM + mesh');const downloaded=await pendingDownload;await status(/3DM export: 3 written; 0 rejected/);
  const fromUi=r.File3dm.fromByteArray(new Uint8Array(readFileSync(await downloaded.path())));const uiManifest=JSON.parse(fromUi.strings().getvalue('Lab::manifest'));assert.equal(fromUi.objects().count,3);assert.equal(fromUi.settings().modelUnitSystem.value,r.UnitSystem.Meters.value);assert.equal(uiManifest.objects.find(o=>o.address.binding==='multiSectionLoft1').quality,'tessellated');
@@ -42,6 +43,6 @@ try{
  const nodeFile=r.File3dm.fromByteArray(new Uint8Array(readFileSync(join(dir,'export.3dm'))));assert.equal(nodeFile.objects().count,3);assert.deepEqual(nodeFile.objects().get(1).geometry().location,fromUi.objects().get(1).geometry().location);
  assert.notEqual(spawnSync(process.execPath,['export-3dm.ts','request.json','export.3dm'],{cwd:dir,encoding:'utf8'}).status,0);nodeFile.delete();fromUi.delete();
  await click('Open project');await status(/Opened project folder/);await page.locator('[data-name="rhinoReference1"] .entry').click();
- await pickFile('Refresh 3DM',refreshed(fixture));await status(/Refreshed Rhino copy/);await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:fixture.poly,exact:true}).click();assert.match(await inspect.textContent(),/Missing GUID/);
+ await pickFile('Refresh 3DM',refreshed(fixture));await status(/Refreshed Rhino copy/);await chooseOutput(page,fixture.poly);assert.match(await inspect.textContent(),/Missing GUID/);
  console.log('Browser reference, GUID refresh, editable import/Move/Loft, viewport pick and independent 3DM browser/Node export/reopen passed.');
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true})}

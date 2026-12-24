@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync} from 'node:fs';
@@ -23,6 +24,6 @@ try{
  await field('V stations (empty = uniform)','[0,0.4,1]');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert.equal(await source(),before);
  await apply();assert.match(await source(),/multiSectionLoft\(\[line3, line2, line1\], \[0,0.4,1\]\)/);await click('Undo');await valid();assert.equal(await source(),before);
  await create('Vector',{X:2,Y:0,Z:0});await row('line1').click();await row('vector1').click({modifiers:['Control']});await click('Move');assert(await form.getByLabel('Objects line1',{exact:true}).isChecked());assert(!await form.getByLabel('Objects vector1',{exact:true}).isChecked());assert.equal(await form.getByLabel('Vector',{exact:true}).inputValue(),'vector1');await apply();
- await row('move1').click();await inspect.getByRole('button',{name:'Choose child',exact:true}).click();await inspect.locator('.child-options').getByRole('button',{name:'0',exact:true}).click();await click('Line to vector');assert.equal(await form.getByLabel('Line',{exact:true}).inputValue(),'move1[0]');await apply();assert.match(await source(),/lineToVector\(move1\[0\]\)/);
+ await row('move1').click();await chooseOutput(page,'0');await click('Line to vector');assert.equal(await form.getByLabel('Line',{exact:true}).inputValue(),'move1[0]');await apply();assert.match(await source(),/lineToVector\(move1\[0\]\)/);
  console.log('Ordered preselection/reorder/remove, viewport/Explorer/Graph list picking, Esc restoration, invalid preview, exact generated ref + Undo passed');
 }finally{await browser.close()}

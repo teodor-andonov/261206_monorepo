@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -19,7 +20,7 @@ try{
  await click('Undo');await valid();assert.equal(await source(),baseline);
  await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('02 Curves and collections');
  assert.equal(await page.locator('[data-node=movedCurves] .graph-output').count(),1);
- await click('Graph node movedCurves');await click('Choose child');await page.locator('.child-options').getByRole('button',{name:'0',exact:true}).click();await click('Use as graph output');assert.equal(await page.locator('#inspect .output-address').innerText(),'movedCurves[0]');
+ await click('Graph node movedCurves');await chooseOutput(page,'0');await click('Use as graph output');assert.equal(await page.locator('#inspect .output-address').innerText(),'movedCurves[0]');
  await click('Cancel wire');await click('Graph node movedLoft');assert.equal(await page.locator('#inspect h2').innerText(),'movedLoft');
  await page.getByLabel('Graph scope',{exact:true}).selectOption('Views and pages');
  assert(await page.locator('[data-node=depthView] .graph-partial').count(),'computed expression should be marked partial');
