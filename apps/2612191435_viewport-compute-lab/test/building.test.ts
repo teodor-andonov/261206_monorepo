@@ -53,3 +53,26 @@ test('rectangular openings cut actual closed wall faces; marks and host relation
  const empty=resolveWall(host,[openingRequest('V-01',host,openingType('Empty','void',1,1),2,1)]);
  assert.equal(Object.keys(empty.fills).length,0);near(Number(empty.wall.properties!.netVolumeM3),3.4);
 });
+
+import {buildingSchedule} from '../portable-project/commands.ts';
+import {dataValue} from '../portable-project/core.ts';
+import {dataReferences} from '../src/data-references.ts';
+test('ordinary shared opening type, host-relative station, local sill and schedule from the same resolved data',()=>{
+ const base=level('Ground',0),top=level('Ceiling',3),wt=wallType('Wall 200',.2),d=openingType('Door','door',1,2.1);
+ const build=(length:number,width:number,sill:number)=>{
+  const host=wallHost('Bay',makeAxis(length),base,top,wt),w=openingType('Window','window',width,1.2);
+  const result=resolveWall(host,[openingRequest('D-01',host,d,1,0),openingRequest('W-01',host,w,3,.9),openingRequest('W-02',host,w,host.length-1,sill)]);
+  return {result,schedule:buildingSchedule(result,'bay')};
+ };
+ const a=build(6,1.2,.9),b=build(6,1.4,.75),c=build(7,1.4,.75);
+ assert.equal(b.result.fills['W-01'].properties!.widthM,1.4);assert.equal(b.result.fills['W-02'].properties!.widthM,1.4);
+ assert.equal(b.result.fills['W-01'].properties!.sillM,.9);assert.equal(b.result.fills['W-02'].properties!.sillM,.75);
+ assert.equal(c.result.fills['W-01'].properties!.stationM,3);assert.equal(c.result.fills['W-02'].properties!.stationM,6);
+ assert.deepEqual(Object.keys(a.result.fills),Object.keys(c.result.fills));assert.deepEqual(a.result.fills['W-01'].properties!.stationM,c.result.fills['W-01'].properties!.stationM);
+ near(Number(c.schedule.properties!.grossVolumeM3),4.2);near(Number(c.schedule.properties!.openingVolumeM3),1.092);near(Number(c.schedule.properties!.netVolumeM3),3.108);
+ const refs=dataReferences({bay:dataValue(c.result)!});
+ assert.equal((c.schedule.properties!.rowAddresses as string[]).length,4);
+ for(const address of c.schedule.properties!.rowAddresses as string[])assert(refs.resolve(address));
+ assert.equal(refs.resolve('bay.fills["W-02"]')!.value.properties!.mark,'W-02');
+ assert.equal((c.schedule.properties!.rows as Record<string,unknown>[])[3].mark,'W-02');
+});

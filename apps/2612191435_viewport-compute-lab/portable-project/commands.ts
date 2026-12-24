@@ -469,9 +469,12 @@ export function wallHost(name:string,baseline:Curve,base:Level,top:Level,type:Wa
 }
 const wallPoint=(host:WallHost,station:number,lateral:number,height:number):V=>add(host.frame.origin,add(mul(host.frame.x,station),add(mul(host.frame.y,lateral),mul(host.frame.z,height))));
 function wallPrism(host:WallHost,s0:number,s1:number,h0:number,h1:number,l0:number,l1:number):{geometry:Primitive[];volumeM3:number}{
- const profile=polyline([wallPoint(host,s0,l0,h0),wallPoint(host,s1,l0,h0),wallPoint(host,s1,l1,h0),wallPoint(host,s0,l1,h0)].map(p=>point(...p)),'closed');
- const solid=closedExtrusion(profile,mul(host.frame.z,h1-h0));
- return {geometry:[...solid.side.geometry??[],...solid.startCap.geometry??[],...solid.endCap.geometry??[]],volumeM3:solid.volumeM3};
+
+ const a=wallPoint(host,s0,l0,h0),b=wallPoint(host,s1,l0,h0),c=wallPoint(host,s1,l0,h1),d=wallPoint(host,s0,l0,h1);
+ const e=wallPoint(host,s0,l1,h0),f=wallPoint(host,s1,l1,h0),g=wallPoint(host,s1,l1,h1),k=wallPoint(host,s0,l1,h1);
+ // An exact rectangular extrusion has only six planar faces; no curve tessellation stripes.
+ return {geometry:[[a,b,c,d],[f,e,k,g],[e,a,d,k],[b,f,g,c],[a,e,f,b],[d,c,g,k]].map(points=>({type:'quad',points})),volumeM3:(s1-s0)*(h1-h0)*(l1-l0)};
+
 }
 export function wallBody(host:WallHost):Value{
  const thickness=host.wallType.thickness,body=wallPrism(host,0,host.length,0,host.height,-thickness/2,thickness/2);
@@ -555,4 +558,21 @@ architecturalCommands.push(
  {name:'openingType',label:'Opening type',category:'Architecture',icon:'DoorOpen',ports:[str('Name','Window 1200'),str('Fill','window',['door','window','void']),num('Width (m)',1.2),num('Height (m)',1.2)]},
  {name:'openingRequest',label:'Hosted opening request',category:'Architecture',icon:'PanelTop',ports:[str('Mark','W-01'),ref('Host','wallHost'),ref('Type','openingType'),num('Station (m)',3),num('Sill (m)',.9)]},
  {name:'resolveWall',label:'Resolve wall openings',category:'Architecture',icon:'LayoutGrid',ports:[ref('Host','wallHost'),{label:'Opening requests',kind:'objects',accept:['openingRequest'],default:[],ordered:true,minItems:0}]}
+);
+
+type ResolvedWall=ReturnType<typeof resolveWall>;
+export function buildingSchedule(resolved:ResolvedWall,binding:string):Value{
+ const name=named(binding,'Resolved wall binding');
+ if(resolved.wall?.kind!=='wall'||!resolved.openings||!resolved.fills)throw Error('Schedule requires a resolved wall');
+ const wall=resolved.wall.properties!,rows:Record<string,unknown>[]=[{mark:'Wall',host:wall.host,type:wall.type,widthM:wall.lengthM,heightM:wall.heightM,quantity:1,grossM3:wall.grossVolumeM3,openingM3:wall.openingVolumeM3,netM3:wall.netVolumeM3}];
+ const rowAddresses=[name+'.wall'];
+ for(const [mark,opening] of Object.entries(resolved.openings)){
+  const p=opening.properties!,fill=resolved.fills[mark];
+  rows.push({mark,host:p.host,type:p.type,widthM:p.widthM,heightM:p.heightM,quantity:1,openingM3:p.openingVolumeM3});
+  rowAddresses.push(name+(fill?'.fills':'.openings')+'['+JSON.stringify(mark)+']');
+ }
+ return {kind:'table',properties:{count:rows.length,openingCount:rows.length-1,fillCount:Object.keys(resolved.fills).length,grossVolumeM3:wall.grossVolumeM3,openingVolumeM3:wall.openingVolumeM3,netVolumeM3:wall.netVolumeM3,rows,rowAddresses}};
+}
+architecturalCommands.push(
+ {name:'buildingSchedule',label:'Building schedule',category:'Architecture',icon:'Table',ports:[ref('Resolved wall','record'),str('Source binding','bay')]}
 );

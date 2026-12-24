@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,type PointerEvent} from 'react';
 import type {Evaluation} from '../portable-eval';
-import type {PageItem} from '../../portable-project/core';
+import type {PageItem,Value} from '../../portable-project/core';
 import type {Pick} from '../viewport';
 import {drawViewSvg,viewMarks,viewSettings,type PlacementControls} from '../portable-page';
 import {dataReferences} from '../data-references';
@@ -8,6 +8,18 @@ import {Card,CardContent} from './shadcn/card';
 import {Button} from './shadcn/button';
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from './shadcn/table';
 import {renderRegion} from './mount';
+
+
+export function AddressedTable({model,value,onPick}:{model:Evaluation;value:Value;onPick:(p:Pick)=>void}){
+ const rows=(value.properties?.rows??[]) as Record<string,unknown>[],keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+ const addresses=value.properties?.rowAddresses as string[]|undefined,index=addresses?dataReferences(model.values):undefined;
+ return <Table><TableHeader><TableRow>{keys.map(k=><TableHead key={k}>{k}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((r,i)=>{
+  const address=addresses?.[i],ref=address?index?.resolve(address):undefined;
+  return <TableRow key={i} className={ref?'cursor-pointer':undefined} tabIndex={ref?0:undefined} aria-label={ref?'Inspect '+ref.expression:undefined} title={address} onClick={ref?e=>{e.stopPropagation();onPick(ref.pick)}:undefined} onKeyDown={ref?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();onPick(ref.pick)}}:undefined}>
+   {keys.map((k,j)=><TableCell key={k}>{typeof r[k]==='number'?String(Number((r[k] as number).toFixed(4))):String(r[k]??'')}{j===0&&address&&!ref&&<span className="block text-destructive">Unresolved address</span>}</TableCell>)}
+  </TableRow>
+ })}</TableBody></Table>
+}
 
 function Projection({model,refName,onPick}:{model:Evaluation;refName:string;onPick:(p:Pick,occurrences?:Pick[])=>void}){
  const host=useRef<HTMLDivElement>(null),settings=viewSettings(model.values[refName],refName)!;
@@ -34,11 +46,10 @@ function PagePlacement({model,item,index,onOpen,onPick,controls}:{model:Evaluati
   const d=drag.current;if(!d||d.pointer!==event.pointerId)return;drag.current=undefined;if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);if(d.moved)controls?.edit(index,d.next);else controls?.select(index)
  }
  const refName=item.ref??'',v=model.values[refName],settings=item.type==='view'&&v?.kind==='view'?viewSettings(v,refName):undefined,refs=settings?dataReferences(model.values):undefined,missing=settings?.objects.filter(n=>!refs?.resolve(n))??[];
- const rows=item.type==='table'&&v?.kind==='table'?(v.properties?.rows??[]) as Record<string,unknown>[]:[],keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
  return <Card size="sm" ref={card} className={'portable-sheet-item gap-2 p-2'+(controls?.selected===index?' placement-selected':'')} style={{left:item.x*100+'%',top:item.y*100+'%',width:item.w*100+'%',height:item.h*100+'%'}} aria-label={'Placement '+(index+1)} onClick={e=>{if(!(e.target as HTMLElement).closest('button,svg'))controls?.select(index)}}>
   {controls&&<><Button variant="outline" size="icon-xs" className="placement-move" title={'Move placement '+(index+1)} aria-label={'Move placement '+(index+1)} onPointerDown={e=>pointerDown(e,'move')} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={()=>{drag.current=undefined;controls.select(index)}}>↕</Button><Button variant="outline" size="icon-xs" className="placement-resize" title={'Resize placement '+(index+1)} aria-label={'Resize placement '+(index+1)} onPointerDown={e=>pointerDown(e,'resize')} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={()=>{drag.current=undefined;controls.select(index)}}>↘</Button></>}
   {item.type==='text'?<p className="text-sm">{item.text??''}</p>:<><div className="flex items-center justify-between gap-2"><strong className="min-w-0 truncate text-xs">{refName}</strong><Button variant="ghost" size="xs" onClick={()=>onOpen(refName)}>{item.type==='view'?'Open view':'Inspect table'}</Button></div>
-  {settings?<><Projection model={model} refName={refName} onPick={onPick}/>{missing.length>0&&<p className="text-xs text-destructive">Unresolved: {missing.join(', ')}</p>}</>:item.type==='table'&&v?.kind==='table'?<Table><TableHeader><TableRow>{keys.map(k=><TableHead key={k}>{k}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((r,i)=><TableRow key={i}>{keys.map(k=><TableCell key={k}>{typeof r[k]==='number'?String(Number((r[k] as number).toFixed(4))):String(r[k]??'')}</TableCell>)}</TableRow>)}</TableBody></Table>:<p className="text-sm text-destructive">Unresolved placement: {refName}</p>}</>}
+  {settings?<><Projection model={model} refName={refName} onPick={onPick}/>{missing.length>0&&<p className="text-xs text-destructive">Unresolved: {missing.join(', ')}</p>}</>:item.type==='table'&&v?.kind==='table'?<AddressedTable model={model} value={v} onPick={onPick}/>:<p className="text-sm text-destructive">Unresolved placement: {refName}</p>}</>}
  </Card>
 }
 export function renderPage(host:HTMLElement,model:Evaluation,name:string,onOpen:(name:string)=>void,onPick:(pick:Pick,occurrences?:Pick[])=>void,controls?:PlacementControls){

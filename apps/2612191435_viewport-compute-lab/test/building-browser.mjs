@@ -50,12 +50,44 @@ try{
  await row('point2').click();await field('X',5,inspect);await page.getByRole('status').filter({hasText:/W-02.*outside host/}).waitFor();
  await wall();await nearVolume(2.604);
 
+
+ // Replace only the authored placement with an ordinary host-relative expression.
+ const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
+ const editSource=async text=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(text);await click('Run');await valid()};
+ const beforeRule=await source(),afterRule=beforeRule.replace(/(openingRequest3\s*=\s*openingRequest\([^\n]*?,\s*)5(\s*,\s*0\.9\s*\))/, '$1wallHost1.length-1$2');
+ assert.notEqual(beforeRule,afterRule);await editSource(afterRule);
+ const fill=async n=>{await row('resolveWall1').click();await child('fills');await child(n)};
+ const numProperty=async(name,value)=>{const v=Number((await inspect.textContent()).match(new RegExp(name+'\\s*([0-9.e+-]+)'))?.[1]);assert(Math.abs(v-value)<1e-9,name+': '+v)};
+ await row('openingType2').click();await field('Width (m)',1.4,inspect);await valid();
+ await fill('W-01');await numProperty('widthM',1.4);await fill('W-02');await numProperty('widthM',1.4);
+ await row('openingRequest3').click();assert.match(await inspect.textContent(),/Computed or unsupported expression/);await field('Sill (m)',.75,inspect);await valid();
+ await fill('W-01');await numProperty('sillM',.9);await fill('W-02');await numProperty('sillM',.75);
+ await row('point2').click();await field('X',7,inspect);await valid();
+ await fill('W-01');await numProperty('stationM',3);await fill('W-02');await numProperty('stationM',6);
+ await click('Undo');await valid();await fill('W-02');await numProperty('stationM',5);
+ await create('Building schedule',{'Source binding':'resolveWall1'},{'Resolved wall':'resolveWall1'});
+ await row('buildingSchedule1').click();await page.getByRole('row',{name:'Inspect resolveWall1.fills["W-02"]',exact:true}).click();
+ assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
+ await inspect.getByRole('button',{name:'Inputs: resolveWall1 = resolveWall()',exact:true}).click();
+ await inspect.getByRole('button',{name:'Follow Opening requests openingRequest3',exact:true}).click();
+ assert.equal(await inspect.getByLabel('Mark',{exact:true}).inputValue(),'W-02');assert.match(await inspect.textContent(),/Computed or unsupported expression/);
+ await editSource(await source()+'\nexport const buildCamera=camera("axon");\nexport const buildView=view(["resolveWall1.wall","resolveWall1.fills"],buildCamera,{"resolveWall1/wall":0xc2b7a6,"resolveWall1/fills/W-01":0x78abc6,"resolveWall1/fills/W-02":0x78abc6});\nexport const buildSheet=page("Building study",[{type:"view",ref:"buildView",x:.04,y:.04,w:.92,h:.43},{type:"table",ref:"buildingSchedule1",x:.04,y:.51,w:.92,h:.45}]);\n');
+ await row('buildSheet').click();await inspect.getByRole('button',{name:'Open page',exact:true}).click();
+ await page.locator('#review').getByRole('row',{name:'Inspect resolveWall1.fills["W-02"]',exact:true}).click();
+ assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
+ await page.screenshot({path:join(tmpdir(),'bobi-building-schedule.png')});
+ await row('buildView').click();await inspect.getByRole('button',{name:'Open view',exact:true}).click();await fill('W-02');await click('Isolate');await click('Zoom');await page.waitForTimeout(250);
+ const box=await page.locator('#viewport canvas').boundingBox();await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ assert.equal(await inspect.locator('.output-address').innerText(),'resolveWall1.fills["W-02"]');
+ await page.keyboard.press('Escape');
+
  await row('level2').click();await field('Elevation (m)',4,inspect);await valid();
  await measure('wallBody1',4.8);
  await row('wallType1').click();await field('Thickness (m)',.3,inspect);await valid();
  await measure('wallBody1',7.2);await measure('wallBody2',2.4);
  await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();
- const node=await saved();assert(Math.abs(node.wallBody1.properties.grossVolumeM3-7.2)<1e-9);assert(Math.abs(node.wallBody2.properties.grossVolumeM3-2.4)<1e-9);
+ const node=await saved();const bay=node.resolveWall1.members;const fills=bay.find(m=>m.id==='fills').members;assert.equal(fills.find(m=>m.id==='W-02').properties.stationM,5);assert.equal(fills.find(m=>m.id==='W-02').properties.sillM,.75);assert.equal(fills.find(m=>m.id==='W-01').properties.sillM,.9);assert.equal(node.buildingSchedule1.properties.openingCount,3);assert(Math.abs(node.wallBody1.properties.grossVolumeM3-7.2)<1e-9);assert(Math.abs(node.wallBody2.properties.grossVolumeM3-2.4)<1e-9);
  assert.equal(node.wallHost1.properties.type,'Wall 200');assert.equal(node.wallHost2.properties.thicknessM,.3);
- console.log('Blank wall hosts, shared type/level edits, correct quantities and independently saved Node evaluation passed');
+ await page.reload();await valid();await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();await fill('W-02');await numProperty('stationM',5);await numProperty('sillM',.75);
+ console.log('Blank wall hosts, exact openings, shared/local edits, host-relative expression, schedule navigation, saved view/page, viewport pick, Undo, folder reopen and independent Node evaluation passed');
 }finally{await browser.close()}

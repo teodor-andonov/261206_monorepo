@@ -1,5 +1,5 @@
 import {memberAt,memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,pointOnCurve,pointOnPlane,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,multiSectionLoft,evaluateSurfaceAt,evaluateCellCenter,measureSurfaceArea,coonsPatch,fourCornerPatch,extrudeOpenCurve,extrudeClosedProfile,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands,level,wallType,wallHost,wallBody,openingType,openingRequest,resolveWall,architecturalCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,pointOnCurve,pointOnPlane,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,multiSectionLoft,evaluateSurfaceAt,evaluateCellCenter,measureSurfaceArea,coonsPatch,fourCornerPatch,extrudeOpenCurve,extrudeClosedProfile,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands,level,wallType,wallHost,wallBody,openingType,openingRequest,resolveWall,buildingSchedule,architecturalCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -169,11 +169,18 @@ export const doorType=openingType("Door 1000","door",1,2.1);
 export const windowType=openingType("Window 1200","window",1.2,1.2);
 export const doorRequest=openingRequest("D-01",bayHost,doorType,1,0);
 export const windowRequest1=openingRequest("W-01",bayHost,windowType,3,.9);
-export const windowRequest2=openingRequest("W-02",bayHost,windowType,5,.9);
+export const windowRequest2=openingRequest("W-02",bayHost,windowType,bayHost.length-1,.9);
 export const bay=resolveWall(bayHost,[doorRequest,windowRequest1,windowRequest2]);
+export const baySchedule=buildingSchedule(bay,"bay");
 // Views and Pages are ordinary reusable named values.
 export const axonCamera=camera("axon");
 export const frontCamera=camera("front");
+// View classifications are authored presentation choices, not model edits.
+export const buildingView=view(["bay.wall","bay.fills","returnWall"],axonCamera,{"bay/wall":0xc2b7a6,"returnWall":0xc2b7a6,...Object.fromEntries(Object.entries(bay.fills).map(([mark,fill])=>["bay/fills/"+mark,fill.kind==="window"?0x78abc6:0xa68461]))});
+export const buildingSheet=page("Architectural bay",[
+ {"type":"view","ref":"buildingView","x":.04,"y":.04,"w":.92,"h":.43},
+ {"type":"table","ref":"baySchedule","x":.04,"y":.51,"w":.92,"h":.45}
+]);
 export const assemblyView = view(["lower","upper","panels"],axonCamera,{});
 export const depthView = view(["panels"],frontCamera,Object.fromEntries((analysis.properties?.rows as {id:string;aboveThreshold:boolean}[]).map(row=>["panels/"+row.id,row.aboveThreshold?0xe47745:0x4e9e95])));
 export const sheet = page("Panel study",[
@@ -198,7 +205,7 @@ export const groups={
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels","gradientSkin","gradientCells","gradientPanels"],
  "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","bays","divisions","facadeGrid","guideCenter","facadeArea","opaque","picked","rule","glazingParts","facadeAttractor","facadeDepth","modules","framingParts","pickedFins","ruleFins","cap","assembly","pickedModule","glazedPanels","glazedOnly","facadeSchedule","moduleOffset","copiedModule","measurements","assessment"],
  "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],
- "06 Architectural host":["bayStart","bayEnd","returnStart","returnEnd","bayAxis","returnAxis","baseLevel","topLevel","sharedWallType","bayHost","returnHost","bayWall","returnWall","doorType","windowType","doorRequest","windowRequest1","windowRequest2","bay"],
- "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","facadeDepthView","facadeSchedulePage","slot1","slot2","facadeSheet"]
+ "06 Architectural host":["bayStart","bayEnd","returnStart","returnEnd","bayAxis","returnAxis","baseLevel","topLevel","sharedWallType","bayHost","returnHost","bayWall","returnWall","doorType","windowType","doorRequest","windowRequest1","windowRequest2","bay","baySchedule"],
+ "Views and pages":["axonCamera","frontCamera","buildingView","buildingSheet","assemblyView","depthView","sheet","facadeView","facadeAnalysis","facadeDepthView","facadeSchedulePage","slot1","slot2","facadeSheet"]
 };
 export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands,...transformCommands,...selectionCommands,...adaptiveCommands,...architecturalCommands];
