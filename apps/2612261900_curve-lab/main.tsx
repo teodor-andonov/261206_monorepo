@@ -18,23 +18,25 @@ import {
   MousePointer2,
 } from "lucide-react";
 import { Button as B } from "./button";
-import { copy, type Model, type Tag } from "./kernel.ts";
-import { names, example } from "./examples";
-import { render, fit, frame } from "./view";
+import { grid, copy, type Model, type Tag } from "./kernel.ts";
+import { names, example, rounded } from "./examples";
+import { render, fit, frame, handles, orbit } from "./view";
 import "@fontsource-variable/geist";
 import "./style.css";
 const tags: Tag[] = ["Sharp", "Smooth", "Arc"];
 function App() {
-  const [name, setName] = useState("Canopy"),
+  const [name, setName] = useState("Pavilion"),
     [m, set] = useState(() => example(name)),
     [cam, camera] = useState(() => fit(m));
   const [control, mode] = useState(false),
     [overlay, compare] = useState(false),
-    [cage, show] = useState(true),
+    [cage, show] = useState(false),
+    [gizmo, toggleGizmo] = useState(true),
+    [ribs, toggleRibs] = useState(true),
     [wire, mesh] = useState(true),
     [draw, pen] = useState(false);
   const [i, section] = useState(1),
-    [j, point] = useState(2),
+    [j, point] = useState(9),
     [size, bounds] = useState<string[]>([]);
   const cv = useRef<HTMLCanvasElement>(null),
     history = useRef<Model[]>([]),
@@ -52,6 +54,7 @@ function App() {
   function edit(fn: (v: Model) => void) {
     save();
     const v = copy(m);
+    delete v.radius;
     fn(v);
     set(v);
   }
@@ -71,27 +74,42 @@ function App() {
     const v = (a !== name && scenes.current.get(a)) || example(a);
     setName(a);
     set(v);
-    section(a === "Canopy" && v.rows.length >= 2 ? 1 : 0);
-    point(a === "Canopy" && v.rows[0].p.length > 2 ? 2 : 0);
-    camera(fit(v, v.rows.length === 1));
+    section((v.pavilion || a === "Canopy") && v.rows.length >= 2 ? 1 : 0);
+    point(v.pavilion ? Math.min(9,v.rows[0].p.length-1) : a === "Canopy" && v.rows[0].p.length > 2 ? 2 : 0);
+    camera(fit(v, v.rows.length === 1 ? "Top" : "3D"));
     pen(!v.rows[0].p.length);
-    show(true);
+    show(!v.pavilion);
     history.current = [];
     future.current = [];
   }
   useLayoutEffect(() => {
     const paint = () =>
-      bounds(render(cv.current!, m, cam, control, overlay, cage, wire, i, j));
+      bounds(
+        render(
+          cv.current!,
+          m,
+          cam,
+          control,
+          overlay,
+          cage,
+          wire,
+          i,
+          j,
+          gizmo && !draw,
+          ribs,
+        ),
+      );
     const ro = new ResizeObserver(paint);
     ro.observe(cv.current!);
     paint();
     return () => ro.disconnect();
-  }, [m, cam, control, overlay, cage, wire, i, j]);
+  }, [m, cam, control, overlay, cage, wire, i, j, gizmo, draw, ribs]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if ((e.target as HTMLElement).matches("input,select")) return;
       if (e.key === "Escape") pen(false);
-      if (e.key.toLowerCase() === "f") camera(fit(m, cam.tilt === Math.PI / 2));
+      if (e.key.toLowerCase() === "f")
+        camera({ ...fit(m, cam.view), yaw: cam.yaw, tilt: cam.tilt });
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         restore(e.shiftKey);
@@ -114,21 +132,31 @@ function App() {
         ),
       });
       v.paths = [v.rows.map((_, k) => k)];
-      camera(fit(v));
+      camera(fit(v, cam.view));
     });
     section(at + 1);
     pen(false);
   }
   function togglePen() {
     if (!draw) {
-      camera(fit(m, true));
+      camera(fit(m, "Top"));
       show(true);
     }
     pen(!draw);
   }
+  function radiusChange(v: number) {
+    if (!Number.isFinite(v) || v < 0.1 || v > 37.99) return;
+    save();
+    set(rounded(v));
+    section(0);
+    point(1);
+    mode(false);
+  }
   const tip = draw
     ? "Click to add points · Click the first point to close · Esc to finish"
-    : "Drag point to move · Shift + drag for Z · Drag background to orbit · Scroll to zoom";
+    : cam.view === "3D"
+      ? "Drag to orbit · Right-drag to pan · Drag X / Y / Z to move · Scroll to zoom"
+      : "Locked " + cam.view + " · Drag to pan · Scroll to zoom · F to frame";
   return (
     <main>
       <header>
@@ -199,16 +227,28 @@ function App() {
               el.clientHeight,
             );
             const { offsetX: x, offsetY: y } = e.nativeEvent;
-            const hit = cage
-              ? m.rows
-                  .flatMap((row, a) =>
-                    row.p.map((q, b) => {
-                      const s = project(q);
-                      return { a, b, d: Math.hypot(x - s.x, y - s.y) };
-                    }),
-                  )
-                  .sort((a, b) => a.d - b.d)[0]
-              : undefined;
+            const nodes =
+              !cage && m.pavilion && ribs
+                ? grid(m, m.paths[0], control, 8)
+                : undefined;
+            const hit =
+              cage || nodes
+                ? m.rows
+                    .flatMap((row, a) =>
+                      row.p.map((q, b) => {
+                        const s = project(nodes ? nodes[b * 8][a * 8] : q);
+                        return {
+                          a,
+                          b,
+                          depth: s.z,
+                          d: Math.hypot(x - s.x, y - s.y),
+                        };
+                      }),
+                    )
+                    .sort((a, b) =>
+                      a.d < 5 && b.d < 5 ? b.depth - a.depth : a.d - b.d,
+                    )[0]
+                : undefined;
             if (draw && e.button === 0) {
               if (n > 2 && hit && hit.d < 10 && hit.b === 0) {
                 edit((v) => (v.closed = true));
@@ -232,8 +272,23 @@ function App() {
               point(n);
               return;
             }
-            if (hit && hit.d < 12 && e.button === 0) {
-              const { a, b } = hit;
+            const axis =
+              gizmo && p && e.button === 0
+                ? handles(cam, el.clientWidth, el.clientHeight, p).find(
+                    ({ o, dir }) => {
+                      const dx = x - o.x,
+                        dy = y - o.y,
+                        t = dx * dir.x + dy * dir.y;
+                      return (
+                        t > 13 &&
+                        t < 76 &&
+                        Math.abs(dx * dir.y - dy * dir.x) < (t > 51 ? 12 : 5)
+                      );
+                    },
+                  )
+                : undefined;
+            if (axis || (hit && hit.d < 12 && e.button === 0)) {
+              const { a, b } = axis ? { a: i, b: j } : hit!;
               section(a);
               point(b);
               let moved = false;
@@ -243,22 +298,19 @@ function App() {
                   moved = true;
                 }
                 const v = copy(m);
-                v.rows[a].p[b].add(delta(dx, dy, e.shiftKey));
+                delete v.radius;
+                v.rows[a].p[b].add(
+                  axis
+                    ? axis.move(dx, dy)
+                    : delta(dx, dy, e.shiftKey && cam.view === "3D"),
+                );
                 set(v);
               };
             } else
               drag.current =
                 e.button !== 0
                   ? (dx, dy) => camera({ ...cam, x: cam.x + dx, y: cam.y + dy })
-                  : (dx, dy) =>
-                      camera({
-                        ...cam,
-                        yaw: cam.yaw + dx * 0.008,
-                        tilt: Math.max(
-                          0.08,
-                          Math.min(Math.PI / 2, cam.tilt + dy * 0.008),
-                        ),
-                      });
+                  : (dx, dy) => camera(orbit(cam, dx, dy));
             const fn = drag.current;
             drag.current = (u, v) => fn?.(u - x, v - y);
           }}
@@ -290,19 +342,24 @@ function App() {
           </B>
           <B
             title="Frame (F)"
-            onClick={() => camera(fit(m, cam.tilt === Math.PI / 2))}
+            onClick={() =>
+              camera({ ...fit(m, cam.view), yaw: cam.yaw, tilt: cam.tilt })
+            }
           >
             <Scan />
           </B>
-          <B onClick={() => camera(fit(m, true))}>Top</B>
-          <B
-            onClick={() => {
-              pen(false);
-              camera(fit(m));
-            }}
-          >
-            3D
-          </B>
+          {(["Top", "Front", "Side", "3D"] as const).map((view) => (
+            <B
+              key={view}
+              active={cam.view === view}
+              onClick={() => {
+                pen(false);
+                camera(fit(m, view));
+              }}
+            >
+              {view}
+            </B>
+          ))}
         </nav>
         <div className="legend">
           <span /> {control ? "Control" : "Interpolate"}{" "}
@@ -318,6 +375,59 @@ function App() {
       <aside>
         <section>
           <h3>Construction</h3>
+          <B active={gizmo} onClick={() => toggleGizmo(!gizmo)}>
+            Gumball · XYZ
+          </B>
+          {m.pavilion && (
+            <>
+              <B active={ribs} onClick={() => toggleRibs(!ribs)}>
+                Crossing ribs
+              </B>
+              <small>
+                {n} ribs × {m.rows.length} sections. Pick a crossing to edit.
+                Orange follows the selected station. Edit Across profiles to
+                change the joint.
+              </small>
+            </>
+          )}
+          {name === "Filleted rectangle" && (
+            <>
+              <label>
+                Corner radius · {m.radius ?? "Custom"} {m.radius ? "mm" : ""}
+                <input
+                  aria-label="Corner radius"
+                  type="range"
+                  min="1"
+                  max="37"
+                  step=".5"
+                  value={m.radius ?? 16}
+                  onChange={(e) => radiusChange(+e.target.value)}
+                />
+              </label>
+              <input
+                key={m.radius ?? "custom"}
+                aria-label="Exact radius in millimetres"
+                type="number"
+                min=".1"
+                max="37.99"
+                step=".01"
+                placeholder="Radius in mm"
+                defaultValue={m.radius}
+                onBlur={(e) => {
+                  if (e.target.valueAsNumber !== m.radius)
+                    radiusChange(e.target.valueAsNumber);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+              />
+              <small>
+                {m.radius
+                  ? "170 × 76 mm · Interpolate gives the specified radius. Point edits release the constraint."
+                  : "Changing the radius rebuilds the rectangle and replaces custom edits."}
+              </small>
+            </>
+          )}
           <div className="line">
             <B active={cage} onClick={() => show(!cage)}>
               <Box />

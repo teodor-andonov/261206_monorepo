@@ -2,6 +2,8 @@ import { Vector3 as V } from "three";
 export type Tag = "Sharp" | "Smooth" | "Arc";
 export type Row = { p: V[]; tags: Tag[]; across: Tag };
 export type Model = {
+  radius?: number;
+  pavilion?: boolean;
   fill?: { start: number; divide: boolean; z: number; tag: Tag };
   rows: Row[];
   paths: number[][];

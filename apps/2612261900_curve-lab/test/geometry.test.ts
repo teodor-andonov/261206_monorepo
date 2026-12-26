@@ -68,3 +68,55 @@ test("branch inherits parent seam and division keeps loop perimeter", () => {
     });
   }
 });
+import { rounded } from "../examples.ts";
+import { fit, frame, handles, orbit } from "../view.ts";
+test("radius recipe is circular and tangent at both ends", () => {
+  for (const d of [1, 16, 22.25, 37.9]) {
+    const r = rounded(d).rows[0],
+      f = curve(r.p, r.tags, true, false),
+      center = new V(85 - d, 38 - d, 0);
+    for (let i = 0; i <= 80; i++)
+      assert.ok(Math.abs(f(i / 40).distanceTo(center) - d) < 1e-7);
+    for (const t of [0, 2])
+      assert.ok(
+        f(t + 0.00001)
+          .sub(f(t))
+          .normalize()
+          .dot(
+            f(t)
+              .sub(f(t ? 2 - 0.00001 : 12 - 0.00001))
+              .normalize(),
+          ) > 0.99999,
+      );
+  }
+});
+test("locked cameras pan without rotation and handles map to one axis", () => {
+  const m = example("Pavilion");
+  for (const view of ["Top", "Front", "Side", "3D"] as const) {
+    const a = fit(m, view),
+      b = orbit(a, 20, 30),
+      p = m.rows[0].p[0];
+    if (view !== "3D") {
+      const diff = frame(b, 900, 650)
+        .project(p)
+        .sub(frame(a, 900, 650).project(p));
+      assert.ok(diff.distanceTo(new V(20, 30, 0)) < 1e-8);
+    } else assert.ok(b.yaw < a.yaw && b.tilt < a.tilt);
+    const axes = handles(a, 900, 650, p);
+    assert.equal(axes.length, view === "3D" ? 3 : 2);
+    for (const h of axes)
+      assert.ok(
+        h
+          .move(h.dir.x * 30, h.dir.y * 30)
+          .normalize()
+          .distanceTo(h.axis) < 1e-8,
+      );
+  }
+});
+test("pavilion ribs cross all six sections at the authored stations", () => {
+  const m = example("Pavilion"),
+    g = grid(m, m.paths[0], false, 8);
+  m.rows.forEach((r, k) =>
+    r.p.forEach((p, i) => assert.ok(g[i * 8][k * 8].distanceTo(p) < 1e-7)),
+  );
+});

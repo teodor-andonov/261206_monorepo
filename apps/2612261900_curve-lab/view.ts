@@ -1,6 +1,8 @@
 import { Vector3 as V } from "three";
 import { fillGrid, grid, type Model } from "./kernel.ts";
+export type View = "Top" | "Front" | "Side" | "3D";
 export type Camera = {
+  view: View;
   yaw: number;
   tilt: number;
   zoom: number;
@@ -8,16 +10,17 @@ export type Camera = {
   y: number;
   center: V;
 };
-export function fit(m: Model, top = false): Camera {
+export function fit(m: Model, view: View = "3D"): Camera {
   const pts = m.rows.flatMap((r) => r.p),
     center = pts
       .reduce((a, p) => a.add(p), new V())
       .divideScalar(pts.length || 1);
   const radius = Math.max(25, ...pts.map((p) => p.distanceTo(center)));
   return {
-    yaw: top ? 0 : 0.58,
-    tilt: top ? Math.PI / 2 : 0.54,
-    zoom: 0.375 / (pts.length ? radius : 100),
+    view,
+    yaw: view === "Side" ? Math.PI / 2 : view === "3D" ? 0.58 : 0,
+    tilt: view === "Top" ? Math.PI / 2 : view === "3D" ? 0.42 : 0,
+    zoom: (m.pavilion ? 0.45 : 0.375) / (pts.length ? radius : 100),
     x: 0,
     y: 0,
     center,
@@ -47,11 +50,38 @@ export function frame(cam: Camera, w: number, h: number) {
       : right
           .clone()
           .multiplyScalar(dx / k)
-          .addScaledVector(
-            new V(-right.y, right.x, 0),
-            -dy / k / Math.max(0.12, Math.sin(b)),
-          );
-  return { project, delta, k };
+          .addScaledVector(up, -dy / k);
+  return { project, delta, k, right, up };
+}
+export function handles(cam: Camera, w: number, h: number, p: V) {
+  const { project, k } = frame(cam, w, h),
+    o = project(p);
+  return [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)].flatMap((axis, i) => {
+    const dir = project(p.clone().add(axis)).sub(o);
+    dir.z = 0;
+    const scale = dir.length();
+    if (scale < k * 0.15) return [];
+    dir.normalize();
+    return [
+      {
+        o,
+        dir,
+        axis,
+        color: ["#d54043", "#07875e", "#255feb"][i],
+        label: "XYZ"[i],
+        move: (x: number, y: number) =>
+          axis.clone().multiplyScalar((x * dir.x + y * dir.y) / scale),
+      },
+    ];
+  });
+}
+export function orbit(cam: Camera, dx: number, dy: number): Camera {
+  if (cam.view !== "3D") return { ...cam, x: cam.x + dx, y: cam.y + dy };
+  return {
+    ...cam,
+    yaw: cam.yaw - dx * 0.008,
+    tilt: Math.max(-1.56, Math.min(1.56, cam.tilt - dy * 0.008)),
+  };
 }
 export function render(
   canvas: HTMLCanvasElement,
@@ -63,6 +93,8 @@ export function render(
   wire: boolean,
   ri: number,
   pi: number,
+  gizmo: boolean,
+  ribs: boolean,
 ) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
@@ -71,7 +103,7 @@ export function render(
   canvas.height = h * d;
   const c = canvas.getContext("2d")!;
   c.scale(d, d);
-  const { project, k } = frame(cam, w, h);
+  const { project, k, right, up } = frame(cam, w, h);
   function stroke(p: V[], color: string, width = 1, dash: number[] = []) {
     c.beginPath();
     p.forEach((q) => c.lineTo(q.x, q.y));
@@ -83,23 +115,30 @@ export function render(
   }
   const step = 10 ** Math.ceil(Math.log10(14 / k)),
     base = cam.center.clone().divideScalar(step).round().multiplyScalar(step);
-  base.z = 0;
+  const vertical = cam.view === "Side" || cam.view === "Front";
+  if (!vertical) base.z = 0;
   for (let i = -20; i <= 20; i++)
     for (const swap of [false, true]) {
       const pts = [-20, 20].map((j) =>
         project(
-          base
-            .clone()
-            .add(new V(swap ? i : j, swap ? j : i, 0).multiplyScalar(step)),
+          base.clone().add(
+            (vertical
+              ? right
+                  .clone()
+                  .multiplyScalar(swap ? i : j)
+                  .addScaledVector(up, swap ? j : i)
+              : new V(swap ? i : j, swap ? j : i, 0)
+            ).multiplyScalar(step),
+          ),
         ),
       );
       stroke(pts, "#dce0e3", 0.65);
     }
-  const N = 16,
+  const N = m.pavilion ? 8 : 16,
     make = (alt: boolean) =>
       m.fill ? [fillGrid(m, alt, N)] : m.paths.map((p) => grid(m, p, alt, N)),
     meshes = make(control),
-    faces: { z: number; q: V[]; color: string }[] = [];
+    faces: { z: number; q: V[]; color: string; i: number; j: number }[] = [];
   for (const g of meshes)
     for (let i = 1; i < g.length; i++)
       for (let j = 1; j < g[i].length; j++) {
@@ -112,12 +151,14 @@ export function render(
           v = Math.round(106 + 113 * light);
         const q = [a, b, f, e].map(project);
         faces.push({
+          i,
+          j,
           z: q.reduce((s, p) => s + p.z, 0),
           q,
           color: "rgb(" + [v - 11, v + 2, v + 13].join(",") + ")",
         });
       }
-  for (const { q, color } of faces.sort((a, b) => a.z - b.z)) {
+  for (const { q, color, i, j } of faces.sort((a, b) => a.z - b.z)) {
     c.beginPath();
     q.forEach((p) => c.lineTo(p.x, p.y));
     c.closePath();
@@ -126,9 +167,46 @@ export function render(
     c.strokeStyle = color;
     c.lineWidth = 0.8;
     c.stroke();
+    if (m.pavilion) {
+      // Paint crossings in the same depth order as the skin.
+      const trace = (a: V, b: V, t: number, along: boolean) => {
+        const major = t % N === 0,
+          active = along
+            ? t === ri * N
+            : t === pi * N || (pi === 0 && t === m.rows[0].p.length * N);
+        if (major && (along || ribs))
+          stroke(
+            [a, b],
+            active ? (along ? "#135bea" : "#c46219") : "#283e50",
+            active ? 2.6 : 1.5,
+          );
+        else if (wire && t % 4 === 0) stroke([a, b], "#253a4a55", 0.7);
+      };
+      trace(q[0], q[1], j - 1, true);
+      trace(q[3], q[2], j, true);
+      trace(q[0], q[3], i - 1, false);
+      trace(q[1], q[2], i, false);
+      if (ribs)
+        for (const [k, x, y] of [
+          [0, i - 1, j - 1],
+          [1, i, j - 1],
+          [2, i, j],
+          [3, i - 1, j],
+        ])
+          if (!(x % N || y % N)) {
+            c.beginPath();
+            c.arc(q[k].x, q[k].y, 3, 0, 2 * Math.PI);
+            c.fillStyle = "white";
+            c.fill();
+            c.strokeStyle = "#964b15";
+            c.lineWidth = 1.5;
+            c.stroke();
+          }
+    }
   }
   function lines(g: V[][], path: number[], alt: boolean) {
     const cols = g.map((r) => r.map(project));
+    if (!alt && m.pavilion) return;
     if (wire && !alt)
       cols.forEach((col, i) => {
         if (i % 4 === 0) stroke(col, "#253a4a66", 0.75);
@@ -188,6 +266,29 @@ export function render(
         }
       });
     });
+  }
+  if (gizmo && m.rows[ri].p[pi]) {
+    for (const { o, dir, color, label } of handles(
+      cam,
+      w,
+      h,
+      m.rows[ri].p[pi],
+    )) {
+      const tip = o.clone().addScaledVector(dir, 64);
+      stroke([o, tip], "#fff", 5);
+      stroke([o, tip], color, 2.8);
+      c.beginPath();
+      c.arc(tip.x, tip.y, 10, 0, 2 * Math.PI);
+      c.fillStyle = color;
+      c.fill();
+      c.strokeStyle = "white";
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.fillStyle = "white";
+      c.textAlign = "center";
+      c.font = "bold 11px sans-serif";
+      c.fillText(label, tip.x, tip.y + 4);
+    }
   }
   const pts = meshes.flat(2);
   return ["x", "y", "z"].map((axis) => {

@@ -244,3 +244,31 @@ nav button:hover,
 .end button:hover {
   box-shadow: inset 0 0 0 1px #b8bdc1;
 }
+nav .btn.on {
+  background: #23252a;
+  color: white;
+}
+.legend {
+  top: 68px;
+}
+nav {
+  max-width: calc(100% - 22px);
+  flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+  nav .btn {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .legend {
+    top: auto;
+    bottom: 62px;
+  }
+}
+.line select[aria-label="Point"] ~ button {
+  flex: 0 0 36px;
+}
+.btn svg {
+  flex-shrink: 0;
+}
+nav .btn { flex: 0 0 auto; }
