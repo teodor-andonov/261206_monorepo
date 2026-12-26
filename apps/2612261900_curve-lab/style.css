@@ -424,3 +424,15 @@ canvas:focus {
     padding: 0 8px;
   }
 }
+.edges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.edges .btn {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.edges b {
+  font-variant-numeric: tabular-nums;
+}

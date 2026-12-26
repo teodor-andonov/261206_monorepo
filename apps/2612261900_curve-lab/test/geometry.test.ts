@@ -179,3 +179,44 @@ test("notch limits both inside corners without shrinking distant radii", () => {
     assert.ok(Math.abs(limit(p, tags, true, i) - 10) < 1e-7);
   assert.ok(limit(p, tags, true, 0) > 20);
 });
+import { box, pipe, splitSurface } from "../experiments.ts";
+function openEdges(faces: V[][]) {
+  const counts = new Map<string, number>();
+  const key = (p: V) =>
+    p
+      .toArray()
+      .map((x) => Math.round(x * 1e6))
+      .join();
+  for (const face of faces)
+    face.forEach((p, i) => {
+      const k = [key(p), key(face[(i + 1) % face.length])].sort().join("/");
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    });
+  return [...counts.values()].filter((n) => n !== 2).length;
+}
+test("independent edge radii leave no unmatched box seams", () => {
+  for (const radii of [
+    Array(12).fill(16),
+    [8, 23, 42, 5, 18, 26, 15, 27, 9, 14, 31, 33],
+  ]) {
+    const patches = box(radii).patches;
+    assert.equal(patches.filter((p) => p.id >= 0).length, 12);
+    assert.equal(openEdges(patches.flatMap((p) => p.faces)), 0);
+  }
+});
+test("Y pipe joins all inner and outer seams and end rims", () => {
+  for (const angle of [52, 78, 140])
+    assert.equal(
+      openEdges(pipe(angle, 24, 4, 5).patches.flatMap((p) => p.faces)),
+      0,
+    );
+});
+test("subdomain cut stays on source and rebuilt strips share a seam", () => {
+  for (const cut of [0.05, 0.42, 0.95]) {
+    assert.equal(splitSurface(cut, false, 0, 30).deviation, 0);
+    const rebuilt = splitSurface(cut, true, 20, 30);
+    assert.ok(rebuilt.deviation! >= 19.99);
+    const [a, b] = rebuilt.patches;
+    a.lines[3].forEach((p, i) => assert.ok(p.distanceTo(b.lines[2][i]) < 1e-8));
+  }
+});

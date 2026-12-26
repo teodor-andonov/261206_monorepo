@@ -1,4 +1,6 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { Experiment } from "./Experiment";
+import { experiments } from "./experiments";
 import { studies } from "./studies";
 import { createRoot } from "react-dom/client";
 import { Vector3 as V } from "three";
@@ -33,6 +35,17 @@ import "@fontsource-variable/geist";
 import "./style.css";
 const tags: Tag[] = ["Sharp", "Smooth", "Arc"];
 function App() {
+  const [study, open] = useState(""),
+    [revision, bump] = useState(0);
+  function switchStudy(value: string) {
+    if (experiments.includes(value)) {
+      open(value);
+      bump((t) => t + 1);
+    } else {
+      open("");
+      if (value !== name) reset(value);
+    }
+  }
   const [name, setName] = useState("Round to square"),
     [objects, models] = useState(() => [example(name)]),
     [active, activate] = useState(0),
@@ -272,6 +285,7 @@ function App() {
   ]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (study) return;
       if ((e.target as HTMLElement).matches("input,select")) return;
       if (e.key === "Enter" && draw) pen(false);
       if (e.key === "Escape") {
@@ -410,842 +424,862 @@ function App() {
       ? "Drag to orbit · Right-drag to pan · Drag X / Y / Z to move · Scroll to zoom"
       : "Locked " + cam.view + " · Drag to pan · Scroll to zoom · F to frame";
   return (
-    <main className={expanded ? "" : "wide"}>
-      <header>
-        <strong>
-          <Spline size={21} /> Curve Lab
-        </strong>
-        <select
-          aria-label="Example"
-          value={name}
-          onChange={(e) => {
-            reset(e.target.value);
-            e.target.blur();
-          }}
-        >
-          {names.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-        <div className="group">
-          <B active={!control} onClick={() => mode(false)}>
-            Interpolate
-          </B>
-          <B active={control} onClick={() => mode(true)}>
-            Control
-          </B>
-        </div>
-        <B active={overlay} onClick={() => compare(!overlay)}>
-          <Layers />
-          Compare
-        </B>
-        <div className="end">
-          <B onClick={() => expand(!expanded)} active={expanded}>
-            Inspector
-          </B>
-          <B
-            title="Undo"
-            disabled={!history.current.length}
-            onClick={() => restore()}
+    <>
+      {study && (
+        <Experiment key={revision} name={study} onChange={switchStudy} />
+      )}
+      <main
+        style={study ? { display: "none" } : undefined}
+        className={expanded ? "" : "wide"}
+      >
+        <header>
+          <strong>
+            <Spline size={21} /> Curve Lab
+          </strong>
+          <select
+            aria-label="Example"
+            value={name}
+            onChange={(e) => {
+              switchStudy(e.target.value);
+              e.target.blur();
+            }}
           >
-            <Undo2 />
+            {[...experiments, ...names].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+          <div className="group">
+            <B active={!control} onClick={() => mode(false)}>
+              Interpolate
+            </B>
+            <B active={control} onClick={() => mode(true)}>
+              Control
+            </B>
+          </div>
+          <B active={overlay} onClick={() => compare(!overlay)}>
+            <Layers />
+            Compare
           </B>
-          <B
-            title="Redo"
-            disabled={!future.current.length}
-            onClick={() => restore(true)}
-          >
-            <Redo2 />
-          </B>
-          <B title="Reset example" onClick={() => reset(name)}>
-            <RotateCcw />
-          </B>
-        </div>
-      </header>
-      <article>
-        <canvas
-          ref={cv}
-          style={{ cursor: draw ? "crosshair" : "grab" }}
-          tabIndex={0}
-          onPointerLeave={() => {
-            if (hover.current) hover.current.hidden = true;
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-          onTouchMove={(e) => {
-            if (e.touches.length !== 2) return;
-            drag.current = null;
-            const [a, b] = Array.from(e.touches),
-              box = e.currentTarget.getBoundingClientRect();
-            const x = (a.clientX + b.clientX) / 2 - box.left - box.width / 2,
-              y = (a.clientY + b.clientY) / 2 - box.top - box.height / 2,
-              d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-            const old = pinch.current;
-            if (old && old.d > 0)
-              camera((c) => {
-                const next = zoomAt(c, old.x, old.y, d / old.d);
-                return {
-                  ...next,
-                  x: next.x + x - old.x,
-                  y: next.y + y - old.y,
-                };
-              });
-            pinch.current = { x, y, d };
-          }}
-          onTouchEnd={() => (pinch.current = null)}
-          onPointerDown={(e) => {
-            if (e.pointerType === "touch" && !e.isPrimary) {
+          <div className="end">
+            <B onClick={() => expand(!expanded)} active={expanded}>
+              Inspector
+            </B>
+            <B
+              title="Undo"
+              disabled={!history.current.length}
+              onClick={() => restore()}
+            >
+              <Undo2 />
+            </B>
+            <B
+              title="Redo"
+              disabled={!future.current.length}
+              onClick={() => restore(true)}
+            >
+              <Redo2 />
+            </B>
+            <B title="Reset example" onClick={() => reset(name)}>
+              <RotateCcw />
+            </B>
+          </div>
+        </header>
+        <article>
+          <canvas
+            ref={cv}
+            style={{ cursor: draw ? "crosshair" : "grab" }}
+            tabIndex={0}
+            onPointerLeave={() => {
+              if (hover.current) hover.current.hidden = true;
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+            onTouchMove={(e) => {
+              if (e.touches.length !== 2) return;
               drag.current = null;
-              return;
-            }
-            const el = e.currentTarget;
-            el.focus({ preventScroll: true });
-            if (hover.current) hover.current.hidden = true;
-            el.setPointerCapture(e.pointerId);
-            const { project, delta } = frame(
-              cam,
-              el.clientWidth,
-              el.clientHeight,
-            );
-            const { offsetX: x, offsetY: y } = e.nativeEvent;
-            drag.current = null;
-            const nodes =
-              !cage && m.pavilion && ribs
-                ? grid(m, m.paths[0], control, 8)
-                : undefined;
-            const hit =
-              cage || nodes
-                ? m.rows
-                    .flatMap((row, a) =>
-                      row.p.map((q, b) => {
-                        const s = project(nodes ? nodes[b * 8][a * 8] : q);
-                        return {
-                          a,
-                          b,
-                          depth: s.z,
-                          d: Math.hypot(x - s.x, y - s.y),
-                        };
-                      }),
-                    )
-                    .sort((a, b) =>
-                      a.d < 5 && b.d < 5 ? b.depth - a.depth : a.d - b.d,
-                    )[0]
-                : undefined;
-            if (draw && e.button === 0) {
-              if (n > 2 && hit && hit.d < 10 && hit.b === 0) {
-                edit((v) => (v.closed = true));
-                pen(false);
+              const [a, b] = Array.from(e.touches),
+                box = e.currentTarget.getBoundingClientRect();
+              const x = (a.clientX + b.clientX) / 2 - box.left - box.width / 2,
+                y = (a.clientY + b.clientY) / 2 - box.top - box.height / 2,
+                d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+              const old = pinch.current;
+              if (old && old.d > 0)
+                camera((c) => {
+                  const next = zoomAt(c, old.x, old.y, d / old.d);
+                  return {
+                    ...next,
+                    x: next.x + x - old.x,
+                    y: next.y + y - old.y,
+                  };
+                });
+              pinch.current = { x, y, d };
+            }}
+            onTouchEnd={() => (pinch.current = null)}
+            onPointerDown={(e) => {
+              if (e.pointerType === "touch" && !e.isPrimary) {
+                drag.current = null;
                 return;
               }
-              const q = cam.center
-                .clone()
-                .add(
-                  delta(
-                    x - el.clientWidth / 2 - cam.x,
-                    y - el.clientHeight / 2 - cam.y,
-                    false,
-                  ),
-                );
-              if (cam.view === "Front") q.y = 0;
-              else if (cam.view === "Side") q.x = 0;
-              else q.z = 0;
-              edit((v) => {
-                v.rows[i].p.push(q);
-                v.rows[i].tags.push("Smooth");
-              });
-              point(n);
-              return;
-            }
-            const axis =
-              gizmo && p && e.button === 0
-                ? handles(cam, el.clientWidth, el.clientHeight, pivot).find(
-                    ({ o, dir }) => {
-                      const dx = x - o.x,
-                        dy = y - o.y,
-                        t = dx * dir.x + dy * dir.y;
-                      return (
-                        t > 13 &&
-                        t < 76 &&
-                        Math.abs(dx * dir.y - dy * dir.x) < (t > 51 ? 12 : 5)
-                      );
-                    },
-                  )
-                : undefined;
-            if (!axis && !(hit && hit.d < 10) && e.button === 0) {
-              const picked = pick(objects, control, project, x, y);
-              if (picked) {
-                choose(picked.obj, picked.row, picked.station);
-                groupSet(
-                  objects[picked.obj].rows[picked.row].p.map((_, k) => k),
-                );
-                return;
-              }
-            }
-            if (axis || (hit && hit.d < 12 && e.button === 0)) {
-              const { a, b } = axis ? { a: i, b: j } : hit!;
-              if (!axis && a === i && e.shiftKey) {
-                const next = selection.includes(b)
-                  ? selection.filter((k) => k !== b)
-                  : [b, ...selection];
-                selectPoint(next[0] ?? b);
-                groupSet(next);
-                return;
-              }
-              const moving = axis ? selection : [b];
-              if (!axis) {
-                section(a);
-                point(b);
-              }
-              let moved = false;
-              drag.current = (dx, dy) => {
-                if (!moved) {
-                  if (Math.hypot(dx, dy) < 2) return;
-                  original.current = objects;
-                  save();
-                  moved = true;
-                }
-                const v = copy(m);
-                delete v.radius;
-                const change = axis ? axis.move(dx, dy) : delta(dx, dy, false);
-                moving.forEach((k) => v.rows[a].p[k].add(change));
-                report(
-                  [change.x, change.y, change.z]
-                    .map((x) => x.toFixed(1))
-                    .join(" / ") + " mm",
-                );
-                set(v);
-              };
-            } else
-              drag.current =
-                e.button !== 0
-                  ? (dx, dy) => camera({ ...cam, x: cam.x + dx, y: cam.y + dy })
-                  : (dx, dy) => camera(orbit(cam, dx, dy));
-            const fn = drag.current;
-            drag.current = (u, v) => fn?.(u - x, v - y);
-          }}
-          onPointerMove={(e) => {
-            const { offsetX: x, offsetY: y } = e.nativeEvent;
-            if (drag.current) {
-              drag.current(x, y);
-              return;
-            }
-            const dot = hover.current,
-              el = e.currentTarget;
-            if (!dot || draw || e.buttons || e.pointerType === "touch") return;
-            const { project } = frame(cam, el.clientWidth, el.clientHeight);
-            let best = 12,
-              text = "",
-              sx = x,
-              sy = y;
-            if (cage)
-              m.rows.forEach((row, a) =>
-                row.p.forEach((pos, k) => {
-                  const q = project(pos),
-                    d = Math.hypot(x - q.x, y - q.y);
-                  if (d < best) {
-                    best = d;
-                    sx = q.x;
-                    sy = q.y;
-                    text = "P" + (k + 1) + " · " + row.tags[k];
-                  }
-                }),
+              const el = e.currentTarget;
+              el.focus({ preventScroll: true });
+              if (hover.current) hover.current.hidden = true;
+              el.setPointerCapture(e.pointerId);
+              const { project, delta } = frame(
+                cam,
+                el.clientWidth,
+                el.clientHeight,
               );
-            if (!text) {
-              const target = pick(objects, control, project, x, y);
-              if (target) text = "Profile " + (target.row + 1);
-            }
-            dot.hidden = !text;
-            el.style.cursor = text ? "pointer" : "grab";
-            if (text) {
-              dot.style.left = sx + "px";
-              dot.style.top = sy + "px";
-              dot.textContent = text;
-            }
-          }}
-          onLostPointerCapture={stop}
-          onPointerUp={stop}
-        />
-        <div ref={hover} className="hover" hidden />
-        <nav>
-          <B title="Select" active={!draw} onClick={() => pen(false)}>
-            <MousePointer2 />
-          </B>
-          <B active={draw} onClick={newCurve}>
-            <PenLine />
-            {draw ? "Finish" : "New curve"}
-          </B>
-          <B
-            aria-label="Zoom in"
-            title="Zoom in"
-            onClick={() => camera((c) => zoomAt(c, 0, 0, 1.3))}
-          >
-            +
-          </B>
-          <B
-            aria-label="Zoom out"
-            title="Zoom out"
-            onClick={() => camera((c) => zoomAt(c, 0, 0, 1 / 1.3))}
-          >
-            −
-          </B>
-          <B title="Frame (F)" onClick={() => frameAll()}>
-            <Scan />
-          </B>
-          {(["Top", "Front", "Side", "3D"] as const).map((view) => (
-            <B
-              key={view}
-              active={cam.view === view}
-              onClick={() => {
-                pen(false);
-                camera(fit(whole, view));
-              }}
-            >
-              {view}
+              const { offsetX: x, offsetY: y } = e.nativeEvent;
+              drag.current = null;
+              const nodes =
+                !cage && m.pavilion && ribs
+                  ? grid(m, m.paths[0], control, 8)
+                  : undefined;
+              const hit =
+                cage || nodes
+                  ? m.rows
+                      .flatMap((row, a) =>
+                        row.p.map((q, b) => {
+                          const s = project(nodes ? nodes[b * 8][a * 8] : q);
+                          return {
+                            a,
+                            b,
+                            depth: s.z,
+                            d: Math.hypot(x - s.x, y - s.y),
+                          };
+                        }),
+                      )
+                      .sort((a, b) =>
+                        a.d < 5 && b.d < 5 ? b.depth - a.depth : a.d - b.d,
+                      )[0]
+                  : undefined;
+              if (draw && e.button === 0) {
+                if (n > 2 && hit && hit.d < 10 && hit.b === 0) {
+                  edit((v) => (v.closed = true));
+                  pen(false);
+                  return;
+                }
+                const q = cam.center
+                  .clone()
+                  .add(
+                    delta(
+                      x - el.clientWidth / 2 - cam.x,
+                      y - el.clientHeight / 2 - cam.y,
+                      false,
+                    ),
+                  );
+                if (cam.view === "Front") q.y = 0;
+                else if (cam.view === "Side") q.x = 0;
+                else q.z = 0;
+                edit((v) => {
+                  v.rows[i].p.push(q);
+                  v.rows[i].tags.push("Smooth");
+                });
+                point(n);
+                return;
+              }
+              const axis =
+                gizmo && p && e.button === 0
+                  ? handles(cam, el.clientWidth, el.clientHeight, pivot).find(
+                      ({ o, dir }) => {
+                        const dx = x - o.x,
+                          dy = y - o.y,
+                          t = dx * dir.x + dy * dir.y;
+                        return (
+                          t > 13 &&
+                          t < 76 &&
+                          Math.abs(dx * dir.y - dy * dir.x) < (t > 51 ? 12 : 5)
+                        );
+                      },
+                    )
+                  : undefined;
+              if (!axis && !(hit && hit.d < 10) && e.button === 0) {
+                const picked = pick(objects, control, project, x, y);
+                if (picked) {
+                  choose(picked.obj, picked.row, picked.station);
+                  groupSet(
+                    objects[picked.obj].rows[picked.row].p.map((_, k) => k),
+                  );
+                  return;
+                }
+              }
+              if (axis || (hit && hit.d < 12 && e.button === 0)) {
+                const { a, b } = axis ? { a: i, b: j } : hit!;
+                if (!axis && a === i && e.shiftKey) {
+                  const next = selection.includes(b)
+                    ? selection.filter((k) => k !== b)
+                    : [b, ...selection];
+                  selectPoint(next[0] ?? b);
+                  groupSet(next);
+                  return;
+                }
+                const moving = axis ? selection : [b];
+                if (!axis) {
+                  section(a);
+                  point(b);
+                }
+                let moved = false;
+                drag.current = (dx, dy) => {
+                  if (!moved) {
+                    if (Math.hypot(dx, dy) < 2) return;
+                    original.current = objects;
+                    save();
+                    moved = true;
+                  }
+                  const v = copy(m);
+                  delete v.radius;
+                  const change = axis
+                    ? axis.move(dx, dy)
+                    : delta(dx, dy, false);
+                  moving.forEach((k) => v.rows[a].p[k].add(change));
+                  report(
+                    [change.x, change.y, change.z]
+                      .map((x) => x.toFixed(1))
+                      .join(" / ") + " mm",
+                  );
+                  set(v);
+                };
+              } else
+                drag.current =
+                  e.button !== 0
+                    ? (dx, dy) =>
+                        camera({ ...cam, x: cam.x + dx, y: cam.y + dy })
+                    : (dx, dy) => camera(orbit(cam, dx, dy));
+              const fn = drag.current;
+              drag.current = (u, v) => fn?.(u - x, v - y);
+            }}
+            onPointerMove={(e) => {
+              const { offsetX: x, offsetY: y } = e.nativeEvent;
+              if (drag.current) {
+                drag.current(x, y);
+                return;
+              }
+              const dot = hover.current,
+                el = e.currentTarget;
+              if (!dot || draw || e.buttons || e.pointerType === "touch")
+                return;
+              const { project } = frame(cam, el.clientWidth, el.clientHeight);
+              let best = 12,
+                text = "",
+                sx = x,
+                sy = y;
+              if (cage)
+                m.rows.forEach((row, a) =>
+                  row.p.forEach((pos, k) => {
+                    const q = project(pos),
+                      d = Math.hypot(x - q.x, y - q.y);
+                    if (d < best) {
+                      best = d;
+                      sx = q.x;
+                      sy = q.y;
+                      text = "P" + (k + 1) + " · " + row.tags[k];
+                    }
+                  }),
+                );
+              if (!text) {
+                const target = pick(objects, control, project, x, y);
+                if (target) text = "Profile " + (target.row + 1);
+              }
+              dot.hidden = !text;
+              el.style.cursor = text ? "pointer" : "grab";
+              if (text) {
+                dot.style.left = sx + "px";
+                dot.style.top = sy + "px";
+                dot.textContent = text;
+              }
+            }}
+            onLostPointerCapture={stop}
+            onPointerUp={stop}
+          />
+          <div ref={hover} className="hover" hidden />
+          <nav>
+            <B title="Select" active={!draw} onClick={() => pen(false)}>
+              <MousePointer2 />
             </B>
-          ))}
-        </nav>
-        <div className="legend">
-          <span /> {control ? "Control" : "Interpolate"}{" "}
-          {overlay && (
-            <>
-              <span className="alt" />
-              {control ? "Interpolate" : "Control"}
-            </>
-          )}
-        </div>
-        {canRadius && (
-          <button
-            ref={hud}
-            className="radiusHandle"
-            aria-label="Drag radius"
-            title="Drag left or right to adjust the radius"
-            {...scrubProps("Radius")}
-          >
-            ↔ R {effective.toFixed(2)}
-          </button>
-        )}
-        {!draw && n > 0 && (
-          <div className="actions">
-            <B
-              active={wholeRow}
-              title="Select profile (Ctrl+A) or return to one point"
-              onClick={() => (wholeRow ? groupSet([]) : allPoints())}
-            >
-              {wholeRow
-                ? "Profile " + (i + 1)
-                : selection.length > 1
-                  ? selection.length + " points"
-                  : "P" + (j + 1) + " · All"}
+            <B active={draw} onClick={newCurve}>
+              <PenLine />
+              {draw ? "Finish" : "New curve"}
             </B>
-            <div className="group">
-              {tags.map((t, k) => (
-                <B
-                  key={t}
-                  title={t + " (" + (k + 1) + ")"}
-                  active={selection.every((x) => r.tags[x] === t)}
-                  onClick={() => changeTag(t)}
-                >
-                  {t}
-                </B>
-              ))}
-            </div>
-            {selection.length > 1 && (
+            <B
+              aria-label="Zoom in"
+              title="Zoom in"
+              onClick={() => camera((c) => zoomAt(c, 0, 0, 1.3))}
+            >
+              +
+            </B>
+            <B
+              aria-label="Zoom out"
+              title="Zoom out"
+              onClick={() => camera((c) => zoomAt(c, 0, 0, 1 / 1.3))}
+            >
+              −
+            </B>
+            <B title="Frame (F)" onClick={() => frameAll()}>
+              <Scan />
+            </B>
+            {(["Top", "Front", "Side", "3D"] as const).map((view) => (
+              <B
+                key={view}
+                active={cam.view === view}
+                onClick={() => {
+                  pen(false);
+                  camera(fit(whole, view));
+                }}
+              >
+                {view}
+              </B>
+            ))}
+          </nav>
+          <div className="legend">
+            <span /> {control ? "Control" : "Interpolate"}{" "}
+            {overlay && (
               <>
-                <button className="scrub" {...scrubProps("Rotate")}>
-                  ↔ Rotate Z
-                </button>
-                <button className="scrub" {...scrubProps("Scale")}>
-                  ↔ Scale
-                </button>
+                <span className="alt" />
+                {control ? "Interpolate" : "Control"}
               </>
             )}
-            {canRadius && (
+          </div>
+          {canRadius && (
+            <button
+              ref={hud}
+              className="radiusHandle"
+              aria-label="Drag radius"
+              title="Drag left or right to adjust the radius"
+              {...scrubProps("Radius")}
+            >
+              ↔ R {effective.toFixed(2)}
+            </button>
+          )}
+          {!draw && n > 0 && (
+            <div className="actions">
               <B
-                title="Reset selected arc radii"
-                onClick={() => setRadius(null)}
+                active={wholeRow}
+                title="Select profile (Ctrl+A) or return to one point"
+                onClick={() => (wholeRow ? groupSet([]) : allPoints())}
               >
-                Auto
+                {wholeRow
+                  ? "Profile " + (i + 1)
+                  : selection.length > 1
+                    ? selection.length + " points"
+                    : "P" + (j + 1) + " · All"}
               </B>
-            )}
-          </div>
-        )}
-        <footer>
-          {readout ||
-            (draw
-              ? tip
-              : "Shift-click points · Click a curve for the whole profile · 1 / 2 / 3 change shape · F frame · Esc cancel")}
-        </footer>
-      </article>
-      <aside>
-        {studies[name] && active === 0 && (
-          <section className="study">
-            <h3>{name}</h3>
-            <small>{studies[name].hint}</small>
-          </section>
-        )}
-        {control && clamped > 0 && (
-          <div className="warning">
-            {clamped} {clamped === 1 ? "corner is" : "corners are"} limited by
-            available space.
-          </div>
-        )}
-        <section>
-          <div className="line">
-            <select
-              aria-label="Selected curve"
-              value={active}
-              onChange={(e) => choose(+e.target.value)}
-            >
-              {objects.map((obj, k) => (
-                <option key={k} value={k}>
-                  {k === 0 && name !== "Blank" ? name : "Curve " + (k + 1)}
-                </option>
-              ))}
-            </select>
-            <B
-              title="Delete selected object"
-              disabled={objects.length === 1}
-              onClick={() => {
-                save();
-                models(objects.filter((_, k) => k !== active));
-                choose(0);
-              }}
-            >
-              <Trash2 />
-            </B>
-          </div>
-          {branch && (
-            <small>
-              {m.paths.length} sheets meet on Section 1. Each ends there
-              independently. The seam is positional only.
-            </small>
-          )}
-          <B active={gizmo} onClick={() => toggleGizmo(!gizmo)}>
-            Gumball · XYZ
-          </B>
-          {m.pavilion && (
-            <>
-              <B active={ribs} onClick={() => toggleRibs(!ribs)}>
-                Crossing ribs
-              </B>
-              <small>
-                {n} ribs × {m.rows.length} sections. Pick a crossing to edit.
-                Orange follows the selected station. Edit Across profiles to
-                change the joint.
-              </small>
-            </>
-          )}
-          {active === 0 && name === "Filleted rectangle" && (
-            <>
-              <label>
-                Corner radius · {m.radius ?? "Custom"} {m.radius ? "mm" : ""}
-                <input
-                  aria-label="Corner radius"
-                  type="range"
-                  min="1"
-                  max="37"
-                  step=".5"
-                  value={m.radius ?? 16}
-                  onChange={(e) => radiusChange(+e.target.value)}
-                />
-              </label>
-              <input
-                key={m.radius ?? "custom"}
-                aria-label="Exact radius in millimetres"
-                type="number"
-                min=".1"
-                max="37.99"
-                step=".01"
-                placeholder="Radius in mm"
-                defaultValue={m.radius}
-                onBlur={(e) => {
-                  if (e.target.valueAsNumber !== m.radius)
-                    radiusChange(e.target.valueAsNumber);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-              />
-              <small>
-                {m.radius
-                  ? "170 × 76 mm · Interpolate gives the specified radius. Point edits release the constraint."
-                  : "Changing the radius rebuilds the rectangle and replaces custom edits."}
-              </small>
-            </>
-          )}
-          <div className="line">
-            <B active={cage} onClick={() => show(!cage)}>
-              <Box />
-              Cage
-            </B>
-            <B active={wire} onClick={() => mesh(!wire)}>
-              <Grid2x2 />
-              Isolines
-            </B>
-          </div>
-          <div className="line">
-            <label>Profile</label>
-            <select
-              aria-label="Profile"
-              value={i}
-              onChange={(e) => section(+e.target.value)}
-            >
-              {m.rows.map((_, k) => (
-                <option key={k} value={k}>
-                  Section {k + 1}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="line">
-            <label>Path</label>
-            <B
-              disabled={n < 3}
-              onClick={() => {
-                edit((v) => {
-                  v.closed = !v.closed;
-                  v.fill = undefined;
-                });
-                pen(false);
-              }}
-            >
-              {m.closed ? "Closed" : "Open"} ↔
-            </B>
-          </div>
-        </section>
-        <section>
-          <h3>
-            {selection.length > 1
-              ? selection.length + " points · centre"
-              : "Along profile"}
-          </h3>
-          {n > 0 ? (
-            <>
-              <div className="line">
-                <select
-                  aria-label="Point"
-                  value={j}
-                  onChange={(e) => point(+e.target.value)}
-                >
-                  {r.p.map((_, k) => (
-                    <option key={k} value={k}>
-                      Point {k + 1}
-                    </option>
-                  ))}
-                </select>
-                <B
-                  disabled={n < 2 || (!m.closed && j === n - 1)}
-                  title="Insert after this point in every profile"
-                  onClick={() => {
-                    edit((v) =>
-                      v.rows.forEach((a) => {
-                        a.p.splice(
-                          j + 1,
-                          0,
-                          a.p[j].clone().lerp(a.p[(j + 1) % n], 0.5),
-                        );
-                        a.tags.splice(j + 1, 0, "Smooth");
-                        a.radii?.splice(j + 1, 0, null);
-                      }),
-                    );
-                    point(j + 1);
-                  }}
-                >
-                  <Plus />
-                </B>
-                <B
-                  title="Delete station from every profile"
-                  disabled={n <= (m.closed ? 3 : 2)}
-                  onClick={() => {
-                    edit((v) =>
-                      v.rows.forEach((a) => {
-                        if (v.fill) v.fill.start %= n - 1;
-                        a.p.splice(j, 1);
-                        a.tags.splice(j, 1);
-                        a.radii?.splice(j, 1);
-                      }),
-                    );
-                    point(Math.max(0, j - 1));
-                  }}
-                >
-                  <Trash2 />
-                </B>
-              </div>
-              <div className="coords">
-                {(["x", "y", "z"] as const).map((k) => (
-                  <label key={k}>
-                    {k.toUpperCase()}
-                    <input
-                      type="number"
-                      key={i + "-" + j + "-" + pivot[k]}
-                      defaultValue={+pivot[k].toFixed(3)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") e.currentTarget.blur();
-                      }}
-                      onBlur={(e) => {
-                        const value = e.target.valueAsNumber;
-                        if (
-                          Number.isFinite(value) &&
-                          value !== +pivot[k].toFixed(3)
-                        )
-                          edit((v) =>
-                            selection.forEach(
-                              (t) => (v.rows[i].p[t][k] += value - pivot[k]),
-                            ),
-                          );
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
               <div className="group">
-                {tags.map((t) => (
+                {tags.map((t, k) => (
                   <B
                     key={t}
-                    active={selection.every((k) => r.tags[k] === t)}
+                    title={t + " (" + (k + 1) + ")"}
+                    active={selection.every((x) => r.tags[x] === t)}
                     onClick={() => changeTag(t)}
                   >
                     {t}
                   </B>
                 ))}
               </div>
-              <B
-                disabled={n < 2}
-                onClick={() => edit((v) => v.rows[i].tags.fill(r.tags[j]))}
+              {selection.length > 1 && (
+                <>
+                  <button className="scrub" {...scrubProps("Rotate")}>
+                    ↔ Rotate Z
+                  </button>
+                  <button className="scrub" {...scrubProps("Scale")}>
+                    ↔ Scale
+                  </button>
+                </>
+              )}
+              {canRadius && (
+                <B
+                  title="Reset selected arc radii"
+                  onClick={() => setRadius(null)}
+                >
+                  Auto
+                </B>
+              )}
+            </div>
+          )}
+          <footer>
+            {readout ||
+              (draw
+                ? tip
+                : "Shift-click points · Click a curve for the whole profile · 1 / 2 / 3 change shape · F frame · Esc cancel")}
+          </footer>
+        </article>
+        <aside>
+          {studies[name] && active === 0 && (
+            <section className="study">
+              <h3>{name}</h3>
+              <small>{studies[name].hint}</small>
+            </section>
+          )}
+          {control && clamped > 0 && (
+            <div className="warning">
+              {clamped} {clamped === 1 ? "corner is" : "corners are"} limited by
+              available space.
+            </div>
+          )}
+          <section>
+            <div className="line">
+              <select
+                aria-label="Selected curve"
+                value={active}
+                onChange={(e) => choose(+e.target.value)}
               >
-                Apply to whole profile
+                {objects.map((obj, k) => (
+                  <option key={k} value={k}>
+                    {k === 0 && name !== "Blank" ? name : "Curve " + (k + 1)}
+                  </option>
+                ))}
+              </select>
+              <B
+                title="Delete selected object"
+                disabled={objects.length === 1}
+                onClick={() => {
+                  save();
+                  models(objects.filter((_, k) => k !== active));
+                  choose(0);
+                }}
+              >
+                <Trash2 />
               </B>
-              {r.tags[j] === "Arc" &&
-                max > 0 &&
-                (control ? (
-                  <>
-                    <label>
-                      Corner radius · mm
+            </div>
+            {branch && (
+              <small>
+                {m.paths.length} sheets meet on Section 1. Each ends there
+                independently. The seam is positional only.
+              </small>
+            )}
+            <B active={gizmo} onClick={() => toggleGizmo(!gizmo)}>
+              Gumball · XYZ
+            </B>
+            {m.pavilion && (
+              <>
+                <B active={ribs} onClick={() => toggleRibs(!ribs)}>
+                  Crossing ribs
+                </B>
+                <small>
+                  {n} ribs × {m.rows.length} sections. Pick a crossing to edit.
+                  Orange follows the selected station. Edit Across profiles to
+                  change the joint.
+                </small>
+              </>
+            )}
+            {active === 0 && name === "Filleted rectangle" && (
+              <>
+                <label>
+                  Corner radius · {m.radius ?? "Custom"} {m.radius ? "mm" : ""}
+                  <input
+                    aria-label="Corner radius"
+                    type="range"
+                    min="1"
+                    max="37"
+                    step=".5"
+                    value={m.radius ?? 16}
+                    onChange={(e) => radiusChange(+e.target.value)}
+                  />
+                </label>
+                <input
+                  key={m.radius ?? "custom"}
+                  aria-label="Exact radius in millimetres"
+                  type="number"
+                  min=".1"
+                  max="37.99"
+                  step=".01"
+                  placeholder="Radius in mm"
+                  defaultValue={m.radius}
+                  onBlur={(e) => {
+                    if (e.target.valueAsNumber !== m.radius)
+                      radiusChange(e.target.valueAsNumber);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
+                />
+                <small>
+                  {m.radius
+                    ? "170 × 76 mm · Interpolate gives the specified radius. Point edits release the constraint."
+                    : "Changing the radius rebuilds the rectangle and replaces custom edits."}
+                </small>
+              </>
+            )}
+            <div className="line">
+              <B active={cage} onClick={() => show(!cage)}>
+                <Box />
+                Cage
+              </B>
+              <B active={wire} onClick={() => mesh(!wire)}>
+                <Grid2x2 />
+                Isolines
+              </B>
+            </div>
+            <div className="line">
+              <label>Profile</label>
+              <select
+                aria-label="Profile"
+                value={i}
+                onChange={(e) => section(+e.target.value)}
+              >
+                {m.rows.map((_, k) => (
+                  <option key={k} value={k}>
+                    Section {k + 1}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="line">
+              <label>Path</label>
+              <B
+                disabled={n < 3}
+                onClick={() => {
+                  edit((v) => {
+                    v.closed = !v.closed;
+                    v.fill = undefined;
+                  });
+                  pen(false);
+                }}
+              >
+                {m.closed ? "Closed" : "Open"} ↔
+              </B>
+            </div>
+          </section>
+          <section>
+            <h3>
+              {selection.length > 1
+                ? selection.length + " points · centre"
+                : "Along profile"}
+            </h3>
+            {n > 0 ? (
+              <>
+                <div className="line">
+                  <select
+                    aria-label="Point"
+                    value={j}
+                    onChange={(e) => point(+e.target.value)}
+                  >
+                    {r.p.map((_, k) => (
+                      <option key={k} value={k}>
+                        Point {k + 1}
+                      </option>
+                    ))}
+                  </select>
+                  <B
+                    disabled={n < 2 || (!m.closed && j === n - 1)}
+                    title="Insert after this point in every profile"
+                    onClick={() => {
+                      edit((v) =>
+                        v.rows.forEach((a) => {
+                          a.p.splice(
+                            j + 1,
+                            0,
+                            a.p[j].clone().lerp(a.p[(j + 1) % n], 0.5),
+                          );
+                          a.tags.splice(j + 1, 0, "Smooth");
+                          a.radii?.splice(j + 1, 0, null);
+                        }),
+                      );
+                      point(j + 1);
+                    }}
+                  >
+                    <Plus />
+                  </B>
+                  <B
+                    title="Delete station from every profile"
+                    disabled={n <= (m.closed ? 3 : 2)}
+                    onClick={() => {
+                      edit((v) =>
+                        v.rows.forEach((a) => {
+                          if (v.fill) v.fill.start %= n - 1;
+                          a.p.splice(j, 1);
+                          a.tags.splice(j, 1);
+                          a.radii?.splice(j, 1);
+                        }),
+                      );
+                      point(Math.max(0, j - 1));
+                    }}
+                  >
+                    <Trash2 />
+                  </B>
+                </div>
+                <div className="coords">
+                  {(["x", "y", "z"] as const).map((k) => (
+                    <label key={k}>
+                      {k.toUpperCase()}
                       <input
-                        aria-label="Corner radius override"
                         type="number"
-                        min=".001"
-                        step="any"
-                        placeholder={"Auto · " + max.toFixed(2)}
-                        key={active + "-" + i + "-" + j + "-" + r.radii?.[j]}
-                        defaultValue={r.radii?.[j] ?? ""}
+                        key={i + "-" + j + "-" + pivot[k]}
+                        defaultValue={+pivot[k].toFixed(3)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") e.currentTarget.blur();
                         }}
                         onBlur={(e) => {
-                          const x = e.target.valueAsNumber;
-                          if (!e.target.value) setRadius(null);
-                          else if (x > 0) setRadius(x);
-                          else e.target.value = "";
+                          const value = e.target.valueAsNumber;
+                          if (
+                            Number.isFinite(value) &&
+                            value !== +pivot[k].toFixed(3)
+                          )
+                            edit((v) =>
+                              selection.forEach(
+                                (t) => (v.rows[i].p[t][k] += value - pivot[k]),
+                              ),
+                            );
                         }}
                       />
                     </label>
+                  ))}
+                </div>
+                <div className="group">
+                  {tags.map((t) => (
+                    <B
+                      key={t}
+                      active={selection.every((k) => r.tags[k] === t)}
+                      onClick={() => changeTag(t)}
+                    >
+                      {t}
+                    </B>
+                  ))}
+                </div>
+                <B
+                  disabled={n < 2}
+                  onClick={() => edit((v) => v.rows[i].tags.fill(r.tags[j]))}
+                >
+                  Apply to whole profile
+                </B>
+                {r.tags[j] === "Arc" &&
+                  max > 0 &&
+                  (control ? (
+                    <>
+                      <label>
+                        Corner radius · mm
+                        <input
+                          aria-label="Corner radius override"
+                          type="number"
+                          min=".001"
+                          step="any"
+                          placeholder={"Auto · " + max.toFixed(2)}
+                          key={active + "-" + i + "-" + j + "-" + r.radii?.[j]}
+                          defaultValue={r.radii?.[j] ?? ""}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                          onBlur={(e) => {
+                            const x = e.target.valueAsNumber;
+                            if (!e.target.value) setRadius(null);
+                            else if (x > 0) setRadius(x);
+                            else e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      <small>
+                        {(r.radii?.[j] ?? 0) > max
+                          ? "Limited to "
+                          : "Local maximum "}
+                        {max.toFixed(3)} mm · rounded neighbours share each
+                        edge.
+                      </small>
+                      <div className="line">
+                        <B onClick={() => setRadius(null)}>Auto</B>
+                        <B
+                          onClick={() => setRadius(r.radii?.[j] ?? null, true)}
+                        >
+                          All arcs
+                        </B>
+                      </div>
+                    </>
+                  ) : standalone ? (
+                    <label>
+                      Through radius · mm
+                      <input
+                        type="number"
+                        aria-label="Through radius"
+                        key={circum}
+                        step="any"
+                        min={before.distanceTo(after) / 2}
+                        defaultValue={+circum.toFixed(4)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
+                        onBlur={(e) => {
+                          if (e.target.valueAsNumber === +circum.toFixed(4))
+                            return;
+                          const q = resizeThrough(
+                            before,
+                            p,
+                            after,
+                            e.target.valueAsNumber,
+                          );
+                          if (q) edit((v) => (v.rows[i].p[j] = q));
+                          else e.target.value = String(circum);
+                        }}
+                      />
+                      Moves the middle point. Minimum{" "}
+                      {(before.distanceTo(after) / 2).toFixed(2)} mm.
+                    </label>
+                  ) : (
                     <small>
-                      {(r.radii?.[j] ?? 0) > max
-                        ? "Limited to "
-                        : "Local maximum "}
-                      {max.toFixed(3)} mm · rounded neighbours share each edge.
+                      Adjacent Arc or Smooth points share tangents. For a fixed
+                      corner radius use Control, or isolate this Arc between two
+                      Sharp points.
                     </small>
-                    <div className="line">
-                      <B onClick={() => setRadius(null)}>Auto</B>
-                      <B onClick={() => setRadius(r.radii?.[j] ?? null, true)}>
-                        All arcs
-                      </B>
-                    </div>
-                  </>
-                ) : standalone ? (
+                  ))}
+                {!m.closed && (j === 0 || j === n - 1) && (
+                  <small>Open endpoints stay fixed.</small>
+                )}
+              </>
+            ) : (
+              <small>
+                Choose New curve and place points in the active view.
+              </small>
+            )}
+          </section>
+          {m.closed && m.rows.length === 1 && (
+            <section>
+              <h3>Boundary surface</h3>
+              <B
+                active={!!m.fill}
+                onClick={() =>
+                  edit(
+                    (v) =>
+                      (v.fill = v.fill
+                        ? undefined
+                        : { start: j, divide: false, z: 0, tag: "Sharp" }),
+                  )
+                }
+              >
+                {m.fill ? "Remove fill" : "Fill loop"}
+              </B>
+              {m.fill && (
+                <>
+                  <B
+                    onClick={() =>
+                      edit((v) => {
+                        v.fill!.start = j;
+                        v.fill!.divide = !v.fill!.divide;
+                      })
+                    }
+                  >
+                    {m.fill.divide
+                      ? "Merge halves"
+                      : "Divide from selected station"}
+                  </B>
+                  {m.fill.divide && (
+                    <>
+                      <label>
+                        Divider lift · {m.fill.z} mm
+                        <input
+                          type="range"
+                          min="-80"
+                          max="80"
+                          value={m.fill.z}
+                          onChange={(e) =>
+                            edit((v) => (v.fill!.z = +e.target.value))
+                          }
+                        />
+                      </label>
+                      <div className="group">
+                        {tags.map((t) => (
+                          <B
+                            key={t}
+                            active={m.fill?.tag === t}
+                            onClick={() => edit((v) => (v.fill!.tag = t))}
+                          >
+                            {t}
+                          </B>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {!m.fill && (
+            <section>
+              <h3>Across profiles</h3>
+              {m.paths.some((path) => path.slice(1, -1).includes(i)) ? (
+                <div className="group">
+                  {tags.map((t) => (
+                    <B
+                      key={t}
+                      active={r.across === t}
+                      onClick={() => edit((v) => (v.rows[i].across = t))}
+                    >
+                      {t}
+                    </B>
+                  ))}
+                </div>
+              ) : (
+                <small>
+                  {branch
+                    ? "No through pair at a three-way junction."
+                    : "Divide a span to edit a shared section."}
+                </small>
+              )}
+              {control &&
+                r.across === "Arc" &&
+                m.paths.some((path) => path.slice(1, -1).includes(i)) && (
                   <label>
-                    Through radius · mm
+                    Across radius · mm
                     <input
                       type="number"
-                      aria-label="Through radius"
-                      key={circum}
-                      step="any"
-                      min={before.distanceTo(after) / 2}
-                      defaultValue={+circum.toFixed(4)}
+                      key={i + "-" + r.acrossRadius}
+                      min="0"
+                      placeholder="Auto"
+                      defaultValue={r.acrossRadius}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") e.currentTarget.blur();
                       }}
                       onBlur={(e) => {
-                        if (e.target.valueAsNumber === +circum.toFixed(4))
-                          return;
-                        const q = resizeThrough(
-                          before,
-                          p,
-                          after,
-                          e.target.valueAsNumber,
+                        const value = e.target.valueAsNumber;
+                        edit(
+                          (v) =>
+                            (v.rows[i].acrossRadius =
+                              value > 0 ? value : undefined),
                         );
-                        if (q) edit((v) => (v.rows[i].p[j] = q));
-                        else e.target.value = String(circum);
                       }}
                     />
-                    Moves the middle point. Minimum{" "}
-                    {(before.distanceTo(after) / 2).toFixed(2)} mm.
+                    Limited by each cross-section.
                   </label>
-                ) : (
-                  <small>
-                    Adjacent Arc or Smooth points share tangents. For a fixed
-                    corner radius use Control, or isolate this Arc between two
-                    Sharp points.
-                  </small>
-                ))}
-              {!m.closed && (j === 0 || j === n - 1) && (
-                <small>Open endpoints stay fixed.</small>
+                )}
+              {!branch && (
+                <>
+                  <div className="line">
+                    <B disabled={n < 2} onClick={() => addRow(false)}>
+                      <Copy />
+                      Extend
+                    </B>
+                    <B
+                      disabled={m.rows.length < 2}
+                      onClick={() => addRow(true)}
+                    >
+                      <Split />
+                      Divide
+                    </B>
+                  </div>
+                  {m.rows.length > 1 && (
+                    <B
+                      onClick={() => {
+                        edit((v) => {
+                          v.rows.splice(i, 1);
+                          v.paths = [v.rows.map((_, k) => k)];
+                        });
+                        section(0);
+                      }}
+                    >
+                      <Trash2 />
+                      Remove section
+                    </B>
+                  )}
+                </>
               )}
-            </>
-          ) : (
-            <small>Choose New curve and place points in the active view.</small>
+            </section>
           )}
-        </section>
-        {m.closed && m.rows.length === 1 && (
           <section>
-            <h3>Boundary surface</h3>
-            <B
-              active={!!m.fill}
-              onClick={() =>
-                edit(
-                  (v) =>
-                    (v.fill = v.fill
-                      ? undefined
-                      : { start: j, divide: false, z: 0, tag: "Sharp" }),
-                )
-              }
-            >
-              {m.fill ? "Remove fill" : "Fill loop"}
-            </B>
-            {m.fill && (
-              <>
-                <B
-                  onClick={() =>
-                    edit((v) => {
-                      v.fill!.start = j;
-                      v.fill!.divide = !v.fill!.divide;
-                    })
-                  }
-                >
-                  {m.fill.divide
-                    ? "Merge halves"
-                    : "Divide from selected station"}
-                </B>
-                {m.fill.divide && (
-                  <>
-                    <label>
-                      Divider lift · {m.fill.z} mm
-                      <input
-                        type="range"
-                        min="-80"
-                        max="80"
-                        value={m.fill.z}
-                        onChange={(e) =>
-                          edit((v) => (v.fill!.z = +e.target.value))
-                        }
-                      />
-                    </label>
-                    <div className="group">
-                      {tags.map((t) => (
-                        <B
-                          key={t}
-                          active={m.fill?.tag === t}
-                          onClick={() => edit((v) => (v.fill!.tag = t))}
-                        >
-                          {t}
-                        </B>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </>
-            )}
+            <h3>Preview bounds · mm</h3>
+            <output>{size.join(" × ")}</output>
+            <small>
+              {control
+                ? "Smooth and Arc round inside the cage."
+                : "All profiles pass through their points."}
+            </small>
           </section>
-        )}
-        {!m.fill && (
-          <section>
-            <h3>Across profiles</h3>
-            {m.paths.some((path) => path.slice(1, -1).includes(i)) ? (
-              <div className="group">
-                {tags.map((t) => (
-                  <B
-                    key={t}
-                    active={r.across === t}
-                    onClick={() => edit((v) => (v.rows[i].across = t))}
-                  >
-                    {t}
-                  </B>
-                ))}
-              </div>
-            ) : (
-              <small>
-                {branch
-                  ? "No through pair at a three-way junction."
-                  : "Divide a span to edit a shared section."}
-              </small>
-            )}
-            {control &&
-              r.across === "Arc" &&
-              m.paths.some((path) => path.slice(1, -1).includes(i)) && (
-                <label>
-                  Across radius · mm
-                  <input
-                    type="number"
-                    key={i + "-" + r.acrossRadius}
-                    min="0"
-                    placeholder="Auto"
-                    defaultValue={r.acrossRadius}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur();
-                    }}
-                    onBlur={(e) => {
-                      const value = e.target.valueAsNumber;
-                      edit(
-                        (v) =>
-                          (v.rows[i].acrossRadius =
-                            value > 0 ? value : undefined),
-                      );
-                    }}
-                  />
-                  Limited by each cross-section.
-                </label>
-              )}
-            {!branch && (
-              <>
-                <div className="line">
-                  <B disabled={n < 2} onClick={() => addRow(false)}>
-                    <Copy />
-                    Extend
-                  </B>
-                  <B disabled={m.rows.length < 2} onClick={() => addRow(true)}>
-                    <Split />
-                    Divide
-                  </B>
-                </div>
-                {m.rows.length > 1 && (
-                  <B
-                    onClick={() => {
-                      edit((v) => {
-                        v.rows.splice(i, 1);
-                        v.paths = [v.rows.map((_, k) => k)];
-                      });
-                      section(0);
-                    }}
-                  >
-                    <Trash2 />
-                    Remove section
-                  </B>
-                )}
-              </>
-            )}
-          </section>
-        )}
-        <section>
-          <h3>Preview bounds · mm</h3>
-          <output>{size.join(" × ")}</output>
-          <small>
-            {control
-              ? "Smooth and Arc round inside the cage."
-              : "All profiles pass through their points."}
-          </small>
-        </section>
-      </aside>
-    </main>
+        </aside>
+      </main>
+    </>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
