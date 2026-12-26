@@ -286,3 +286,141 @@ nav .btn {
     bottom: 74px;
   }
 }
+main.wide {
+  grid-template-columns: 100%;
+}
+.wide aside {
+  display: none;
+}
+.actions,
+.radiusHandle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  border: 1px solid #d6dade;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 3px 16px #17202a17;
+  gap: 6px;
+  padding: 5px;
+  z-index: 1;
+}
+.actions {
+  bottom: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.scrub,
+.radiusHandle {
+  touch-action: none;
+  cursor: ew-resize;
+  font: inherit;
+  font-weight: 550;
+  white-space: nowrap;
+  user-select: none;
+}
+.scrub {
+  height: 32px;
+  background: #f5f6f7;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.radiusHandle {
+  background: #ffcf59;
+  color: #362604;
+  border-color: #bd8b0b;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.radiusHandle[hidden] {
+  display: none;
+}
+.scrub:hover,
+.scrub:active {
+  background: #e4ebfa;
+  color: #1249b3;
+}
+.study {
+  gap: 4px;
+  background: #f7f8fa;
+}
+.warning {
+  padding: 8px 16px;
+  background: #fff4d8;
+  color: #704802;
+  font-size: 12px;
+}
+section {
+  padding: 13px 15px;
+  gap: 8px;
+}
+footer {
+  left: 50%;
+  transform: translateX(-50%);
+  right: auto;
+  max-width: 96%;
+  white-space: nowrap;
+  font-size: 11px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+@media (max-width: 850px) {
+  footer,
+  .legend {
+    display: none;
+  }
+  .actions {
+    bottom: 6px;
+    gap: 3px;
+  }
+  .actions .btn,
+  .scrub {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 670px) {
+  .wide {
+    grid-template-rows: 52px 1fr;
+  }
+}
+canvas:focus {
+  outline: none;
+}
+.hover {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(12px, -32px);
+  background: #23252a;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.hover:before {
+  position: absolute;
+  content: "";
+  left: -19px;
+  top: 25px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #1164ec;
+  border-radius: 100%;
+  background: #347bef40;
+}
+@media (max-width: 670px) {
+  header:has(.end) {
+    gap: 4px;
+  }
+  .end .btn {
+    padding: 0 8px;
+  }
+}

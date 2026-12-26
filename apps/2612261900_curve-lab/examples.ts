@@ -1,3 +1,4 @@
+import { studies } from "./studies.ts";
 import { Vector3 as V } from "three";
 import { row, type Model, type Tag } from "./kernel.ts";
 const loop = (x: number, y: number, z = 0) => [
@@ -7,6 +8,7 @@ const loop = (x: number, y: number, z = 0) => [
   new V(-x, y, z),
 ];
 export const names = [
+  ...Object.keys(studies),
   "Pavilion",
   "Filleted rectangle",
   "Canopy",
@@ -18,6 +20,7 @@ export const names = [
   "Blank",
 ];
 export function example(name: string): Model {
+  if (studies[name]) return studies[name].make();
   if (name === "Filleted rectangle") return rounded(16);
   if (name === "Pavilion") return pavilion();
   let closed = true,

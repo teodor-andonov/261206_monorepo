@@ -159,3 +159,23 @@ test("pick chooses the clicked curve independently of draw order", () => {
   assert.equal(pick([b, a], true, (p) => p, 50, 0)?.obj, 1);
   assert.equal(pick([b, a], true, (p) => p, 0, 38)?.obj, 0);
 });
+test("two square sections and two poles reproduce spherical positions", () => {
+  const m = example("Sphere");
+  for (const col of grid(m, m.paths[0], true, 16))
+    for (const p of col) assert.ok(Math.abs(p.length() - 60) < 1e-6);
+});
+test("all five strips meet independently of strip order", () => {
+  const m = example("Five-way seam");
+  m.rows[0].p[1].x += 30;
+  const a = grid(m, m.paths[0], true);
+  for (const path of m.paths.slice().reverse())
+    grid(m, path, true).forEach((col, i) =>
+      assert.ok(col[0].distanceTo(a[i][0]) < 1e-7),
+    );
+});
+test("notch limits both inside corners without shrinking distant radii", () => {
+  const { p, tags } = example("Tight return").rows[0];
+  for (const i of [4, 5])
+    assert.ok(Math.abs(limit(p, tags, true, i) - 10) < 1e-7);
+  assert.ok(limit(p, tags, true, 0) > 20);
+});

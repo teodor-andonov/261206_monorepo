@@ -1,4 +1,5 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { studies } from "./studies";
 import { createRoot } from "react-dom/client";
 import { Vector3 as V } from "three";
 import {
@@ -32,20 +33,20 @@ import "@fontsource-variable/geist";
 import "./style.css";
 const tags: Tag[] = ["Sharp", "Smooth", "Arc"];
 function App() {
-  const [name, setName] = useState("Pavilion"),
+  const [name, setName] = useState("Round to square"),
     [objects, models] = useState(() => [example(name)]),
     [active, activate] = useState(0),
     m = objects[active],
     [cam, camera] = useState(() => fit(m));
-  const [control, mode] = useState(false),
+  const [control, mode] = useState(true),
     [overlay, compare] = useState(false),
-    [cage, show] = useState(false),
+    [cage, show] = useState(true),
     [gizmo, toggleGizmo] = useState(true),
     [ribs, toggleRibs] = useState(true),
     [wire, mesh] = useState(true),
     [draw, pen] = useState(false);
-  const [i, section] = useState(1),
-    [j, point] = useState(9),
+  const [i, selectRow] = useState(2),
+    [j, selectPoint] = useState(1),
     [size, bounds] = useState<string[]>([]);
   const cv = useRef<HTMLCanvasElement>(null),
     history = useRef<Model[][]>([]),
@@ -54,6 +55,93 @@ function App() {
     p = r.p[j],
     n = r.p.length,
     branch = m.paths.length > 1;
+  const [group, groupSet] = useState<number[]>([]),
+    [readout, report] = useState(""),
+    [expanded, expand] = useState(true);
+  const selection = Array.from(new Set([j, ...group])).filter((k) => k < n);
+  const pivot = selection
+    .reduce((v, k) => v.add(r.p[k]), new V())
+    .divideScalar(selection.length || 1);
+  const wholeRow = n > 1 && selection.length === n;
+  function point(k: number) {
+    groupSet([]);
+    selectPoint(k);
+  }
+  function section(k: number) {
+    groupSet([]);
+    selectRow(k);
+  }
+  function allPoints() {
+    groupSet(r.p.map((_, k) => k));
+    show(true);
+  }
+  function changeTag(tag: Tag) {
+    edit((v) => selection.forEach((k) => (v.rows[i].tags[k] = tag)));
+  }
+  const hover = useRef<HTMLDivElement>(null);
+  const hud = useRef<HTMLButtonElement>(null);
+  const scrub = useRef<null | ((dx: number) => void)>(null);
+  const original = useRef<Model[] | null>(null);
+  function startScrub(
+    e: React.PointerEvent,
+    tool: "Rotate" | "Scale" | "Radius",
+  ) {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const x = e.clientX;
+    let dirty = false;
+    scrub.current = (pos) => {
+      const dx = pos - x;
+      if (!dirty) {
+        if (Math.abs(dx) < 2) return;
+        original.current = objects;
+        save();
+        dirty = true;
+      }
+      const v = copy(m),
+        a = v.rows[i];
+      delete v.radius;
+      if (tool === "Radius") {
+        const value = Math.max(
+          0.01,
+          Math.min(max, +(effective + (dx * max) / 150).toFixed(2)),
+        );
+        a.radii ??= a.tags.map(() => null);
+        selection.forEach((k) => {
+          if (a.tags[k] === "Arc") a.radii![k] = value;
+        });
+        report("R " + value.toFixed(2) + " mm");
+      } else {
+        const scale = Math.exp(dx / 150),
+          angle = (dx * Math.PI) / 360;
+        selection.forEach((k) => {
+          const q = a.p[k].sub(pivot);
+          if (tool === "Rotate") q.applyAxisAngle(new V(0, 0, 1), angle);
+          else q.multiplyScalar(scale);
+          q.add(pivot);
+        });
+        report(
+          tool === "Rotate" ? dx / 2 + "° about Z" : scale.toFixed(2) + "×",
+        );
+      }
+      set(v);
+    };
+  }
+  function stop() {
+    original.current = null;
+    scrub.current = null;
+    drag.current = null;
+    report("");
+  }
+  function scrubProps(tool: "Rotate" | "Scale" | "Radius") {
+    return {
+      onPointerDown: (e: React.PointerEvent) => startScrub(e, tool),
+      onPointerMove: (e: React.PointerEvent) => scrub.current?.(e.clientX),
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onLostPointerCapture: stop,
+    };
+  }
   const scenes = useRef(new Map<string, Model[]>());
   const drag = useRef<((x: number, y: number) => void) | null>(null);
   function set(v: Model) {
@@ -98,9 +186,16 @@ function App() {
     const list = (a !== name && scenes.current.get(a)) || [example(a)],
       v = list[0];
     setName(a);
+    if (a === "Filleted rectangle") mode(false);
     models(list);
     activate(0);
-    section((v.pavilion || a === "Canopy") && v.rows.length >= 2 ? 1 : 0);
+    section(
+      a === "Round to square" && v.rows.length > 2
+        ? 2
+        : (v.pavilion || a === "Canopy") && v.rows.length >= 2
+          ? 1
+          : 0,
+    );
     point(
       v.pavilion
         ? Math.min(9, v.rows[0].p.length - 1)
@@ -120,7 +215,20 @@ function App() {
     future.current = [];
   }
   useLayoutEffect(() => {
-    const paint = () =>
+    const paint = () => {
+      const el = cv.current!,
+        dot = hud.current;
+      if (dot && p) {
+        const { x, y } = frame(cam, el.clientWidth, el.clientHeight).project(
+          pivot,
+        );
+        dot.style.left =
+          Math.max(4, Math.min(el.clientWidth - 100, x - 103)) + "px";
+        dot.style.top =
+          Math.max(54, Math.min(el.clientHeight - 118, y + 18)) + "px";
+        dot.hidden =
+          x < 0 || x > el.clientWidth || y < 0 || y > el.clientHeight;
+      }
       bounds(
         render(
           cv.current!,
@@ -135,8 +243,12 @@ function App() {
           gizmo && !draw,
           ribs,
           objects.filter((_, k) => k !== active),
+          false,
+          selection,
+          pivot,
         ),
       );
+    };
     const ro = new ResizeObserver(paint);
     ro.observe(cv.current!);
     paint();
@@ -155,12 +267,41 @@ function App() {
     ribs,
     objects,
     active,
+    group,
+    expanded,
   ]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if ((e.target as HTMLElement).matches("input,select")) return;
       if (e.key === "Enter" && draw) pen(false);
-      if (e.key === "Escape") pen(false);
+      if (e.key === "Escape") {
+        if (original.current) {
+          models(original.current);
+          history.current.pop();
+        }
+        stop();
+        pen(false);
+        groupSet([]);
+      }
+      if (
+        !draw &&
+        n &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        ["1", "2", "3"].includes(e.key)
+      )
+        changeTag(tags[+e.key - 1]);
+      if (
+        !draw &&
+        n &&
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "a"
+      ) {
+        e.preventDefault();
+        allPoints();
+      }
+      if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) show(!cage);
+
       if (e.key.toLowerCase() === "f") frameAll();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -225,6 +366,14 @@ function App() {
     return () => el.removeEventListener("wheel", wheel);
   }, []);
   const max = p ? limit(r.p, r.tags, m.closed, j) : 0;
+  const effective = Math.min(r.radii?.[j] ?? max, max);
+  const canRadius = control && !draw && max > 0 && r.tags[j] === "Arc";
+  const clamped = r.tags.filter(
+    (tag, k) =>
+      tag === "Arc" &&
+      (r.radii?.[k] ?? 0) > limit(r.p, r.tags, m.closed, k) + 1e-7 &&
+      (m.closed || (k !== 0 && k !== n - 1)),
+  ).length;
   const before = r.p[(j + n - 1) % n],
     after = r.p[(j + 1) % n];
   const standalone =
@@ -243,7 +392,7 @@ function App() {
       const a = doc.rows[i];
       a.radii ??= a.tags.map(() => null);
       a.tags.forEach((tag, k) => {
-        if (tag === "Arc" && (all || k === j)) a.radii![k] = v;
+        if (tag === "Arc" && (all || selection.includes(k))) a.radii![k] = v;
       });
     });
   }
@@ -261,7 +410,7 @@ function App() {
       ? "Drag to orbit · Right-drag to pan · Drag X / Y / Z to move · Scroll to zoom"
       : "Locked " + cam.view + " · Drag to pan · Scroll to zoom · F to frame";
   return (
-    <main>
+    <main className={expanded ? "" : "wide"}>
       <header>
         <strong>
           <Spline size={21} /> Curve Lab
@@ -269,7 +418,10 @@ function App() {
         <select
           aria-label="Example"
           value={name}
-          onChange={(e) => reset(e.target.value)}
+          onChange={(e) => {
+            reset(e.target.value);
+            e.target.blur();
+          }}
         >
           {names.map((x) => (
             <option key={x}>{x}</option>
@@ -288,6 +440,9 @@ function App() {
           Compare
         </B>
         <div className="end">
+          <B onClick={() => expand(!expanded)} active={expanded}>
+            Inspector
+          </B>
           <B
             title="Undo"
             disabled={!history.current.length}
@@ -311,6 +466,10 @@ function App() {
         <canvas
           ref={cv}
           style={{ cursor: draw ? "crosshair" : "grab" }}
+          tabIndex={0}
+          onPointerLeave={() => {
+            if (hover.current) hover.current.hidden = true;
+          }}
           onContextMenu={(e) => e.preventDefault()}
           onTouchMove={(e) => {
             if (e.touches.length !== 2) return;
@@ -339,6 +498,8 @@ function App() {
               return;
             }
             const el = e.currentTarget;
+            el.focus({ preventScroll: true });
+            if (hover.current) hover.current.hidden = true;
             el.setPointerCapture(e.pointerId);
             const { project, delta } = frame(
               cam,
@@ -396,7 +557,7 @@ function App() {
             }
             const axis =
               gizmo && p && e.button === 0
-                ? handles(cam, el.clientWidth, el.clientHeight, p).find(
+                ? handles(cam, el.clientWidth, el.clientHeight, pivot).find(
                     ({ o, dir }) => {
                       const dx = x - o.x,
                         dy = y - o.y,
@@ -413,25 +574,43 @@ function App() {
               const picked = pick(objects, control, project, x, y);
               if (picked) {
                 choose(picked.obj, picked.row, picked.station);
+                groupSet(
+                  objects[picked.obj].rows[picked.row].p.map((_, k) => k),
+                );
                 return;
               }
             }
             if (axis || (hit && hit.d < 12 && e.button === 0)) {
               const { a, b } = axis ? { a: i, b: j } : hit!;
-              section(a);
-              point(b);
+              if (!axis && a === i && e.shiftKey) {
+                const next = selection.includes(b)
+                  ? selection.filter((k) => k !== b)
+                  : [b, ...selection];
+                selectPoint(next[0] ?? b);
+                groupSet(next);
+                return;
+              }
+              const moving = axis ? selection : [b];
+              if (!axis) {
+                section(a);
+                point(b);
+              }
               let moved = false;
               drag.current = (dx, dy) => {
                 if (!moved) {
+                  if (Math.hypot(dx, dy) < 2) return;
+                  original.current = objects;
                   save();
                   moved = true;
                 }
                 const v = copy(m);
                 delete v.radius;
-                v.rows[a].p[b].add(
-                  axis
-                    ? axis.move(dx, dy)
-                    : delta(dx, dy, e.shiftKey && cam.view === "3D"),
+                const change = axis ? axis.move(dx, dy) : delta(dx, dy, false);
+                moving.forEach((k) => v.rows[a].p[k].add(change));
+                report(
+                  [change.x, change.y, change.z]
+                    .map((x) => x.toFixed(1))
+                    .join(" / ") + " mm",
                 );
                 set(v);
               };
@@ -443,12 +622,49 @@ function App() {
             const fn = drag.current;
             drag.current = (u, v) => fn?.(u - x, v - y);
           }}
-          onPointerMove={(e) =>
-            drag.current?.(e.nativeEvent.offsetX, e.nativeEvent.offsetY)
-          }
-          onLostPointerCapture={() => (drag.current = null)}
-          onPointerUp={() => (drag.current = null)}
+          onPointerMove={(e) => {
+            const { offsetX: x, offsetY: y } = e.nativeEvent;
+            if (drag.current) {
+              drag.current(x, y);
+              return;
+            }
+            const dot = hover.current,
+              el = e.currentTarget;
+            if (!dot || draw || e.buttons || e.pointerType === "touch") return;
+            const { project } = frame(cam, el.clientWidth, el.clientHeight);
+            let best = 12,
+              text = "",
+              sx = x,
+              sy = y;
+            if (cage)
+              m.rows.forEach((row, a) =>
+                row.p.forEach((pos, k) => {
+                  const q = project(pos),
+                    d = Math.hypot(x - q.x, y - q.y);
+                  if (d < best) {
+                    best = d;
+                    sx = q.x;
+                    sy = q.y;
+                    text = "P" + (k + 1) + " · " + row.tags[k];
+                  }
+                }),
+              );
+            if (!text) {
+              const target = pick(objects, control, project, x, y);
+              if (target) text = "Profile " + (target.row + 1);
+            }
+            dot.hidden = !text;
+            el.style.cursor = text ? "pointer" : "grab";
+            if (text) {
+              dot.style.left = sx + "px";
+              dot.style.top = sy + "px";
+              dot.textContent = text;
+            }
+          }}
+          onLostPointerCapture={stop}
+          onPointerUp={stop}
         />
+        <div ref={hover} className="hover" hidden />
         <nav>
           <B title="Select" active={!draw} onClick={() => pen(false)}>
             <MousePointer2 />
@@ -496,9 +712,82 @@ function App() {
             </>
           )}
         </div>
-        <footer>{tip}</footer>
+        {canRadius && (
+          <button
+            ref={hud}
+            className="radiusHandle"
+            aria-label="Drag radius"
+            title="Drag left or right to adjust the radius"
+            {...scrubProps("Radius")}
+          >
+            ↔ R {effective.toFixed(2)}
+          </button>
+        )}
+        {!draw && n > 0 && (
+          <div className="actions">
+            <B
+              active={wholeRow}
+              title="Select profile (Ctrl+A) or return to one point"
+              onClick={() => (wholeRow ? groupSet([]) : allPoints())}
+            >
+              {wholeRow
+                ? "Profile " + (i + 1)
+                : selection.length > 1
+                  ? selection.length + " points"
+                  : "P" + (j + 1) + " · All"}
+            </B>
+            <div className="group">
+              {tags.map((t, k) => (
+                <B
+                  key={t}
+                  title={t + " (" + (k + 1) + ")"}
+                  active={selection.every((x) => r.tags[x] === t)}
+                  onClick={() => changeTag(t)}
+                >
+                  {t}
+                </B>
+              ))}
+            </div>
+            {selection.length > 1 && (
+              <>
+                <button className="scrub" {...scrubProps("Rotate")}>
+                  ↔ Rotate Z
+                </button>
+                <button className="scrub" {...scrubProps("Scale")}>
+                  ↔ Scale
+                </button>
+              </>
+            )}
+            {canRadius && (
+              <B
+                title="Reset selected arc radii"
+                onClick={() => setRadius(null)}
+              >
+                Auto
+              </B>
+            )}
+          </div>
+        )}
+        <footer>
+          {readout ||
+            (draw
+              ? tip
+              : "Shift-click points · Click a curve for the whole profile · 1 / 2 / 3 change shape · F frame · Esc cancel")}
+        </footer>
       </article>
       <aside>
+        {studies[name] && active === 0 && (
+          <section className="study">
+            <h3>{name}</h3>
+            <small>{studies[name].hint}</small>
+          </section>
+        )}
+        {control && clamped > 0 && (
+          <div className="warning">
+            {clamped} {clamped === 1 ? "corner is" : "corners are"} limited by
+            available space.
+          </div>
+        )}
         <section>
           <div className="line">
             <select
@@ -526,8 +815,8 @@ function App() {
           </div>
           {branch && (
             <small>
-              Three sheets meet on Section 1. Each ends there independently. The
-              seam is positional only.
+              {m.paths.length} sheets meet on Section 1. Each ends there
+              independently. The seam is positional only.
             </small>
           )}
           <B active={gizmo} onClick={() => toggleGizmo(!gizmo)}>
@@ -624,7 +913,11 @@ function App() {
           </div>
         </section>
         <section>
-          <h3>Along profile</h3>
+          <h3>
+            {selection.length > 1
+              ? selection.length + " points · centre"
+              : "Along profile"}
+          </h3>
           {n > 0 ? (
             <>
               <div className="line">
@@ -683,8 +976,8 @@ function App() {
                     {k.toUpperCase()}
                     <input
                       type="number"
-                      key={i + "-" + j + "-" + p[k]}
-                      defaultValue={+p[k].toFixed(3)}
+                      key={i + "-" + j + "-" + pivot[k]}
+                      defaultValue={+pivot[k].toFixed(3)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") e.currentTarget.blur();
                       }}
@@ -692,9 +985,13 @@ function App() {
                         const value = e.target.valueAsNumber;
                         if (
                           Number.isFinite(value) &&
-                          value !== +p[k].toFixed(3)
+                          value !== +pivot[k].toFixed(3)
                         )
-                          edit((v) => (v.rows[i].p[j][k] = value));
+                          edit((v) =>
+                            selection.forEach(
+                              (t) => (v.rows[i].p[t][k] += value - pivot[k]),
+                            ),
+                          );
                       }}
                     />
                   </label>
@@ -704,8 +1001,8 @@ function App() {
                 {tags.map((t) => (
                   <B
                     key={t}
-                    active={r.tags[j] === t}
-                    onClick={() => edit((v) => (v.rows[i].tags[j] = t))}
+                    active={selection.every((k) => r.tags[k] === t)}
+                    onClick={() => changeTag(t)}
                   >
                     {t}
                   </B>

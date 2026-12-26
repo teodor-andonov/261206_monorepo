@@ -89,7 +89,11 @@ export function zoomAt(cam: Camera, x: number, y: number, factor: number) {
     k = zoom / cam.zoom;
   return { ...cam, zoom, x: x + (cam.x - x) * k, y: y + (cam.y - y) * k };
 }
+// Models are replaced on edits. Cache sampled profiles for pointer hover.
+const cache = [new WeakMap<Model, V[][]>(), new WeakMap<Model, V[][]>()];
 export function paths(m: Model, control: boolean) {
+  const saved = cache[+control].get(m);
+  if (saved) return saved;
   const step = m.pavilion ? 8 : 16;
   const out: V[][] = [];
   for (const path of m.paths) {
@@ -98,6 +102,7 @@ export function paths(m: Model, control: boolean) {
       out[ri] = g.map((col) => col[k * step]);
     });
   }
+  cache[+control].set(m, out);
   return out;
 }
 export function pick(
@@ -153,6 +158,8 @@ export function render(
   ribs: boolean,
   others: Model[] = [],
   layer = false,
+  selected: number[] = [],
+  pivot?: V,
 ) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
@@ -216,8 +223,15 @@ export function render(
     make = (alt: boolean) =>
       m.fill ? [fillGrid(m, alt, N)] : m.paths.map((p) => grid(m, p, alt, N)),
     meshes = make(control),
-    faces: { z: number; q: V[]; color: string; i: number; j: number }[] = [];
-  for (const g of meshes)
+    faces: {
+      z: number;
+      q: V[];
+      color: string;
+      i: number;
+      j: number;
+      strip: number;
+    }[] = [];
+  for (const [strip, g] of meshes.entries())
     for (let i = 1; i < g.length; i++)
       for (let j = 1; j < g[i].length; j++) {
         const a = g[i - 1][j - 1],
@@ -229,6 +243,7 @@ export function render(
           v = Math.round(106 + 113 * light);
         const q = [a, b, f, e].map(project);
         faces.push({
+          strip,
           i,
           j,
           z: q.reduce((s, p) => s + p.z, 0),
@@ -236,7 +251,7 @@ export function render(
           color: "rgb(" + [v - 11, v + 2, v + 13].join(",") + ")",
         });
       }
-  for (const { q, color, i, j } of faces.sort((a, b) => a.z - b.z)) {
+  for (const { q, color, i, j, strip } of faces.sort((a, b) => a.z - b.z)) {
     c.beginPath();
     q.forEach((p) => c.lineTo(p.x, p.y));
     c.closePath();
@@ -245,14 +260,14 @@ export function render(
     c.strokeStyle = color;
     c.lineWidth = 0.8;
     c.stroke();
-    if (m.pavilion) {
+    if (!m.fill) {
       // Paint crossings in the same depth order as the skin.
       const trace = (a: V, b: V, t: number, along: boolean) => {
         const major = t % N === 0,
           active = along
-            ? t === ri * N
+            ? m.paths[strip][t / N] === ri
             : t === pi * N || (pi === 0 && t === m.rows[0].p.length * N);
-        if (major && (along || ribs))
+        if (major && (along || (ribs && m.pavilion)))
           stroke(
             [a, b],
             active ? (along ? "#135bea" : "#c46219") : "#283e50",
@@ -264,7 +279,7 @@ export function render(
       trace(q[3], q[2], j, true);
       trace(q[0], q[3], i - 1, false);
       trace(q[1], q[2], i, false);
-      if (ribs)
+      if (m.pavilion && ribs)
         for (const [k, x, y] of [
           [0, i - 1, j - 1],
           [1, i, j - 1],
@@ -284,7 +299,7 @@ export function render(
   }
   function lines(g: V[][], path: number[], alt: boolean) {
     const cols = g.map((r) => r.map(project));
-    if (!alt && m.pavilion) return;
+    if (!alt && !m.fill && path.length > 1) return;
     if (wire && !alt)
       cols.forEach((col, i) => {
         if (i % 4 === 0) stroke(col, "#253a4a66", 0.75);
@@ -329,7 +344,7 @@ export function render(
       else stroke(p.map(project), "#33415599", 1, [5, 4]);
       p.forEach((v, j) => {
         const q = project(v),
-          sel = i === ri && pi === j;
+          sel = i === ri && selected.includes(j);
         c.beginPath();
         c.arc(q.x, q.y, sel ? 6 : 4.3, 0, Math.PI * 2);
         c.fillStyle = sel ? "#145ceb" : "white";
@@ -350,7 +365,7 @@ export function render(
       cam,
       w,
       h,
-      m.rows[ri].p[pi],
+      pivot ?? m.rows[ri].p[pi],
     )) {
       const tip = o.clone().addScaledVector(dir, 64);
       stroke([o, tip], "#fff", 5);
