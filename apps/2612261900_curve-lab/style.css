@@ -271,4 +271,18 @@ nav {
 .btn svg {
   flex-shrink: 0;
 }
-nav .btn { flex: 0 0 auto; }
+nav .btn {
+  flex: 0 0 auto;
+}
+.line select[aria-label="Selected curve"] {
+  flex: 1 1 auto;
+}
+.line select[aria-label="Selected curve"] + button {
+  flex: 0 0 34px;
+}
+@media (max-width: 900px) {
+  .legend {
+    top: auto;
+    bottom: 74px;
+  }
+}

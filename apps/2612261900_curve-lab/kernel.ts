@@ -1,6 +1,12 @@
 import { Vector3 as V } from "three";
 export type Tag = "Sharp" | "Smooth" | "Arc";
-export type Row = { p: V[]; tags: Tag[]; across: Tag };
+export type Row = {
+  radii?: (number | null)[];
+  acrossRadius?: number;
+  p: V[];
+  tags: Tag[];
+  across: Tag;
+};
 export type Model = {
   radius?: number;
   pavilion?: boolean;
@@ -21,6 +27,7 @@ export function copy(m: Model): Model {
     paths: m.paths.map((a) => [...a]),
     rows: m.rows.map((r) => ({
       ...r,
+      ...(r.radii ? { radii: [...r.radii] } : {}),
       p: r.p.map((x) => x.clone()),
       tags: [...r.tags],
     })),
@@ -64,11 +71,46 @@ function biarc(a: V, b: V, d: V, e: V): Eval {
     right = circle(b, j, e.clone().negate());
   return (t) => (t < 0.5 ? left(t * 2) : right(2 - 2 * t));
 }
+
+// Adjacent rounded nodes share a span equally. A sharp endpoint uses no setback.
+export function limit(p: V[], tags: Tag[], closed: boolean, i: number) {
+  const n = p.length,
+    prev = (i + n - 1) % n,
+    next = (i + 1) % n;
+  if (n < 3 || (!closed && (i === 0 || i === n - 1))) return 0;
+  const a = sub(p[prev], p[i]),
+    b = sub(p[next], p[i]);
+  if (Math.min(a.length(), b.length()) < eps) return 0;
+  const t = Math.tan(a.angleTo(b) / 2);
+  if (t < eps || t > 1e7) return 0;
+  const share = (k: number) =>
+    tags[k] === "Sharp" || (!closed && (k === 0 || k === n - 1)) ? 1 : 0.5;
+  return Math.min(a.length() * share(prev), b.length() * share(next)) * t;
+}
+// Given two endpoints and a through-point, preserve the chord, plane and arc side.
+// The radius constraint moves the middle point onto the desired circle.
+export function resizeThrough(a: V, b: V, c: V, r: number) {
+  const mid = mix(a, c, 0.5),
+    x = sub(c, a),
+    half = x.length() / 2;
+  if (half < eps || r < half || !Number.isFinite(r)) return;
+  x.normalize();
+  const y = sub(b, mid);
+  y.addScaledVector(x, -y.dot(x));
+  if (y.length() < eps) return;
+  const big = sub(b, a).dot(sub(b, c)) > 0,
+    h = Math.sqrt((r - half) * (r + half));
+  return mid.addScaledVector(
+    y.normalize(),
+    big ? r + h : (half * half) / (r + h),
+  );
+}
 export function curve(
   p: V[],
   tags: Tag[],
   closed: boolean,
   control: boolean,
+  radii: (number | null)[] = [],
 ): Eval {
   const n = p.length,
     count = closed ? n : n - 1;
@@ -105,21 +147,21 @@ export function curve(
     let round: Eval = (t) => mix(mix(start, b, t), mix(b, end, t), t);
     if (tag === "Sharp")
       round = (t) => (t < 0.5 ? mix(start, b, 2 * t) : mix(b, end, 2 * t - 1));
-    if (tag === "Arc") {
-      const cut = Math.min(l, r) / 2,
-        from = mix(b, a, cut / l),
-        to = mix(b, c, cut / r),
-        arc = circle(from, to, u.normalize());
-      const x = 0.5 - cut / l,
-        y = 0.5 + cut / r;
-      round = (t) =>
-        t < x
-          ? mix(start, from, t / x)
-          : t > y
-            ? mix(to, end, (t - y) / (1 - y))
-            : arc((t - x) / (y - x));
+    let circular = false;
+    if (tag === "Arc" && control) {
+      const max = limit(p, tags, closed, i);
+      if (max > 0) {
+        const cut =
+          Math.min(max, radii[i] ?? max) / Math.tan(sub(a, b).angleTo(v) / 2);
+        const from = mix(b, a, cut / l),
+          to = mix(b, c, cut / r);
+        round = circle(from, to, u.normalize());
+        circular = true;
+      } else
+        round = (t) =>
+          t < 0.5 ? mix(start, b, t * 2) : mix(b, end, 2 * t - 1);
     }
-    return { tag, tangent, round };
+    return { tag, tangent, round, circular };
   });
   const spans = Array.from({ length: count }, (_, i): Eval => {
     const j = (i + 1) % n,
@@ -127,7 +169,20 @@ export function curve(
       b = p[j],
       x = nodes[i],
       y = nodes[j];
-    if (control) return (t) => (t < 0.5 ? x.round(0.5 + t) : y.round(t - 0.5));
+    if (control) {
+      if (!x.circular && !y.circular)
+        return (t) => (t < 0.5 ? x.round(0.5 + t) : y.round(t - 0.5));
+      const start = x.tag === "Sharp" ? a : x.round(1),
+        end = y.tag === "Sharp" ? b : y.round(0);
+      const lo = x.tag === "Sharp" ? 0 : 0.25,
+        hi = y.tag === "Sharp" ? 1 : 0.75;
+      return (t) =>
+        t < lo
+          ? x.round(0.5 + (0.5 * t) / lo)
+          : t > hi
+            ? y.round((0.5 * (t - hi)) / (1 - hi))
+            : mix(start, end, (t - lo) / (hi - lo));
+    }
     const v = sub(b, a),
       l = v.length();
     if (l < eps) return line(a, b);
@@ -156,26 +211,9 @@ export function curve(
 }
 export function grid(m: Model, path: number[], control: boolean, steps = 16) {
   const profiles = path.map((i) =>
-    curve(m.rows[i].p, m.rows[i].tags, m.closed, control),
+    curve(m.rows[i].p, m.rows[i].tags, m.closed, control, m.rows[i].radii),
   );
   const tags = path.map((i) => m.rows[i].across);
-  // At a branch the child inherits the evaluated seam, even when its cage rounds away.
-  if (path !== m.paths[0] && m.paths.length > 1) {
-    const parent = m.paths[0],
-      joint = parent.indexOf(path[0]);
-    if (joint >= 0) {
-      const source = parent.map((i) =>
-        curve(m.rows[i].p, m.rows[i].tags, m.closed, control),
-      );
-      profiles[0] = (u) =>
-        curve(
-          source.map((f) => f(u)),
-          parent.map((i) => m.rows[i].across),
-          false,
-          control,
-        )(joint);
-    }
-  }
   return Array.from(
     {
       length: steps * Math.max(0, m.rows[0].p.length - (m.closed ? 0 : 1)) + 1,
@@ -186,6 +224,7 @@ export function grid(m: Model, path: number[], control: boolean, steps = 16) {
         tags,
         false,
         control,
+        path.map((i) => m.rows[i].acrossRadius ?? null),
       );
       return Array.from({ length: steps * (path.length - 1) + 1 }, (_, j) =>
         f(j / steps),
@@ -200,7 +239,7 @@ export function fillGrid(m: Model, control: boolean, N = 16) {
   const { start, divide, z, tag } = m.fill!,
     r = m.rows[0],
     n = r.p.length,
-    f = curve(r.p, r.tags, true, control);
+    f = curve(r.p, r.tags, true, control, r.radii);
   const mid = mix(f(start), f((start + n / 2) % n), 0.5);
   mid.z += z;
   const rail = curve(

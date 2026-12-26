@@ -63,7 +63,8 @@ export function example(name: string): Model {
       row([-66, 0, 66].map((x) => new V(x, y, z + (x ? 0 : 18)))),
     );
     paths = [
-      [1, 0, 2],
+      [0, 1],
+      [0, 2],
       [0, 3],
     ];
   }

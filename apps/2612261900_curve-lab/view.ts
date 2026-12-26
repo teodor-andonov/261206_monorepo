@@ -83,6 +83,62 @@ export function orbit(cam: Camera, dx: number, dy: number): Camera {
     tilt: Math.max(-1.56, Math.min(1.56, cam.tilt - dy * 0.008)),
   };
 }
+
+export function zoomAt(cam: Camera, x: number, y: number, factor: number) {
+  const zoom = Math.max(0.00001, Math.min(500, cam.zoom * factor)),
+    k = zoom / cam.zoom;
+  return { ...cam, zoom, x: x + (cam.x - x) * k, y: y + (cam.y - y) * k };
+}
+export function paths(m: Model, control: boolean) {
+  const step = m.pavilion ? 8 : 16;
+  const out: V[][] = [];
+  for (const path of m.paths) {
+    const g = grid(m, path, control, step);
+    path.forEach((ri, k) => {
+      out[ri] = g.map((col) => col[k * step]);
+    });
+  }
+  return out;
+}
+export function pick(
+  models: Model[],
+  control: boolean,
+  project: (v: V) => V,
+  x: number,
+  y: number,
+) {
+  let best = 8,
+    hit: { obj: number; row: number; station: number } | undefined;
+  models.forEach((model, obj) =>
+    paths(model, control).forEach((ps, row) => {
+      for (let i = 1; i < ps.length; i++) {
+        const a = project(ps[i - 1]),
+          b = project(ps[i]),
+          dx = b.x - a.x,
+          dy = b.y - a.y;
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1),
+          ),
+        );
+        const d = Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
+        if (d < best) {
+          best = d;
+          hit = {
+            obj,
+            row,
+            station:
+              Math.round((i - 1 + t) / (model.pavilion ? 8 : 16)) %
+              model.rows[row].p.length,
+          };
+        }
+      }
+    }),
+  );
+  return hit;
+}
 export function render(
   canvas: HTMLCanvasElement,
   m: Model,
@@ -95,14 +151,19 @@ export function render(
   pi: number,
   gizmo: boolean,
   ribs: boolean,
+  others: Model[] = [],
+  layer = false,
 ) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
     d = devicePixelRatio;
-  canvas.width = w * d;
-  canvas.height = h * d;
+  if (!layer) {
+    canvas.width = w * d;
+    canvas.height = h * d;
+  }
   const c = canvas.getContext("2d")!;
-  c.scale(d, d);
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.textAlign = "start";
   const { project, k, right, up } = frame(cam, w, h);
   function stroke(p: V[], color: string, width = 1, dash: number[] = []) {
     c.beginPath();
@@ -117,23 +178,40 @@ export function render(
     base = cam.center.clone().divideScalar(step).round().multiplyScalar(step);
   const vertical = cam.view === "Side" || cam.view === "Front";
   if (!vertical) base.z = 0;
-  for (let i = -20; i <= 20; i++)
-    for (const swap of [false, true]) {
-      const pts = [-20, 20].map((j) =>
-        project(
-          base.clone().add(
-            (vertical
-              ? right
-                  .clone()
-                  .multiplyScalar(swap ? i : j)
-                  .addScaledVector(up, swap ? j : i)
-              : new V(swap ? i : j, swap ? j : i, 0)
-            ).multiplyScalar(step),
+  if (!layer)
+    for (let i = -20; i <= 20; i++)
+      for (const swap of [false, true]) {
+        const pts = [-20, 20].map((j) =>
+          project(
+            base.clone().add(
+              (vertical
+                ? right
+                    .clone()
+                    .multiplyScalar(swap ? i : j)
+                    .addScaledVector(up, swap ? j : i)
+                : new V(swap ? i : j, swap ? j : i, 0)
+              ).multiplyScalar(step),
+            ),
           ),
-        ),
-      );
-      stroke(pts, "#dce0e3", 0.65);
-    }
+        );
+        stroke(pts, "#dce0e3", 0.65);
+      }
+  for (const other of others)
+    render(
+      canvas,
+      other,
+      cam,
+      control,
+      false,
+      false,
+      wire,
+      -1,
+      -1,
+      false,
+      ribs,
+      [],
+      true,
+    );
   const N = m.pavilion ? 8 : 16,
     make = (alt: boolean) =>
       m.fill ? [fillGrid(m, alt, N)] : m.paths.map((p) => grid(m, p, alt, N)),

@@ -18,15 +18,24 @@ import {
   MousePointer2,
 } from "lucide-react";
 import { Button as B } from "./button";
-import { grid, copy, type Model, type Tag } from "./kernel.ts";
+import {
+  grid,
+  copy,
+  limit,
+  resizeThrough,
+  type Model,
+  type Tag,
+} from "./kernel.ts";
 import { names, example, rounded } from "./examples";
-import { render, fit, frame, handles, orbit } from "./view";
+import { render, fit, frame, handles, orbit, zoomAt, pick } from "./view";
 import "@fontsource-variable/geist";
 import "./style.css";
 const tags: Tag[] = ["Sharp", "Smooth", "Arc"];
 function App() {
   const [name, setName] = useState("Pavilion"),
-    [m, set] = useState(() => example(name)),
+    [objects, models] = useState(() => [example(name)]),
+    [active, activate] = useState(0),
+    m = objects[active],
     [cam, camera] = useState(() => fit(m));
   const [control, mode] = useState(false),
     [overlay, compare] = useState(false),
@@ -39,16 +48,30 @@ function App() {
     [j, point] = useState(9),
     [size, bounds] = useState<string[]>([]);
   const cv = useRef<HTMLCanvasElement>(null),
-    history = useRef<Model[]>([]),
-    future = useRef<Model[]>([]);
+    history = useRef<Model[][]>([]),
+    future = useRef<Model[][]>([]);
   const r = m.rows[i],
     p = r.p[j],
     n = r.p.length,
     branch = m.paths.length > 1;
-  const scenes = useRef(new Map<string, Model>());
+  const scenes = useRef(new Map<string, Model[]>());
   const drag = useRef<((x: number, y: number) => void) | null>(null);
+  function set(v: Model) {
+    models(objects.map((a, k) => (k === active ? v : a)));
+  }
+  function choose(k: number, a = 0, b = 0) {
+    activate(k);
+    section(a);
+    point(b);
+    pen(false);
+  }
+  const whole = { ...m, rows: objects.flatMap((x) => x.rows) };
+  function frameAll() {
+    camera({ ...fit(whole, cam.view), yaw: cam.yaw, tilt: cam.tilt });
+  }
+  const pinch = useRef<{ x: number; y: number; d: number } | null>(null);
   function save() {
-    history.current = [...history.current.slice(-59), m];
+    history.current = [...history.current.slice(-59), objects];
     future.current = [];
   }
   function edit(fn: (v: Model) => void) {
@@ -62,21 +85,35 @@ function App() {
     const [from, to] = redo ? [future, history] : [history, future],
       v = from.current.pop();
     if (v) {
-      to.current.push(m);
-      set(v);
+      to.current.push(objects);
+      models(v);
+      activate(Math.min(active, v.length - 1));
       section(0);
       point(0);
       pen(false);
     }
   }
   function reset(a: string) {
-    if (a !== name) scenes.current.set(name, m);
-    const v = (a !== name && scenes.current.get(a)) || example(a);
+    if (a !== name) scenes.current.set(name, objects);
+    const list = (a !== name && scenes.current.get(a)) || [example(a)],
+      v = list[0];
     setName(a);
-    set(v);
+    models(list);
+    activate(0);
     section((v.pavilion || a === "Canopy") && v.rows.length >= 2 ? 1 : 0);
-    point(v.pavilion ? Math.min(9,v.rows[0].p.length-1) : a === "Canopy" && v.rows[0].p.length > 2 ? 2 : 0);
-    camera(fit(v, v.rows.length === 1 ? "Top" : "3D"));
+    point(
+      v.pavilion
+        ? Math.min(9, v.rows[0].p.length - 1)
+        : a === "Canopy" && v.rows[0].p.length > 2
+          ? 2
+          : 0,
+    );
+    camera(
+      fit(
+        { ...v, rows: list.flatMap((t) => t.rows) },
+        v.rows.length === 1 ? "Top" : "3D",
+      ),
+    );
     pen(!v.rows[0].p.length);
     show(!v.pavilion);
     history.current = [];
@@ -97,19 +134,34 @@ function App() {
           j,
           gizmo && !draw,
           ribs,
+          objects.filter((_, k) => k !== active),
         ),
       );
     const ro = new ResizeObserver(paint);
     ro.observe(cv.current!);
     paint();
     return () => ro.disconnect();
-  }, [m, cam, control, overlay, cage, wire, i, j, gizmo, draw, ribs]);
+  }, [
+    m,
+    cam,
+    control,
+    overlay,
+    cage,
+    wire,
+    i,
+    j,
+    gizmo,
+    draw,
+    ribs,
+    objects,
+    active,
+  ]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if ((e.target as HTMLElement).matches("input,select")) return;
+      if (e.key === "Enter" && draw) pen(false);
       if (e.key === "Escape") pen(false);
-      if (e.key.toLowerCase() === "f")
-        camera({ ...fit(m, cam.view), yaw: cam.yaw, tilt: cam.tilt });
+      if (e.key.toLowerCase() === "f") frameAll();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         restore(e.shiftKey);
@@ -126,6 +178,7 @@ function App() {
         b = v.rows[at + 1];
       v.rows.splice(at + 1, 0, {
         ...a,
+        ...(a.radii ? { radii: [...a.radii] } : {}),
         tags: [...a.tags],
         p: a.p.map((q, k) =>
           split ? q.clone().lerp(b.p[k], 0.5) : q.clone().add(new V(0, 0, 60)),
@@ -137,12 +190,62 @@ function App() {
     section(at + 1);
     pen(false);
   }
-  function togglePen() {
-    if (!draw) {
-      camera(fit(m, "Top"));
-      show(true);
+  function newCurve() {
+    if (draw) {
+      pen(false);
+      return;
     }
-    pen(!draw);
+    if (n) {
+      save();
+      models([...objects, example("Blank")]);
+      activate(objects.length);
+      section(0);
+      point(0);
+    }
+    show(true);
+    pen(true);
+    if (cam.view === "3D") camera(fit(whole, "Top"));
+  }
+  useEffect(() => {
+    const el = cv.current!;
+    function wheel(e: WheelEvent) {
+      e.preventDefault();
+      const s =
+        e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+      camera((c) =>
+        zoomAt(
+          c,
+          e.offsetX - el.clientWidth / 2,
+          e.offsetY - el.clientHeight / 2,
+          Math.exp(-e.deltaY * s * 0.0016),
+        ),
+      );
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+  const max = p ? limit(r.p, r.tags, m.closed, j) : 0;
+  const before = r.p[(j + n - 1) % n],
+    after = r.p[(j + 1) % n];
+  const standalone =
+    max > 0 &&
+    [j - 1, j + 1].every(
+      (k) =>
+        (!m.closed && (k === 0 || k === n - 1)) ||
+        r.tags[(k + n) % n] === "Sharp",
+    );
+  const circum = standalone
+    ? (before.distanceTo(p) * p.distanceTo(after) * before.distanceTo(after)) /
+      (2 * before.clone().sub(p).cross(after.clone().sub(p)).length())
+    : 0;
+  function setRadius(v: number | null, all = false) {
+    edit((doc) => {
+      const a = doc.rows[i];
+      a.radii ??= a.tags.map(() => null);
+      a.tags.forEach((tag, k) => {
+        if (tag === "Arc" && (all || k === j)) a.radii![k] = v;
+      });
+    });
   }
   function radiusChange(v: number) {
     if (!Number.isFinite(v) || v < 0.1 || v > 37.99) return;
@@ -209,16 +312,32 @@ function App() {
           ref={cv}
           style={{ cursor: draw ? "crosshair" : "grab" }}
           onContextMenu={(e) => e.preventDefault()}
-          onWheel={(e) =>
-            camera({
-              ...cam,
-              zoom: Math.max(
-                0.0001,
-                Math.min(10, cam.zoom * Math.exp(-e.deltaY * 0.001)),
-              ),
-            })
-          }
+          onTouchMove={(e) => {
+            if (e.touches.length !== 2) return;
+            drag.current = null;
+            const [a, b] = Array.from(e.touches),
+              box = e.currentTarget.getBoundingClientRect();
+            const x = (a.clientX + b.clientX) / 2 - box.left - box.width / 2,
+              y = (a.clientY + b.clientY) / 2 - box.top - box.height / 2,
+              d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+            const old = pinch.current;
+            if (old && old.d > 0)
+              camera((c) => {
+                const next = zoomAt(c, old.x, old.y, d / old.d);
+                return {
+                  ...next,
+                  x: next.x + x - old.x,
+                  y: next.y + y - old.y,
+                };
+              });
+            pinch.current = { x, y, d };
+          }}
+          onTouchEnd={() => (pinch.current = null)}
           onPointerDown={(e) => {
+            if (e.pointerType === "touch" && !e.isPrimary) {
+              drag.current = null;
+              return;
+            }
             const el = e.currentTarget;
             el.setPointerCapture(e.pointerId);
             const { project, delta } = frame(
@@ -227,6 +346,7 @@ function App() {
               el.clientHeight,
             );
             const { offsetX: x, offsetY: y } = e.nativeEvent;
+            drag.current = null;
             const nodes =
               !cage && m.pavilion && ribs
                 ? grid(m, m.paths[0], control, 8)
@@ -264,7 +384,9 @@ function App() {
                     false,
                   ),
                 );
-              q.z = 0;
+              if (cam.view === "Front") q.y = 0;
+              else if (cam.view === "Side") q.x = 0;
+              else q.z = 0;
               edit((v) => {
                 v.rows[i].p.push(q);
                 v.rows[i].tags.push("Smooth");
@@ -287,6 +409,13 @@ function App() {
                     },
                   )
                 : undefined;
+            if (!axis && !(hit && hit.d < 10) && e.button === 0) {
+              const picked = pick(objects, control, project, x, y);
+              if (picked) {
+                choose(picked.obj, picked.row, picked.station);
+                return;
+              }
+            }
             if (axis || (hit && hit.d < 12 && e.button === 0)) {
               const { a, b } = axis ? { a: i, b: j } : hit!;
               section(a);
@@ -324,28 +453,25 @@ function App() {
           <B title="Select" active={!draw} onClick={() => pen(false)}>
             <MousePointer2 />
           </B>
-          <B
-            disabled={name === "Blank" && (m.rows.length > 1 || m.closed)}
-            active={draw}
-            onClick={() => {
-              if (m.rows.length > 1 || m.closed) {
-                reset("Blank");
-              } else togglePen();
-            }}
-          >
+          <B active={draw} onClick={newCurve}>
             <PenLine />
-            {draw
-              ? "Finish"
-              : m.rows.length > 1 || m.closed
-                ? "Sketch"
-                : "Draw"}
+            {draw ? "Finish" : "New curve"}
           </B>
           <B
-            title="Frame (F)"
-            onClick={() =>
-              camera({ ...fit(m, cam.view), yaw: cam.yaw, tilt: cam.tilt })
-            }
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => camera((c) => zoomAt(c, 0, 0, 1.3))}
           >
+            +
+          </B>
+          <B
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => camera((c) => zoomAt(c, 0, 0, 1 / 1.3))}
+          >
+            −
+          </B>
+          <B title="Frame (F)" onClick={() => frameAll()}>
             <Scan />
           </B>
           {(["Top", "Front", "Side", "3D"] as const).map((view) => (
@@ -354,7 +480,7 @@ function App() {
               active={cam.view === view}
               onClick={() => {
                 pen(false);
-                camera(fit(m, view));
+                camera(fit(whole, view));
               }}
             >
               {view}
@@ -374,7 +500,36 @@ function App() {
       </article>
       <aside>
         <section>
-          <h3>Construction</h3>
+          <div className="line">
+            <select
+              aria-label="Selected curve"
+              value={active}
+              onChange={(e) => choose(+e.target.value)}
+            >
+              {objects.map((obj, k) => (
+                <option key={k} value={k}>
+                  {k === 0 && name !== "Blank" ? name : "Curve " + (k + 1)}
+                </option>
+              ))}
+            </select>
+            <B
+              title="Delete selected object"
+              disabled={objects.length === 1}
+              onClick={() => {
+                save();
+                models(objects.filter((_, k) => k !== active));
+                choose(0);
+              }}
+            >
+              <Trash2 />
+            </B>
+          </div>
+          {branch && (
+            <small>
+              Three sheets meet on Section 1. Each ends there independently. The
+              seam is positional only.
+            </small>
+          )}
           <B active={gizmo} onClick={() => toggleGizmo(!gizmo)}>
             Gumball · XYZ
           </B>
@@ -390,7 +545,7 @@ function App() {
               </small>
             </>
           )}
-          {name === "Filleted rectangle" && (
+          {active === 0 && name === "Filleted rectangle" && (
             <>
               <label>
                 Corner radius · {m.radius ?? "Custom"} {m.radius ? "mm" : ""}
@@ -496,6 +651,7 @@ function App() {
                           a.p[j].clone().lerp(a.p[(j + 1) % n], 0.5),
                         );
                         a.tags.splice(j + 1, 0, "Smooth");
+                        a.radii?.splice(j + 1, 0, null);
                       }),
                     );
                     point(j + 1);
@@ -512,6 +668,7 @@ function App() {
                         if (v.fill) v.fill.start %= n - 1;
                         a.p.splice(j, 1);
                         a.tags.splice(j, 1);
+                        a.radii?.splice(j, 1);
                       }),
                     );
                     point(Math.max(0, j - 1));
@@ -560,12 +717,86 @@ function App() {
               >
                 Apply to whole profile
               </B>
+              {r.tags[j] === "Arc" &&
+                max > 0 &&
+                (control ? (
+                  <>
+                    <label>
+                      Corner radius · mm
+                      <input
+                        aria-label="Corner radius override"
+                        type="number"
+                        min=".001"
+                        step="any"
+                        placeholder={"Auto · " + max.toFixed(2)}
+                        key={active + "-" + i + "-" + j + "-" + r.radii?.[j]}
+                        defaultValue={r.radii?.[j] ?? ""}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
+                        onBlur={(e) => {
+                          const x = e.target.valueAsNumber;
+                          if (!e.target.value) setRadius(null);
+                          else if (x > 0) setRadius(x);
+                          else e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <small>
+                      {(r.radii?.[j] ?? 0) > max
+                        ? "Limited to "
+                        : "Local maximum "}
+                      {max.toFixed(3)} mm · rounded neighbours share each edge.
+                    </small>
+                    <div className="line">
+                      <B onClick={() => setRadius(null)}>Auto</B>
+                      <B onClick={() => setRadius(r.radii?.[j] ?? null, true)}>
+                        All arcs
+                      </B>
+                    </div>
+                  </>
+                ) : standalone ? (
+                  <label>
+                    Through radius · mm
+                    <input
+                      type="number"
+                      aria-label="Through radius"
+                      key={circum}
+                      step="any"
+                      min={before.distanceTo(after) / 2}
+                      defaultValue={+circum.toFixed(4)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                      }}
+                      onBlur={(e) => {
+                        if (e.target.valueAsNumber === +circum.toFixed(4))
+                          return;
+                        const q = resizeThrough(
+                          before,
+                          p,
+                          after,
+                          e.target.valueAsNumber,
+                        );
+                        if (q) edit((v) => (v.rows[i].p[j] = q));
+                        else e.target.value = String(circum);
+                      }}
+                    />
+                    Moves the middle point. Minimum{" "}
+                    {(before.distanceTo(after) / 2).toFixed(2)} mm.
+                  </label>
+                ) : (
+                  <small>
+                    Adjacent Arc or Smooth points share tangents. For a fixed
+                    corner radius use Control, or isolate this Arc between two
+                    Sharp points.
+                  </small>
+                ))}
               {!m.closed && (j === 0 || j === n - 1) && (
                 <small>Open endpoints stay fixed.</small>
               )}
             </>
           ) : (
-            <small>Choose Draw and place points in Top view.</small>
+            <small>Choose New curve and place points in the active view.</small>
           )}
         </section>
         {m.closed && m.rows.length === 1 && (
@@ -647,10 +878,36 @@ function App() {
             ) : (
               <small>
                 {branch
-                  ? "Section 1 controls the main strip."
+                  ? "No through pair at a three-way junction."
                   : "Divide a span to edit a shared section."}
               </small>
             )}
+            {control &&
+              r.across === "Arc" &&
+              m.paths.some((path) => path.slice(1, -1).includes(i)) && (
+                <label>
+                  Across radius · mm
+                  <input
+                    type="number"
+                    key={i + "-" + r.acrossRadius}
+                    min="0"
+                    placeholder="Auto"
+                    defaultValue={r.acrossRadius}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                    }}
+                    onBlur={(e) => {
+                      const value = e.target.valueAsNumber;
+                      edit(
+                        (v) =>
+                          (v.rows[i].acrossRadius =
+                            value > 0 ? value : undefined),
+                      );
+                    }}
+                  />
+                  Limited by each cross-section.
+                </label>
+              )}
             {!branch && (
               <>
                 <div className="line">

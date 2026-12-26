@@ -52,12 +52,16 @@ test("editing middle section changes both strips", () => {
   }
 });
 import { fillGrid } from "../kernel.ts";
-test("branch inherits parent seam and division keeps loop perimeter", () => {
+test("independent branch strips share the same seam and division keeps loop perimeter", () => {
   for (const c of [true, false]) {
     const b = example("Branch"),
       a = grid(b, b.paths[0], c),
       d = grid(b, b.paths[1], c);
-    a.forEach((col, k) => assert.ok(col[16].distanceTo(d[k][0]) < 1e-7));
+    const third = grid(b, b.paths[2], c);
+    a.forEach((col, k) => {
+      assert.ok(col[0].distanceTo(d[k][0]) < 1e-7);
+      assert.ok(col[0].distanceTo(third[k][0]) < 1e-7);
+    });
     const m = example("Square");
     m.fill = { start: 1, divide: false, z: 28, tag: "Arc" };
     const before = fillGrid(m, c);
@@ -119,4 +123,39 @@ test("pavilion ribs cross all six sections at the authored stations", () => {
   m.rows.forEach((r, k) =>
     r.p.forEach((p, i) => assert.ok(g[i * 8][k * 8].distanceTo(p) < 1e-7)),
   );
+});
+import { limit, resizeThrough } from "../kernel.ts";
+import { zoomAt, pick } from "../view.ts";
+test("individual fillets use both edges, clamp and keep tangent contacts", () => {
+  const p = [new V(0, 40, 0), new V(), new V(80, 0, 0)],
+    tags = ["Sharp", "Arc", "Sharp"] as const;
+  assert.ok(Math.abs(limit(p, [...tags], false, 1) - 40) < 1e-8);
+  for (const radius of [null, 5, 100]) {
+    const size = Math.min(40, radius ?? 40),
+      c = new V(size, size, 0),
+      f = curve(p, [...tags], false, true, [null, radius]);
+    for (let i = 0; i <= 20; i++)
+      assert.ok(Math.abs(f(0.75 + i / 40).distanceTo(c) - size) < 1e-7);
+  }
+});
+test("through radius respects chord feasibility and fixes endpoints", () => {
+  const a = new V(-4, 0, 0),
+    b = new V(0, 1, 0),
+    c = new V(4, 0, 0);
+  assert.equal(resizeThrough(a, b, c, 3), undefined);
+  assert.ok(resizeThrough(a, b, c, 5)!.distanceTo(new V(0, 2, 0)) < 1e-7);
+});
+test("cursor stays on the same world point through zoom at arbitrary pan", () => {
+  const m = example("Square"),
+    cam = { ...fit(m, "Front"), x: 31, y: -14 },
+    pt = m.rows[0].p[1],
+    q = frame(cam, 900, 700).project(pt);
+  const next = zoomAt(cam, q.x - 450, q.y - 350, 2.2);
+  assert.ok(frame(next, 900, 700).project(pt).distanceTo(q) < 1e-7);
+});
+test("pick chooses the clicked curve independently of draw order", () => {
+  const a = example("Square"),
+    b = example("Rectangle");
+  assert.equal(pick([b, a], true, (p) => p, 50, 0)?.obj, 1);
+  assert.equal(pick([b, a], true, (p) => p, 0, 38)?.obj, 0);
 });
