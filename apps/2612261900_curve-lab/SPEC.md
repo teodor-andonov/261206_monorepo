@@ -1,0 +1,21 @@
+# 0051 · Curve Lab
+26 December 2026 · comparative geometry prototype
+
+## Question
+Can one vocabulary of Sharp, Smooth and Arc support both precise interpolation and cage modelling? Keep one editable document and camera when switching. Measure the resulting geometry separately from the construction points.
+
+## Experiment
+1. Draw an open chain or closed loop on XY. Drag in XY, shift-drag vertically, or edit coordinates. Edit one point or the whole profile. Insert or remove stations. Undo edits.
+2. Interpolate through each point. Use centripetal Catmull–Rom for smooth runs. An Arc point specifies the circumcircle tangent. Where tangents agree use a single circle, otherwise join circular pieces or blend into a smooth neighbour. Sharp points break tangency.
+3. In control mode preserve sharp corners, use midpoint quadratic B-spline rounding at smooth vertices and tangent circular rounding at arc vertices. Use half the shorter adjacent chord as setback. Preserve open ends.
+4. Sweep the same rules across corresponding sections. A shared section carries one crosswise tag. Divide by inserting an editable section, recompute both sides and remove the section to merge. No hidden parent surface. Show the input cage and optional alternate solution.
+5. Compare square, rectangle, irregular loop, column, branching example and roof. Check a 100 mm square gives diameters 141.421 and 100 respectively. Verify open endpoints, interpolation, finite degeneracies, shared sections and unchanged inputs on mode switch.
+
+## Limits
+Use compatible profile strips with equal station counts, including multiple strips meeting along a common section. The surface is evaluated along profiles first, then across them. Order can affect the shape. Circular sections do not guarantee a rolling-ball fillet or global G1 at branches. Degenerate arcs use straight spans. Division may change shape. General arbitrary boundary filling, CAD interchange and manufacturing tolerances remain separate research questions.
+
+## Implemented scope
+Closed loops also support Fill. This rules between opposite perimeter halves, then optionally divides along one shared section from the selected station to the opposite parameter. Change the divider lift and across tag, or merge. This is an experimental fill for simple loops. Highly concave or twisted outlines may fold. Preview bounds are sampled. Mixed Smooth and Arc spans use cubic interpolation with circular tangent at the Arc end. The branch shares a positional seam, with continuity evaluated only along its main strip. The viewer uses Three.js vector geometry and orthographic canvas drawing with depth-sorted faces and visible construction lines. Edits are held in memory.
+
+## Run
+From the repository root use `npm run dev -w curve-lab` and `npm test -w curve-lab`. For the standalone source folder use Node 24, `npm install`, then `npm run dev`. Choose Blank to sketch. Drag on the grid for XY, Shift-drag for Z and right-drag to pan. Extend copies the final section upward by 60 mm. Divide inserts a section after the selected profile or before the last one. Reset restores the current example.

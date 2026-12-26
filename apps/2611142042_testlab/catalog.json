@@ -994,6 +994,27 @@
       ],
       "appId": "0050",
       "path": "apps/261222_dependency-navigation-lab"
+    },
+    {
+      "folder": "2612261900_curve-lab",
+      "type": "compiled",
+      "outputDirectory": "dist",
+      "publish": true,
+      "title": "Curve Lab",
+      "description": "Compare interpolation and control cages on the same editable curves and surfaces.",
+      "category": "CAD",
+      "icon": "git-branch",
+      "createdAt": "2026-12-26T19:00:00Z",
+      "updatedAt": "2026-12-26T19:06:00Z",
+      "status": "Prototype",
+      "tags": [
+        "Geometry",
+        "Three.js",
+        "TypeScript"
+      ],
+      "appId": "0051",
+      "path": "apps/261226_curve-lab",
+      "version": "0.1.0"
     }
   ],
   "externalApps": []
