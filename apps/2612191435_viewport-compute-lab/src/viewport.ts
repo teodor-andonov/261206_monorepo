@@ -33,7 +33,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   orbit.update();
   const grid=new T.GridHelper(26,26,0x404755,0x303744);grid.rotation.x=Math.PI/2;scene.add(grid);
   const content=new T.Group(), decorations=new T.Group();
-  scene.add(content,decorations);
+  scene.add(content,decorations);const ambient=new T.HemisphereLight(0xffffff,0x777d88,2);const light=new T.DirectionalLight(0xffffff,1.6);light.position.set(3,-4,8);scene.add(ambient,light);
   const proxy=new T.Object3D();scene.add(proxy);
   const control=new TransformControls(camera,renderer.domElement);
   scene.add(control.getHelper());
@@ -148,7 +148,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   });
   renderer.domElement.addEventListener('dblclick',()=>{if(lastHit&&!candidates)onDouble?.(lastHit,lastExact)});
   // Retain buffers by source occurrence class, never by the currently chosen hit or color.
-  type Drawable=T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>|T.Line<T.BufferGeometry,T.LineBasicMaterial>|T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>;
+  type Drawable=T.Mesh<T.BufferGeometry,T.MeshBasicMaterial|T.MeshLambertMaterial>|T.Line<T.BufferGeometry,T.LineBasicMaterial>|T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>;
   type Entry={object:Drawable;refs:V[][];radius?:number};
   const cache=new Map<string,Entry>();
   let previousRevision:object|undefined;
@@ -197,13 +197,13 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       if(!sameRefs(entry.refs,refs)){updateBuffer(entry,ps.flat());entry.refs=refs}
       appearance(entry.object,c,opacity,!overlay,opacity===1&&!overlay,overlay?8:0);put(entry.object,hit,1)
     }
-    type Batch={hit:Pick;color:number;opacity:number;quads:V[][];ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean};
+    type Batch={hit:Pick;color:number;opacity:number;quads:V[][];shaded:boolean;showEdges:boolean;ghost?:boolean;upstream?:boolean;selected:boolean;selectable:boolean};
     const batches=new Map<string,Batch>(),selectedPicks=[...(pick?[pick]:[]),...multi];
     for(const {pick:hit,primitive:p,sourcePrimitive,provenance,label:title,focusRole,contextOpacity,selectable,selected:markSelected} of marks){
       const selected=!!(markSelected||selectedPicks.some(p=>pickContains(p,hit)));
       const {color:c,opacity}=interactionAppearance(p.color??color.text,p.opacity??1,focusRole,selected,contextOpacity,p.type==='quad'||p.type==='triangle');
       const hitTarget=selectable===false?undefined:hit;
-      const base=JSON.stringify([p.type,(provenance??[hit]).map(pickKey),sourcePrimitive?.color,sourcePrimitive?.opacity]);
+      const base=JSON.stringify([p.type,(provenance??[hit]).map(pickKey),sourcePrimitive?.color,sourcePrimitive?.opacity,p.shaded,p.showEdges]);
       if(p.type==='point'||p.type==='line'){
         const ordinal=ordinals.get(base)??0;ordinals.set(base,ordinal+1);const key=base+':'+ordinal;
         if(p.type==='point')dot(key,p.points[0],c,hitTarget,.085,content,opacity,focusRole==='handles');
@@ -216,20 +216,28 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
         while(batch&&(pickKey(batch.hit)!==pickKey(hit)||batch.color!==c||batch.opacity!==opacity||batch.selectable!==!!hitTarget)){
           key=base+':'+ ++part;batch=batches.get(key)
         }
-        if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='handles'||focusRole==='derived'};batches.set(key,batch)}
+        if(!batch){batch={hit,color:c,opacity,selected,selectable:!!hitTarget,quads:[],shaded:!!p.shaded,showEdges:p.showEdges!==false,ghost:!!focusRole&&focusRole!=='target',upstream:focusRole==='handles'||focusRole==='derived'};batches.set(key,batch)}
         batch.quads.push(p.points)
       }
       if(title)label(title,p.points[Math.floor(p.points.length/2)],selected,false,focusRole)
     }
-    for(const [key,{hit,color,opacity,quads,ghost,upstream,selected,selectable}] of batches){
+    for(const [key,{hit,color,opacity,quads,shaded,showEdges,ghost,upstream,selected,selectable}] of batches){
       let mesh=cache.get(key+':faces'),edgesMesh=cache.get(key+':edges');
       if(!mesh||!edgesMesh||!sameRefs(mesh.refs,quads)){
         const positions:number[]=[],indices:number[]=[],edges:number[]=[],seenEdges=new Set<string>();
         for(const q of quads){
           const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2);if(q.length===4)indices.push(i,i+2,i+3);
-          for(let j=0;j<q.length;j++){const a=q[j],b=q[(j+1)%q.length],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
+          if(showEdges)for(let j=0;j<q.length;j++){const a=q[j],b=q[(j+1)%q.length],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
         }
-        if(mesh){updateBuffer(mesh,positions,indices);mesh.refs=quads}else mesh=retain(key+':faces',()=>({object:new T.Mesh(buffers(positions,indices),new T.MeshBasicMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),refs:quads}));
+        if(mesh){updateBuffer(mesh,positions,indices);mesh.refs=quads}else mesh=retain(key+':faces',()=>({object:new T.Mesh(buffers(positions,indices),shaded?new T.MeshLambertMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}):new T.MeshBasicMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),refs:quads}));
+        if(shaded){
+          // Smooth display normals by coincident vertices within this patch.
+          // The mathematical seam diagnostics are independently evaluated.
+          const normals=new Map<string,T.Vector3>();
+          for(const q of quads){const n=v(q[1]).sub(v(q[0])).cross(v(q[2]).sub(v(q[0])));for(const p of q){const key=p.map(x=>x.toFixed(9)).join(',');const a=normals.get(key)??new T.Vector3();a.add(n);normals.set(key,a)}}
+          const values=quads.flatMap(q=>q.flatMap(p=>(normals.get(p.map(x=>x.toFixed(9)).join(','))??new T.Vector3(0,0,1)).clone().normalize().toArray()));
+          mesh.object.geometry.setAttribute('normal',new T.Float32BufferAttribute(values,3));
+        }
         if(edgesMesh){updateBuffer(edgesMesh,edges);edgesMesh.refs=quads}else edgesMesh=retain(key+':edges',()=>({object:new T.LineSegments(buffers(edges),new T.LineBasicMaterial()),refs:quads}));
       }
       mesh=retain(key+':faces',()=>mesh!);edgesMesh=retain(key+':edges',()=>edgesMesh!);

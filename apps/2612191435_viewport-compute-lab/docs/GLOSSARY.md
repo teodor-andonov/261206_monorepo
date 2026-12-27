@@ -23,3 +23,10 @@ Use normal TypeScript terminology for arrays, records, indices and keys, and ord
 **Consumer** means a call that reads an output through an argument. Replacing a reference changes that argument alone. Inserting an operation creates a named intermediate result and makes the chosen argument read it.
 
 **Local assignment** means a keyed exception to a shared rule. The façade field still controls colour when an assignment supplies the depth.
+**Corner setting**: Per-curve point occurrence; sharp (radius 0), circular radius, or local spline smoothing.
+
+**Boundary patch**: A surface determined by an oriented closed loop of evaluated curves. Its parameter chart can be polygonal; preview triangles are not source.
+
+**Edge continuity**: Per-patch edge request; G0 shares position, G1 matches tangent planes on regular shared seams. Neither implies curvature matching (G2).
+
+**Patch group**: Explicit jointly evaluated set of boundary patches, which can coordinate compatible G1 requests on shared curve references.

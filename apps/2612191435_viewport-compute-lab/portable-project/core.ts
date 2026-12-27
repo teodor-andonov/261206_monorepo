@@ -1,7 +1,7 @@
 // Small, browser-independent computational runtime. No DOM or app imports.
 export type V = [number, number, number];
 export type Quad = [V,V,V,V];
-export type Primitive = {type:'point'|'line'|'triangle'|'quad';points:V[];color?:number;opacity?:number};
+export type Primitive = {type:'point'|'line'|'triangle'|'quad';points:V[];color?:number;opacity?:number;shaded?:boolean;showEdges?:boolean};
 export type Member = {access?:string|number;id:string;kind:string;geometry:Primitive[];properties:Record<string,unknown>;source?:string;members?:Member[]};
 export type Value = {kind:string;geometry?:Primitive[];properties?:Record<string,unknown>;members?:Member[]};
 // Keys are arrays of explicit local identifiers; a slash inside an ID is not a hierarchy separator.
@@ -216,7 +216,8 @@ export function mixedCurve(points:Point[],closure:'open'|'closed'='open',corners
  if(!segments.length)throw Error('Empty mixed curve');
  const lengths=segments.map(s=>curveLength(s)),total=lengths.reduce((a,b)=>a+b,0);let cumulative=0;
  const breaks=[0,...lengths.map(l=>(cumulative+=l)/total)];breaks[breaks.length-1]=1;
- const result=definedCurve({type:'pieces',segments,breaks,closed},'mixed corner curve');
+ const def:CurveDefinition=modes.every(m=>m===0)?(n===2&&!closed?{type:'line',start:p[0],end:p[1]}:{type:'polyline',vertices:p,closed}):{type:'pieces',segments,breaks,closed};
+ const result=definedCurve(def,'mixed corner curve');
  return {...result,properties:{...result.properties,corners:nodes.map(({requested,effective,limit},i)=>({index:i,requested,effectiveRadius:requested==='smooth'?null:effective,maxRadius:limit})),segments:segments.length}}
 }
 export function chord(c:Curve):Curve{return line(point(...sample(c,0)),point(...sample(c,1)))}
@@ -331,7 +332,7 @@ export function surfacePartials(def:SurfaceDefinition,u:number,v:number):Surface
  if(u===0||u===1)diagnostics.push('U derivative at boundary');
  return {u:du,v:dv,diagnostics}
 }
-export type SurfacePreviewQuality={uSegments?:number;vSegments?:number};
+export type SurfacePreviewQuality={uSegments?:number;vSegments?:number;tolerance?:number};
 export function curveBreaks(def:CurveDefinition):number[]{
  if(def.type==='pieces')return def.breaks.slice(1,-1);
  if(def.type==='polyline'){const p=pathVertices(def),total=pathLength(p);let sum=0;return p.slice(1,-1).map((q,i)=>(sum+=length(sub(q,p[i])))/total)}
@@ -446,6 +447,10 @@ const quadArea=(q:Quad)=>(length(cross(sub(q[1],q[0]),sub(q[2],q[0])))+length(cr
 export function approximateSurfaceArea(def:SurfaceDefinition,u0=0,u1=1,v0=0,v1=1,segments=8):number{
  if(!Number.isInteger(segments)||segments<1||segments>64)throw Error('Use 1-64 area sampling segments');
  [u0,u1,v0,v1].forEach(normalizedParameter);if(u1<=u0||v1<=v0)throw Error('UV bounds must increase');
+ if(def.type==='boundary'){
+  if(u0!==0||u1!==1||v0!==0||v1!==1)throw Error('Rectangular UV subregions are not defined for boundary patches');
+  return boundaryTessellation(def,{uSegments:segments,vSegments:segments}).reduce((sum,p)=>sum+length(cross(sub(p.points[1],p.points[0]),sub(p.points[2],p.points[0])))/2,0)
+ }
  const points=Array.from({length:segments+1},(_,j)=>Array.from({length:segments+1},(_,i)=>evaluateSurface(def,u0+(u1-u0)*i/segments,v0+(v1-v0)*j/segments)));
  let area=0;for(let j=1;j<=segments;j++)for(let i=1;i<=segments;i++)area+=quadArea([points[j-1][i-1],points[j-1][i],points[j][i],points[j][i-1]]);
  return area
@@ -519,7 +524,7 @@ export type BoundaryDefinition={
  readonly modes:readonly ('crease'|'smooth')[];readonly ribbons?:readonly (SharedRibbon|null)[];
  readonly tolerance:number;
 };
-type SharedRibbon={otherCenter:V;otherReversed:boolean};
+type SharedRibbon={otherCenter:V};
 export type BoundarySurface=Surface&{definition:BoundaryDefinition;sourceCurves:Curve[];edgeRules:EdgeRule[];directions:boolean[]};
 const dsub=(a:DomainPoint,b:DomainPoint):DomainPoint=>[a[0]-b[0],a[1]-b[1]];
 const dcross=(a:DomainPoint,b:DomainPoint)=>a[0]*b[1]-a[1]*b[0];
@@ -557,8 +562,9 @@ function edgeSampleParameters(def:CurveDefinition,tolerance:number,min=1):number
  for(let i=1;i<stations.length;i++){const a=stations[i-1],b=stations[i];refine(a,b,evaluateCurve(def,a),evaluateCurve(def,b),0)}
  return out
 }
+function linearBoundary(def:CurveDefinition):boolean{return def.type==='line'||def.type==='polyline'||def.type==='pieces'&&def.segments.every(linearBoundary)}
 function outlinePoints(edges:readonly CurveDefinition[],tolerance:number){
- return edges.flatMap(c=>edgeSampleParameters(c,tolerance,c.type==='line'||c.type==='polyline'?1:8).slice(0,-1).map(t=>evaluateCurve(c,t)))
+ return edges.flatMap(c=>edgeSampleParameters(c,tolerance,linearBoundary(c)?1:8).slice(0,-1).map(t=>evaluateCurve(c,t)))
 }
 function boundaryPlanar(edges:readonly CurveDefinition[],tol:number){
  const outline=outlinePoints(edges,Math.max(.0005,tol)),origin=outline[0],xEnd=outline.find(p=>length(sub(p,origin))>tol);
@@ -568,8 +574,9 @@ function boundaryPlanar(edges:readonly CurveDefinition[],tol:number){
  const f=frame(origin,x,sub(third,origin));
  if(edges.flatMap(curveControls).some(p=>Math.abs(dot(sub(p,origin),f.z))>tol))return undefined;
  const local=outline.map(p=>[dot(sub(p,origin),f.x),dot(sub(p,origin),f.y)] as DomainPoint);
- const min=[Math.min(...local.map(p=>p[0])),Math.min(...local.map(p=>p[1]))] as DomainPoint;
- const size=[Math.max(...local.map(p=>p[0]))-min[0],Math.max(...local.map(p=>p[1]))-min[1]] as DomainPoint;
+ const margin=edges.every(linearBoundary)?0:Math.max(.0005,tol);
+ const min=[Math.min(...local.map(p=>p[0]))-margin,Math.min(...local.map(p=>p[1]))-margin] as DomainPoint;
+ const size=[Math.max(...local.map(p=>p[0]))+margin-min[0],Math.max(...local.map(p=>p[1]))+margin-min[1]] as DomainPoint;
  if(size.some(s=>s<=tol))throw Error('Degenerate planar boundary');
  const normalized=local.map(p=>[(p[0]-min[0])/size[0],(p[1]-min[1])/size[1]] as DomainPoint);
  // The projected polygon must be simple and have positive enclosed area; reuse
@@ -593,11 +600,22 @@ function ribbonDirection(def:BoundaryDefinition,i:number,t:number):V{
  }
  return v
 }
+const finePlanarOutlines=new WeakMap<BoundaryDefinition,DomainPoint[]>();
+function boundedContains(def:BoundaryDefinition,q:DomainPoint){
+ const {frame:f,min,size,outline}=def.planar!,eps=def.tolerance/Math.min(...size);
+ if(def.edges.every(linearBoundary))return insideOutline(outline,q,eps);
+ const band=Math.max(.0005,def.tolerance)/Math.min(...size)*2;
+ const near=outline.some((a,i)=>{const b=outline[(i+1)%outline.length],e=dsub(b,a),p=dsub(q,a),t=Math.max(0,Math.min(1,ddot(p,e)/ddot(e,e)));return Math.hypot(p[0]-e[0]*t,p[1]-e[1]*t)<=band});
+ if(!near)return insideOutline(outline,q,eps);
+ let fine=finePlanarOutlines.get(def);
+ if(!fine){fine=outlinePoints(def.edges,Math.max(1e-9,def.tolerance/4)).map(p=>[(dot(sub(p,f.origin),f.x)-min[0])/size[0],(dot(sub(p,f.origin),f.y)-min[1])/size[1]] as DomainPoint);finePlanarOutlines.set(def,fine)}
+ return insideOutline(fine,q,eps)
+}
 export function boundaryPoint(def:BoundaryDefinition,u:number,v:number,check=true):V{
  const q:DomainPoint=[u,v];
  if(def.planar){
   const {frame:f,min,size,outline}=def.planar;
-  if(check&&!insideOutline(outline,q,Math.max(1e-8,def.tolerance/Math.min(...size))))throw Error('Point outside bounded plane');
+  if(check&&!boundedContains(def,q))throw Error('Point outside bounded plane');
   return add(f.origin,add(mul(f.x,min[0]+u*size[0]),mul(f.y,min[1]+v*size[1])))
  }
  const charts=def.domain.map((_,i)=>edgeChart(def.domain,i,q));
@@ -629,8 +647,22 @@ export function boundaryEdgeNormal(def:BoundaryDefinition,i:number,t:number):V|u
  if(def.planar)return def.planar.frame.z;
  const n=cross(du,ribbonDirection(def,i,t));return length(n)>curveTolerance?unit(n):undefined
 }
+// Derived preview only. The browser worker may share this bounded cache between
+// executions of identical core source; the standalone project needs no cache host.
+let boundaryMeshCache=new Map<string,Primitive[]>(),boundaryInteractivePreview=false;
+export function setBoundaryPreviewMode(active:boolean){boundaryInteractivePreview=active}
+export function setBoundaryMeshCache(cache:Map<string,Primitive[]>){boundaryMeshCache=cache}
+export const boundaryCacheMetrics={hits:0,misses:0};
 function boundaryTessellation(def:BoundaryDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
- const tol=.002,edges=def.edges,tri=(a:V,b:V,c:V):Primitive=>({type:'triangle',points:[a,b,c],opacity:.38});
+ if(boundaryInteractivePreview&&Object.keys(quality).length===0)quality={uSegments:4,vSegments:4,tolerance:.012};
+ const key=JSON.stringify([def,quality]),previous=boundaryMeshCache.get(key);
+ if(previous){boundaryCacheMetrics.hits++;boundaryMeshCache.delete(key);boundaryMeshCache.set(key,previous);return previous}
+ boundaryCacheMetrics.misses++;const result=buildBoundaryTessellation(def,quality);
+ if(result.length<20000){boundaryMeshCache.set(key,result);while(boundaryMeshCache.size>32)boundaryMeshCache.delete(boundaryMeshCache.keys().next().value!)}
+ return result
+}
+function buildBoundaryTessellation(def:BoundaryDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ const tol=quality.tolerance??.002,edges=def.edges,tri=(a:V,b:V,c:V):Primitive=>({type:'triangle',points:[a,b,c],color:0xb0b5be,opacity:1,shaded:true,showEdges:false});
  if(def.planar){
   const outline=outlinePoints(edges,tol);
   const data=capPolygon(polyline(outline.map(p=>point(...p)),'closed'));
@@ -656,7 +688,7 @@ function boundaryTessellation(def:BoundaryDefinition,quality:SurfacePreviewQuali
 }
 function boundaryResult(def:BoundaryDefinition,sourceCurves:Curve[],edgeRules:EdgeRule[],directions:boolean[]):BoundarySurface{
  const faces=boundaryTessellation(def);
- return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(e=>e.type==='line')?'planar polygon':'bounded plane'):'multi-sided ribbon',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
+ return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(linearBoundary)?'planar polygon':'bounded plane'):'multi-sided ribbon',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
 }
 export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6):BoundarySurface{
  if(!Array.isArray(curves)||curves.length<3||curves.length>32||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Patch needs 3–32 ordered boundaries and positive tolerance');
@@ -708,14 +740,11 @@ export function patchNetwork(patches:BoundarySurface[]):BoundarySurface[]{
    for(const q of list)reports[q.patch][q.edge].status=A.modes[a.edge]===B.modes[b.edge]?'Crease (G0)':'Conflicting requests; crease retained (G0)';
    continue;
   }
-  for(const t of [.001,.05,.25,.5,.75,.95,.999]){
-   const da=curveDerivative(A.edges[a.edge],t),db=curveDerivative(B.edges[b.edge],t);
-   if(!da||!db)throw Error('Smooth edge requires regular tangent along boundary');
-  }
+  for(const edge of [A.edges[a.edge],B.edges[b.edge]])for(const t of [.001,.05,.25,.5,.75,.95,.999,...curveBreaks(edge)]){const d=curveDerivative(edge,t);if(!d||length(d)<=curveTolerance)throw Error('Smooth edge requires regular tangent along boundary; split at sharp corners');}
   const bothSamePlane=A.planar&&B.planar&&Math.abs(dot(A.planar.frame.z,B.planar.frame.z))>1-1e-9;
   if(!bothSamePlane){A.planar=undefined;B.planar=undefined;}
-   A.ribbons[a.edge]={otherCenter:B.center,otherReversed:patches[a.patch].directions[a.edge]!==patches[b.patch].directions[b.edge]};
-   B.ribbons[b.edge]={otherCenter:A.center,otherReversed:patches[a.patch].directions[a.edge]!==patches[b.patch].directions[b.edge]}
+   A.ribbons[a.edge]={otherCenter:B.center};
+   B.ribbons[b.edge]={otherCenter:A.center}
   for(const q of list)reports[q.patch][q.edge].status='Matched tangent plane (G1); corner compatibility not guaranteed';
  }
  return patches.map((p,i)=>{
@@ -734,4 +763,60 @@ export function patchNetwork(patches:BoundarySurface[]):BoundarySurface[]{
   const q=boundaryResult(def,p.sourceCurves,p.edgeRules,p.directions);
   return {...q,properties:{...q.properties,continuity:reports[i]}}
  })
+}
+
+
+export type PatchHit={point:Point;parameter:number;chart:DomainPoint;residual:number};
+export function intersectLinePatch(lineCurve:Curve,patch:Surface,tolerance=1e-5):{hits:PatchHit[];status:string;diagnostics:string[]}{
+ if(!Number.isFinite(tolerance)||tolerance<1e-9||tolerance>.1)throw Error('Choose intersection tolerance from 1e-9 to .1 m');
+ const lineDef=curveDefinition(lineCurve),def=surfaceDefinition(patch);
+ if(lineDef.type!=='line'||def.type!=='boundary')throw Error('Choose an exact line segment and a boundary patch');
+ const a=lineDef.start,d=sub(lineDef.end,a),len=length(d),hits:PatchHit[]=[],diagnostics:string[]=[];
+ if(len<=curveTolerance)throw Error('Degenerate line');
+ const record=(u:number,v:number,t:number,p:V,residual:number)=>{
+  if(t< -tolerance/len||t>1+tolerance/len||hits.some(h=>Math.abs(h.parameter-t)*len<=2*tolerance))return;
+  hits.push({point:point(...p),parameter:t,chart:[u,v],residual})
+ };
+ if(def.planar){
+  const f=def.planar.frame,den=dot(f.z,d);
+  if(Math.abs(den)<=len*1e-12)return {hits,status:'Parallel or coincident; no unique intersection',diagnostics:['Coincident segments are not supported']};
+  const t=dot(f.z,sub(f.origin,a))/den,p=add(a,mul(d,t)),u=(dot(sub(p,f.origin),f.x)-def.planar.min[0])/def.planar.size[0],v=(dot(sub(p,f.origin),f.y)-def.planar.min[1])/def.planar.size[1];
+  const outline=outlinePoints(def.edges,Math.min(.002,tolerance/4)).map(q=>[(dot(sub(q,f.origin),f.x)-def.planar!.min[0])/def.planar!.size[0],(dot(sub(q,f.origin),f.y)-def.planar!.min[1])/def.planar!.size[1]] as DomainPoint);
+  if(insideOutline(outline,[u,v],tolerance/Math.min(...def.planar.size)))record(u,v,t,p,Math.abs(dot(f.z,sub(p,f.origin))));
+  return {hits,status:hits.length?'Plane intersection; bounded by tolerance-sampled curves':'No intersection found in bounded plane',diagnostics:[]}
+ }
+ // Fixed coarse fan in the polygon chart; refine candidates by solving
+ // S(u,v)=A+tD. Sampling cannot certify completeness (e.g. tangent hits).
+ const boundary=def.edges.flatMap((e,i)=>edgeSampleParameters(e,Math.max(.0005,tolerance*4),8).slice(0,-1).map(t=>{const p=def.domain[i],q=def.domain[(i+1)%def.domain.length];return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t] as DomainPoint}));
+ type Node={uv:DomainPoint;p:V};
+ const node=(uv:DomainPoint):Node=>({uv,p:boundaryPoint(def,...uv)});
+ const origin=node([.5,.5]),layers=8,rings=Array.from({length:layers},(_,i)=>boundary.map(q=>node([.5+(q[0]-.5)*(i+1)/layers,.5+(q[1]-.5)*(i+1)/layers])));
+ const seeds:{u:number;v:number;t:number}[]=[];
+ function candidate(A:Node,B:Node,C:Node){
+  const e=sub(B.p,A.p),f=sub(C.p,A.p),h=cross(d,f),det=dot(e,h);
+  if(Math.abs(det)<1e-13)return;
+  const q=sub(a,A.p),b=dot(q,h)/det,c=dot(d,cross(q,e))/det,t=dot(f,cross(q,e))/det;
+  if(b< -1e-8||c< -1e-8||b+c>1+1e-8||t<0||t>1)return;
+  seeds.push({u:A.uv[0]*(1-b-c)+B.uv[0]*b+C.uv[0]*c,v:A.uv[1]*(1-b-c)+B.uv[1]*b+C.uv[1]*c,t})
+ }
+ for(let j=0;j<boundary.length;j++){const k=(j+1)%boundary.length;candidate(origin,rings[0][j],rings[0][k]);for(let i=1;i<layers;i++){candidate(rings[i-1][j],rings[i][j],rings[i][k]);candidate(rings[i-1][j],rings[i][k],rings[i-1][k])}}
+ for(const seed of seeds){
+  let {u,v,t}=seed,success=false;
+  for(let i=0;i<20;i++){
+   const p=boundaryPoint(def,u,v),res=sub(add(a,mul(d,t)),p),error=length(res);
+   if(error<=tolerance){record(u,v,t,p,error);success=true;break}
+   const {u:du,v:dv}=boundaryPartials(def,u,v);if(!du||!dv)break;
+   const w=mul(d,-1),det=dot(du,cross(dv,w));if(Math.abs(det)<1e-13)break;
+   const step=[dot(res,cross(dv,w))/det,dot(du,cross(res,w))/det,dot(du,cross(dv,res))/det];
+   let moved=false;for(let damping=1;damping>=1/128;damping/=2){
+    const nu=u+step[0]*damping,nv=v+step[1]*damping,nt=t+step[2]*damping;
+    if(nt<0||nt>1)continue;
+    try{const np=boundaryPoint(def,nu,nv);if(length(sub(add(a,mul(d,nt)),np))<error){u=nu;v=nv;t=nt;moved=true;break}}catch{}
+   }if(!moved)break;
+  }
+  if(!success)diagnostics.push('Candidate did not converge to requested tolerance')
+ }
+ hits.sort((a,b)=>a.parameter-b.parameter);
+ diagnostics.push('Coarse candidate search is not a proof of all intersections; tangencies may be missed');
+ return {hits,status:seeds.length?(hits.length?(diagnostics.length>1?'Partial convergence':'Refined intersections'):'No candidate converged'):'No candidate found (not proof of separation)',diagnostics}
 }

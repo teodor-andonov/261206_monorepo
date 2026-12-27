@@ -13,6 +13,6 @@ test('mixed corners preserve endpoints, circular geometry and sharp joins',()=>{
  near(length(sub(evaluateCurve(a,0),pts[0].p)),0);near(length(sub(evaluateCurve(a,1),pts[3].p)),0);
  assert(a.type==='pieces');assert(a.segments.some(s=>s.type==='arc'));assert(a.segments.some(s=>s.type==='bezier'));
  const reversed=curveDefinition(reverseCurve(open));near(length(sub(evaluateCurve(reversed,.23),evaluateCurve(a,.77))),0);
- const sharp=curveDefinition(mixedCurve(pts,'open'));assert(sharp.type==='pieces');assert.equal(curveDerivative(sharp,sharp.breaks[1]),undefined);
+ const sharp=curveDefinition(mixedCurve(pts,'open'));assert(sharp.type==='polyline');assert.equal(curveDerivative(sharp,1/3),undefined);assert.equal(curveDefinition(mixedCurve([pts[0],pts[1]])).type,'line');
  assert.throws(()=>mixedCurve([pts[0],pts[0],pts[2]]));
 });

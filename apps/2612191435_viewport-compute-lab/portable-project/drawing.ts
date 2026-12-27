@@ -32,7 +32,7 @@ export function projectDrawing(marks:Mark[],camera:string,box:Box):DrawMark[]{
  return projected.sort((a,b)=>depth(a.p)-depth(b.p)).map(({m,p})=>{
   const color=rgb(m.primitive.color??0x67717d),points=p.map(pos),pick=m.pick,occurrences=markOccurrences(m);
   if(m.primitive.type==='point')return {type:'circle',cx:points[0][0],cy:points[0][1],r:.8,fill:color,pick,occurrences};
-  if(m.primitive.type==='quad'||m.primitive.type==='triangle')return {type:'polygon',points,fill:color,opacity:m.primitive.opacity??1,stroke:'#5f6873',strokeWidth:.15,pick,occurrences};
+  if(m.primitive.type==='quad'||m.primitive.type==='triangle')return {type:'polygon',points,fill:color,opacity:m.primitive.opacity??1,stroke:m.primitive.showEdges===false?undefined:'#5f6873',strokeWidth:m.primitive.showEdges===false?0:.15,pick,occurrences};
   return {type:'polyline',points,fill:'none',stroke:color,strokeWidth:.35,pick,occurrences};
  });
 }

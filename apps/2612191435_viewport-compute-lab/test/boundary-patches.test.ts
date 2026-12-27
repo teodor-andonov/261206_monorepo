@@ -62,3 +62,41 @@ test('explicit patch group preserves boundaries and matches actual inward deriva
  assert.throws(()=>patchNetwork([left,right,right]),/Nonmanifold/);
 });
 
+
+import {intersectLinePatch,setBoundaryMeshCache,boundaryCacheMetrics} from '../portable-project/core.ts';
+test('line and boundary intersection refines against mathematical evaluator, not preview',()=>{
+ const flat=boundaryPatch(loop([[0,0,0],[2,0,0],[2,2,0],[0,2,0]]));
+ const result=intersectLinePatch(line(p([1,1,-1]),p([1,1,2])),flat,1e-6);
+ assert.equal(result.hits.length,1);near(result.hits[0].point.p,[1,1,0]);
+ assert.equal(intersectLinePatch(line(p([4,4,-1]),p([4,4,2])),flat).hits.length,0);
+ assert.match(intersectLinePatch(line(p([0,0,0]),p([1,0,0])),flat).status,/Parallel or coincident/);
+ const spatial=boundaryPatch(loop([[0,0,0],[2,0,0],[2,2,1],[0,2,0]])),q=boundaryPoint(spatial.definition,.5,.5);
+ const vertical=line(p(add(q,[0,0,-2])),p(add(q,[0,0,2])));
+ const hit=intersectLinePatch(vertical,spatial,1e-6);assert(hit.hits.length>0);assert(hit.hits.some(h=>length(sub(h.point.p,q))<=1e-6));assert(hit.hits.every(h=>h.residual<=1e-6));
+ assert.throws(()=>intersectLinePatch(vertical,spatial,0),/tolerance/);
+ setBoundaryMeshCache(new Map());const before=boundaryCacheMetrics.hits;const one=boundaryPatch(flat.sourceCurves),two=boundaryPatch(flat.sourceCurves);assert.equal(one.geometry,two.geometry);assert(boundaryCacheMetrics.hits>before);
+});
+
+import {mixedCurve} from '../portable-project/core.ts';
+test('curved shared seam retains exact curve and compatible tangent plane',()=>{
+ const A=p([0,0,0]),B=p([1,0,0]),C=p([1,1,0]),D=p([0,1,0]),E=p([2,0,.6]),F=p([2,1,.7]);
+ const shared=mixedCurve([B,p([1,.5,.2]),C],'open',[0,'smooth',0]);
+ const left=boundaryPatch([line(A,B),shared,line(C,D),line(D,A)],[{},{mode:'smooth'}]);
+ const right=boundaryPatch([line(B,E),line(E,F),line(F,C),shared],[{},{},{},{mode:'smooth'}]);
+ const [L,R]=patchNetwork([left,right]);
+ for(const t of [.03,.15,.33,.5,.67,.85,.97]){
+  const a=measuredJoin(L,1,t),b=measuredJoin(R,3,1-t);
+  const angle=Math.acos(Math.min(1,Math.abs(dot(a,b))))*180/Math.PI;
+  assert(angle<.05,'curved seam normal angle '+angle);
+  near(evaluateCurve(L.definition.edges[1],t),evaluateCurve(R.definition.edges[3],1-t))
+ }
+});
+test('bounded planar curved outline accepts evaluated edge points, not its coarse chords',()=>{
+ const c=arc(plane(point(0,0,0),'XY',1,1),1,0,90);
+ const patch=boundaryPatch([c,line(point(0,1,0),point(0,0,0)),line(point(0,0,0),point(1,0,0))]),d=patch.definition,chart=d.planar!;
+ for(const t of [.0234,.12345,.34567,.78901,.9325]){
+  const p0=evaluateCurve(curveDefinition(c),t),q=sub(p0,chart.frame.origin);
+  const u=(dot(q,chart.frame.x)-chart.min[0])/chart.size[0],v=(dot(q,chart.frame.y)-chart.min[1])/chart.size[1];
+  near(boundaryPoint(d,u,v),p0,1e-8)
+ }
+});

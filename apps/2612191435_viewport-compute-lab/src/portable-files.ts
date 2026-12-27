@@ -1,3 +1,4 @@
+import boundaryDemo from '../portable-project/boundary-demo.ts?raw';
 import publish_pdf from '../portable-project/publish-pdf.ts?raw';
 import publish_set from '../portable-project/publish-set.ts?raw';
 import publish_drawings from '../portable-project/publish-drawings.ts?raw';
@@ -37,31 +38,5 @@ export function newProjectFiles():ProjectFiles{
 }
 
 export function boundaryProjectFiles():ProjectFiles{
- const base=newProjectFiles();
- const imports=starterFiles['project.ts'].split('\n').filter(line=>line.startsWith('import ')).join('\n');
- const script=imports+`
-
-export const A=point(0,0,0);
-export const B=point(2,0,0);
-export const C=point(2,2,0);
-export const D=point(0,2,0);
-export const profile=mixedCurve([A,B,C,D],"closed",[0.3,"smooth",0,0.15]);
-export const shared=mixedCurve([A,B,C],"open",[0,"smooth",0]);
-export const AB=line(A,B);
-export const BC=line(B,C);
-export const CD=line(C,D);
-export const DA=line(D,A);
-export const basePatch=boundaryPatch([AB,BC,CD,DA],[{},{mode:"smooth"},{},{}],0.000001);
-export const E=point(3,0,1.2);
-export const F=point(3,2,1.4);
-export const BE=line(B,E);
-export const EF=line(E,F);
-export const FC=line(F,C);
-export const sidePatch=boundaryPatch([BE,EF,FC,BC],[{},{},{},{mode:"smooth"}],0.000001);
-export const joined=patchNetwork([basePatch,sidePatch]);
-export const display=["A","B","C","D","profile","shared","AB","BC","CD","DA","E","F","BE","EF","FC","joined"];
-export const groups={"Boundary geometry":["A","B","C","D","profile","shared","AB","BC","CD","DA","basePatch","E","F","BE","EF","FC","sidePatch","joined"]};
-export const commands = [...geometryCommands,...boundaryCommands,...extraGeometryCommands,...representationCommands,...transformCommands];
-`;
- return {...base,'project.ts':script};
+ return {...newProjectFiles(),'project.ts':boundaryDemo.replace(/\r\n/g,'\n')};
 }

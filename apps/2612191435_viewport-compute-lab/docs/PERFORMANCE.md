@@ -13,3 +13,16 @@ Actual 6,000 independently addressable quad outputs plus one point, with live co
 Original isolated projection microbenchmark pre-provenance: 16–31 ms for 6,000 quads, 7–11 ms for empty overlay. Current exact same synthetic projection: 51.3 ms cold (provenance indexing now included), below timer resolution warm and empty; actual large fixture cold projection 16.6 ms in the isolated run. Cache hits do not rebuild provenance. Cold performance is not claimed to improve over a different implementation.
 
 Actual physical handle input tested by focus-browser.mjs: 3 live evaluation requests, 96 changed buffers, zero allocations/disposals, aggregate renderer reconciliation 41.8 ms, worker round trips 1,134 ms (parallel test run). Undo restores source/geometry. This leaves geometry evaluation/transfers, scene reconciliation of large selections, and rendering cost as future measured bottlenecks. No FPS guarantee or claim that 6,000 independent meshes is an optimal final renderer.
+
+## Boundary geometry experiment (spec #228)
+
+Example numbers from ZHA, Node benchmark `node test/boundary-benchmark.mjs` (median 25 runs after 5 warmups; metres). Both versions consume the same four straight boundary curves. The spatial interior laws and preview mesh resolution differ, so this is not a fidelity-matched NURBS or total application comparison.
+
+| Case | Patch evaluation 2,401 points | Coons evaluation | Patch cold build | Patch cached build | Coons rebuild |
+|---|---:|---:|---:|---:|---:|
+| Planar | 2.77 ms | 7.93 ms | 0.114 ms | 0.064 ms | 7.02 ms |
+| Spatial | 10.51 ms | 7.59 ms | 3.93 ms | 0.082 ms | 7.36 ms |
+
+Planar preview: two triangles vs 512 Coons quads. Spatial preview: 1,504 triangles vs 512 quads, so costs are not measured at identical preview densities. Runtime definition JSON (not authored source) is 549/417 bytes for the planar/spatial patch and 230 bytes for the Coons definition; the boundary definition includes chart and edge metadata. Spatial boundary deviation ~5e-16 m on the sampled straight-edge case. Finite-line query median 0.029 ms planar, 5.01 ms spatial; residual target 1e-5 m in the sample. No universal speed advantage proven. The regular G1 seam test compares actual finite-difference inward derivatives with <0.05° normal-angle and <1e-8 m positional targets, excluding corner singularities. A separate 99-station measurement found maximum normal-angle deviation 0.00506° for a straight shared seam and 0.00110° for a curved shared seam, with positional deviation below 1.2e-16 m.
+
+In Chromium on ZHA, the integrated 75-value study took 2.44 s from navigation to valid project (includes startup). One actual shared-point drag + commit took 3.00 s including mouse/test waits and 3 evaluation requests (1.65 s cumulative worker wall time). This is a prototype, not yet a consistently 60 fps editing path. G1 group evaluation, tessellation, worker overhead and transfer are optimization targets if the interaction feels slow. Existing renderer metrics count buffer changes, not number of model objects.

@@ -351,7 +351,7 @@ function dragEvaluate(next:Files):Promise<Evaluation>{
   const timeout=window.setTimeout(()=>{finishWorker();w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error('Preview timed out'))},12000);
   w.onmessage=e=>{finishWorker();clearTimeout(timeout);if(e.data.error)reject(Error(e.data.error));else resolve(e.data.result)};
   w.onerror=e=>{finishWorker();clearTimeout(timeout);w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error(e.message))};
-  w.postMessage(Object.fromEntries(Object.entries(next).filter(([name])=>!name.endsWith('.ttf'))));
+  w.postMessage({preview:true,files:Object.fromEntries(Object.entries(next).filter(([name])=>!name.endsWith('.ttf')))});
  });
 }
 function paintDrag(result:Evaluation){
@@ -384,12 +384,24 @@ function onPickReference(name:string){
   name=referenceList(refs);
  }
  preview=undefined;draftError=undefined;
- if(target.edit){pickTarget=undefined;try{if(target.port.kind==='reference'&&(target.path?.length??1)===1){cancelActivity();replaceInput(target.edit,target.index,name);render();return}void commitReference(editArgumentPath(source(),target.edit,target.path??[target.index],name),target.edit)}catch(e){status(String(e),true)}}
- else if(draft){draft.args[target.index]=name;if(!target.port.ordered)nextPick();render();queuePreview()}
+ if(target.edit){pickTarget=undefined;try{if(target.port.kind==='reference'&&(target.path?.length??1)===1){cancelActivity();replaceInput(target.edit,target.index,name);render();return}void commitReference(editRelatedArgument(source(),target.edit,target.path??[target.index],name),target.edit)}catch(e){status(String(e),true)}}
+ else if(draft){updateDraftArg(draft,target.index,name)}
 }
 function donePicking(){if(!draft||!pickTarget?.port.ordered)return;if(!portReady(pickTarget.port,draft.args[pickTarget.index])){status('Pick at least '+(pickTarget.port.minItems??1)+' '+pickTarget.port.label.toLowerCase(),true);return}pickTarget=undefined;nextPick();render();queuePreview()}
-function undoLastListPick(){if(!draft||!pickTarget?.port.ordered)return;const i=pickTarget.index;draft.args[i]=referenceList(listReferences(draft.args[i]).slice(0,-1));preview=undefined;draftError=undefined;render();queuePreview()}
-function updateDraftArg(d:Draft,i:number,value:string){d.args[i]=value;preview=undefined;draftError=undefined;if(!pickTarget?.port.ordered)nextPick();render();queuePreview()}
+function undoLastListPick(){if(!draft||!pickTarget?.port.ordered)return;const i=pickTarget.index;updateDraftArg(draft,i,referenceList(listReferences(draft.args[i]).slice(0,-1)))}
+function alignSettings(before:string,after:string,rules:string,kind:'corner'|'edge'):string{
+ let values:unknown[]=[];try{values=JSON.parse(rules)}catch{}
+ if(!Array.isArray(values))return rules;
+ const old=listReferences(before),used=new Set<number>();return JSON.stringify(listReferences(after).map(ref=>{const index=old.findIndex((x,i)=>x===ref&&!used.has(i));if(index>=0){used.add(index);return values[index]??(kind==='corner'?0:{})}return kind==='corner'?0:{}}))
+}
+function editRelatedArgument(text:string,name:string,path:number[],value:string){
+ const def=definitions(text).get(name),cmd=descriptor(name);
+ if(path.length!==1||path[0]!==0||!def||!cmd)return editArgumentPath(text,name,path,value);
+ let next=editArgumentPath(text,name,path,value);
+ for(const [i,port] of cmd.ports.entries())if(port.perReference&&def.args[i]?.editable)next=editArgument(next,name,i,alignSettings(def.args[0].text,value,def.args[i].text,port.perReference));
+ return next
+}
+function updateDraftArg(d:Draft,i:number,value:string){if(i===0)for(const [j,p] of d.descriptor.ports.entries())if(p.perReference)d.args[j]=alignSettings(d.args[0],value,d.args[j],p.perReference);d.args[i]=value;preview=undefined;draftError=undefined;if(!pickTarget?.port.ordered)nextPick();render();queuePreview()}
 async function commitReference(text:string,name:string){
  const transaction=activity;
  if(text===source()){cancelActivity();render();return}
@@ -506,7 +518,7 @@ function inspectorArgument(name:string,port:Port,arg:Argument,path:number[],disa
  const nested=arg.call&&!arg.ref?model.commands.find(c=>c.name===arg.call!.command):undefined;
  if(nested&&arg.call&&path.length<=3)return <div className="grid min-w-0 gap-2 border-l pl-2"><Label>{port.label}: {nested.label}</Label>{nested.ports.map((p,i)=>arg.call!.args[i]&&<Fragment key={i}>{inspectorArgument(name,p,arg.call!.args[i],[...path,i],disabled)}</Fragment>)}</div>;
  const supported=writableInput(port,arg),editable=!disabled&&supported;
- return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{if(port.kind==='reference'&&path.length===1)replaceInput(name,path[0],s);else void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true);render()}},{editable,related:port.perReference?listReferences(definitions(source()).get(name)?.args[0]?.text??'[]'):undefined,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{path.length===1&&port.kind==='reference'&&arg.ref&&current(arg.ref)?.kind==='curve'&&supported&&supportsCommand('move')&&<Action disabled={disabled} onClick={()=>insertMove(name,path[0],arg.ref!)}>Insert Move · {port.label}</Action>}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
+ return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{if(port.kind==='reference'&&path.length===1)replaceInput(name,path[0],s);else void commit(editRelatedArgument(source(),name,path,s),selection)}catch(e){status(String(e),true);render()}},{editable,related:port.perReference?listReferences(definitions(source()).get(name)?.args[0]?.text??'[]'):undefined,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{path.length===1&&port.kind==='reference'&&arg.ref&&current(arg.ref)?.kind==='curve'&&supported&&supportsCommand('move')&&<Action disabled={disabled} onClick={()=>insertMove(name,path[0],arg.ref!)}>Insert Move · {port.label}</Action>}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
 }
 function previewChange(text:string,label:string,pick:Pick){
  if(activity||busy||!ready||text===source())return;
@@ -984,4 +996,4 @@ window.addEventListener('keydown',e=>{
 });
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
-window.addEventListener('testlab:themechange',theme);theme();setFiles(starterProjectFiles);void evaluate(true);
+window.addEventListener('testlab:themechange',theme);theme();setFiles(new URLSearchParams(location.search).get('demo')==='boundary'?boundaryProjectFiles():starterProjectFiles);cleanProject={...files};void evaluate(true);
