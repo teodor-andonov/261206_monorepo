@@ -724,6 +724,115 @@ export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6)
 }
 
 
+
+type NetworkInput=Curve|NetworkInput[]|{kind:'collection';members:NetworkInput[]};
+type NetEdge={a:number;b:number;curve:Curve};
+// Face discovery is derived from source curves; curved spans connect at their
+// evaluated endpoints, while exact straight spans can be split at intersections.
+export function discoverPatches(input:NetworkInput[],tolerance=1e-6):BoundarySurface[]{
+ if(!Number.isFinite(tolerance)||tolerance<=0||tolerance>.1)throw Error('Choose a positive patch tolerance up to 0.1 m');
+ const curves:Curve[]=[];const flatten=(v:NetworkInput)=>{if(Array.isArray(v))v.forEach(flatten);else if(v?.kind==='collection')v.members.forEach(flatten);else if(v?.kind==='curve')curves.push(v);else throw Error('Patch requires curves or lists of curves')};flatten(input);
+ if(!curves.length||curves.length>256)throw Error('Patch requires 1–256 curves');
+ const spans:{def:CurveDefinition;cuts:number[]}[]=[];
+ const push=(def:CurveDefinition)=>spans.push({def,cuts:[0,1]});
+ for(const c of curves){
+  const d=curveDefinition(c);
+  if(d.type==='polyline'){for(let i=0;i<d.vertices.length-(d.closed?0:1);i++)push({type:'line',start:d.vertices[i],end:d.vertices[(i+1)%d.vertices.length]})}
+  else if(d.type==='pieces'&&d.closed)d.segments.forEach(push);
+  else if(d.type==='arc'&&isClosedCurve(c)){for(let i=0;i<4;i++)push({...d,start:d.start+d.sweep*i/4,sweep:d.sweep/4})}
+  else push(d);
+ }
+ if(spans.length>512)throw Error('Patch network exceeds 512 spans; select a smaller region');
+ const cut=(s:typeof spans[number],p:V)=>{if(s.def.type!=='line')return;const a=s.def.start,u=sub(s.def.end,a),t=dot(sub(p,a),u)/dot(u,u);if(t>0&&t<1&&length(sub(p,add(a,mul(u,t))))<=tolerance)s.cuts.push(t)};
+ for(let i=0;i<spans.length;i++)for(let j=i+1;j<spans.length;j++){
+  const a=spans[i],b=spans[j];
+  for(const t of [0,1]){cut(a,evaluateCurve(b.def,t));cut(b,evaluateCurve(a.def,t))}
+  if(a.def.type!=='line'||b.def.type!=='line')continue;
+  const u=sub(a.def.end,a.def.start),v=sub(b.def.end,b.def.start),w=sub(b.def.start,a.def.start),n=cross(u,v),den=dot(n,n);
+  if(den<=dot(u,u)*dot(v,v)*1e-14)continue;
+  const x=dot(cross(w,v),n)/den,y=dot(cross(w,u),n)/den;
+  if(x>=0&&x<=1&&y>=0&&y<=1){const p=add(a.def.start,mul(u,x)),q=add(b.def.start,mul(v,y));if(length(sub(p,q))<=tolerance){cut(a,p);cut(b,q)}}
+ }
+ const nodes:V[]=[],edges:NetEdge[]=[];
+ const node=(p:V)=>{const i=nodes.findIndex(q=>length(sub(q,p))<=tolerance);return i>=0?i:nodes.push(p)-1};
+ for(const span of spans){
+  const d=span.def,ts=[...span.cuts].sort((a,b)=>a-b).filter((t,i,all)=>!i||length(sub(evaluateCurve(d,t),evaluateCurve(d,all[i-1])))>tolerance);
+  for(let i=1;i<ts.length;i++){
+   const def:CurveDefinition=d.type==='line'?{type:'line',start:evaluateCurve(d,ts[i-1]),end:evaluateCurve(d,ts[i])}:d;
+   const a=node(evaluateCurve(def,0)),b=node(evaluateCurve(def,1));if(a===b)throw Error('Closed curve span needs distinct endpoints');
+   if(edges.some(e=>((e.a===a&&e.b===b)||(e.a===b&&e.b===a))&&[.25,.5,.75].every(t=>length(sub(sample(e.curve,e.a===a?t:1-t),evaluateCurve(def,t)))<=tolerance)))continue;
+   edges.push({a,b,curve:definedCurve(def,'network boundary')})
+  }
+ }
+ if(edges.length>1024)throw Error('Too many network intersections; select a smaller region');
+ const adj=nodes.map(()=>[] as number[]);edges.forEach((e,i)=>{adj[e.a].push(i);adj[e.b].push(i)});
+ const other=(i:number,v:number)=>edges[i].a===v?edges[i].b:edges[i].a;
+ const active=new Set(edges.map((_,i)=>i)),degree=adj.map(a=>a.length),queue=degree.flatMap((d,i)=>d<2?[i]:[]);
+ while(queue.length){const v=queue.pop()!;for(const i of adj[v])if(active.delete(i)){const w=other(i,v);if(--degree[w]===1)queue.push(w)}}
+ const faces:number[][]=[],faceKeys=new Set<string>();
+ const addFace=(ids:number[])=>{if(ids.length<3||ids.length>32)return;const key=[...ids].sort((a,b)=>a-b).join(',');if(!faceKeys.has(key)){faceKeys.add(key);faces.push(ids)}};
+ const remaining=new Set(active);
+ while(remaining.size){
+  const first=remaining.values().next().value!,component:number[]=[],stack=[first];
+  remaining.delete(first);
+  while(stack.length){const i=stack.pop()!,e=edges[i];component.push(i);for(const v of [e.a,e.b])for(const j of adj[v])if(remaining.delete(j))stack.push(j)}
+  const all=component.flatMap(i=>curveControls(curveDefinition(edges[i].curve))),origin=all[0],ref=all.find(p=>length(sub(p,origin))>tolerance);
+  if(!ref)continue;const x=unit(sub(ref,origin)),third=all.find(p=>length(cross(x,sub(p,origin)))>tolerance);
+  if(!third)continue;const f=frame(origin,x,sub(third,origin));
+  const planar=all.every(p=>Math.abs(dot(sub(p,origin),f.z))<=tolerance);
+  if(planar){
+   const angle=(i:number,v:number)=>{const e=edges[i],d=sub(sample(e.curve,e.a===v?.0001:.9999),nodes[v]);return Math.atan2(dot(d,f.y),dot(d,f.x))};
+   const sorted=adj.map((list,v)=>list.filter(i=>active.has(i)).sort((a,b)=>angle(a,v)-angle(b,v)));
+   const visited=new Set<string>();
+   for(const i of component)for(const from of [edges[i].a,edges[i].b]){
+    if(visited.has(i+':'+from))continue;
+    let ei=i,v=from,area=0;const cycle:number[]=[],seen=new Set<number>();
+    for(let limit=0;limit<=component.length*2;limit++){
+     const key=ei+':'+v;if(visited.has(key))break;visited.add(key);cycle.push(ei);seen.add(v);
+     const e=edges[ei],forward=e.a===v,parameters=edgeSampleParameters(curveDefinition(e.curve),Math.max(tolerance,.0005),4);
+     const path=(forward?parameters:parameters.slice().reverse()).map(t=>sub(sample(e.curve,t),origin));
+     for(let k=1;k<path.length;k++)area+=dot(path[k-1],f.x)*dot(path[k],f.y)-dot(path[k],f.x)*dot(path[k-1],f.y);
+     v=other(ei,v);const list=sorted[v],index=list.indexOf(ei);ei=list[(index+list.length-1)%list.length];
+     if(ei===i&&v===from){if(area>tolerance*tolerance&&seen.size===cycle.length)addFace(cycle);break}
+    }
+   }
+  }else{
+   const allowed=new Set(component);
+   for(const i of component){
+    const {a,b}=edges[i],dist=new Map<number,number>([[b,0]]),q=[b];
+    for(let k=0;k<q.length;k++){const v=q[k];if(dist.get(v)!>=31)continue;for(const j of adj[v])if(j!==i&&allowed.has(j)){const w=other(j,v);if(!dist.has(w)){dist.set(w,dist.get(v)!+1);q.push(w)}}}
+    if(!dist.has(a))continue;
+    let count=0;
+    const trace=(v:number,path:number[])=>{if(count>128)throw Error('Ambiguous spatial network; select a smaller boundary set');if(v===b){count++;addFace([i,...path]);return}
+     for(const j of adj[v])if(j!==i&&allowed.has(j)){const w=other(j,v);if(dist.get(w)===dist.get(v)!-1)trace(w,[...path,j])}
+    };trace(a,[]);
+   }
+  }
+ }
+ if(!faces.length)throw Error('No closed regions found; connect endpoints or select a complete boundary');
+ const incidence=new Map<number,number>();for(const face of faces)for(const i of face)incidence.set(i,(incidence.get(i)??0)+1);
+ if([...incidence.values()].some(n=>n>2))throw Error('Ambiguous spatial faces; select only the curves bounding the intended patch');
+ if(edges.some((_,i)=>!incidence.has(i)))throw Error('Some selected curves do not bound a region. Connect their evaluated endpoints or select only the intended boundaries.');
+ const patches=faces.map(ids=>boundaryPatch(ids.map(i=>edges[i].curve),[],tolerance));
+ // Disconnected nested outlines would require a hole/trim, not two overlapping disks.
+ for(const [i,a] of patches.entries())for(const b of patches.slice(i+1)){
+  const nested=(outer:BoundarySurface,inner:BoundarySurface)=>{
+   const chart=outer.definition.planar;if(!chart||!inner.definition.planar)return false;
+   const {frame:f,min,size,outline}=chart;
+   return inner.definition.edges.map(e=>evaluateCurve(e,0)).every(p=>{
+    const q=sub(p,f.origin);if(Math.abs(dot(q,f.z))>tolerance)return false;
+    const uv:DomainPoint=[(dot(q,f.x)-min[0])/size[0],(dot(q,f.y)-min[1])/size[1]],eps=tolerance/Math.min(...size);
+    return insideOutline(outline,uv,eps)&&outline.every((a,j)=>{
+     const b=outline[(j+1)%outline.length],e=dsub(b,a),p=dsub(uv,a),t=Math.max(0,Math.min(1,ddot(p,e)/ddot(e,e)));
+     return Math.hypot(p[0]-e[0]*t,p[1]-e[1]*t)>eps
+    })
+   })
+  };
+  if(nested(a,b)||nested(b,a))throw Error('Nested closed regions need a hole or trim; select one outline at a time');
+ }
+ return patches;
+}
+
 export function patchNetwork(patches:BoundarySurface[]):BoundarySurface[]{
  if(!Array.isArray(patches)||patches.length<2||patches.some(p=>p.definition?.type!=='boundary'||!p.sourceCurves))throw Error('Select at least two directly authored boundary patches');
  const refs=new Map<Curve,{patch:number;edge:number}[]>();

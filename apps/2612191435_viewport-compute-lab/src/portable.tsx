@@ -12,7 +12,7 @@ import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDis
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
 import {renderPage,AddressedTable} from './ui/page-view';
 import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem,type HandleMode} from '../portable-project/core.ts';
-import type {Gizmo} from './viewport.ts';
+import type {Gizmo,CornerControl} from './viewport.ts';
 import {EditorState,StateEffect,StateField} from '@codemirror/state';
 import {EditorView,lineNumbers,highlightActiveLine,Decoration,keymap,type DecorationSet} from '@codemirror/view';
 import {javascript} from '@codemirror/lang-javascript';
@@ -318,6 +318,33 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
   return {...h,detail:h.label+' · '+h.target+(h.mode==='vector'?' · direction':' · m')+(uses.length?' · known uses: '+uses.join(', '):'')}
  })
 }
+
+function cornerControls():CornerControl[]{
+ if(!ready||busy||activity||multi.length||selection.member)return [];
+ const name=selection.name,def=definitions(source()).get(name);
+ if(def?.command!=='mixedCurve'||!def.args[2]?.editable||!Array.isArray(def.args[2].literal))return [];
+ const refs=listReferences(def.args[0].text),closed=def.args[1]?.literal==='closed',values=def.args[2].literal as (number|'smooth')[];
+ const points=refs.map(r=>current(r) as Point|undefined);
+ return points.flatMap((p,i)=>{
+  if(!p?.p||!closed&&(i===0||i===refs.length-1))return [];
+  const prev=points[(i+refs.length-1)%refs.length]?.p,next=points[(i+1)%refs.length]?.p;
+  if(!prev||!next)return [];
+  const size=Math.min(length(sub(p.p,prev)),length(sub(p.p,next))),radiusDefault=Math.max(.0001,size*.2),value=values[i]??0;
+  const mode=value==='smooth'?'smooth':value>0?'radius':'sharp',radius=typeof value==='number'&&value>0?value:radiusDefault;
+  const rewrite=(v:number|'smooth')=>editArgument(source(),name,2,JSON.stringify(refs.map((_,k)=>k===i?v:values[k]??0)));
+  const action:CornerControl['action']=(phase,v)=>{
+   if(phase==='tap'){void commit(rewrite(mode==='sharp'?'smooth':mode==='smooth'?radiusDefault:0),{name});return}
+   if(phase==='start'){dragRevision=sourceRevision;dragGeneration++;dragPending=undefined;dragPlan={target:name,label:'Corner radius',detail:'Corner '+(i+1)+' radius',mode:'length',position:p.p,rewrite:()=>source()};return}
+   if(phase==='cancel'){dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;render();return}
+   if(!dragPlan||dragRevision!==sourceRevision)return;
+   const text=rewrite(Number(v.toFixed(4)));
+   if(phase==='preview'){dragPending={text,session:dragGeneration};void pumpDrag()}
+   else{dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;void commit(text,{name})}
+  };
+  return [{index:i,position:p.p,mode,radius,step:Math.max(.00001,size/200),action}]
+ })
+}
+
 function dependencyPlan(target:Pick){
  const text=ready?source():lastRun['project.ts'] as string;
  const id=pickKey(target);if(focusCached?.model===model&&focusCached.source===text&&focusCached.name===id)return focusCached.plan;
@@ -472,7 +499,7 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  }else if(port.perReference==='corner'){
   let values:(number|'smooth')[]=[];try{values=JSON.parse(value)}catch{}
   const refs=opts.related??[],emit=(i:number,next:number|'smooth')=>update(JSON.stringify(refs.map((_,j)=>j===i?next:values[j]??0)));
-  body=<>{refs.map((ref,i)=><div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1 items-center text-xs"><code>{ref}</code><NativeSelect aria-label={'Corner '+(i+1)} disabled={disabled} value={values[i]==='smooth'?'smooth':'radius'} onChange={e=>emit(i,e.target.value==='smooth'?'smooth':0)}><NativeSelectOption value="radius">Radius / sharp</NativeSelectOption><NativeSelectOption value="smooth">Smooth</NativeSelectOption></NativeSelect>{values[i]!=='smooth'&&<><span>Radius (m)</span><Field aria-label={'Radius '+(i+1)} type="number" min="0" step="any" value={String(values[i]??0)} disabled={disabled} commit={v=>emit(i,Number(v))}/></>}</div>)}</>;
+  body=<>{refs.map((ref,i)=><div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1 items-center text-xs"><code>{ref}</code><NativeSelect aria-label={'Corner '+(i+1)} disabled={disabled} value={values[i]==='smooth'?'smooth':Number(values[i])>0?'radius':'sharp'} onChange={e=>emit(i,e.target.value==='smooth'?'smooth':e.target.value==='radius'?.1:0)}><NativeSelectOption value="sharp">Sharp / straight</NativeSelectOption><NativeSelectOption value="radius">Radius</NativeSelectOption><NativeSelectOption value="smooth">Smooth</NativeSelectOption></NativeSelect>{typeof values[i]==='number'&&Number(values[i])>0&&<><span>Radius (m)</span><Field aria-label={'Radius '+(i+1)} type="number" min="0" step="any" value={String(values[i]??0)} disabled={disabled} commit={v=>emit(i,Number(v))}/></>}</div>)}</>;
  }else if(port.options){
   let selected=value;try{selected=JSON.parse(value)}catch{}
   body=<NativeSelect className="w-full" aria-label={label} value={selected} disabled={disabled} onChange={e=>update(JSON.stringify(e.target.value))}>{port.options.map(o=><NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}</NativeSelect>;
@@ -526,17 +553,6 @@ function previewChange(text:string,label:string,pick:Pick){
  draft={change:{text,label,pick},descriptor:{...descriptor(pick.name)!,ports:[]},name:pick.name,args:[],pending:{}};
  render();queuePreview()
 }
-function selectedEdgeControl(member:Member|undefined){
- const index=member?.properties?.boundaryEdgeIndex;if(typeof index!=='number')return;
- let owner=selection.name;const defs=definitions(source()),currentDef=defs.get(owner);
- if(currentDef?.command==='patchNetwork'){
-  const first=keyPath(selection.member??'')[0],ref=listReferences(currentDef.args[0]?.text??'[]')[Number(first)];
-  if(!ref||!defs.has(ref))return;owner=ref
- }
- const def=defs.get(owner);if(def?.command!=='boundaryPatch')return;
- const arg=def.args[1];if(!arg?.editable||!Array.isArray(arg.literal))return;
- return {owner,index,rules:arg.literal as {direction?:string;mode?:string}[],count:listReferences(def.args[0].text).length};
-}
 function inspectorContent(){
  if(draft?.change)return <div id="command-form" className="grid gap-2">
   <code className="break-all text-xs">{refForPick(draft.change.pick)}</code>
@@ -544,7 +560,7 @@ function inspectorContent(){
   {draftError&&<p role="alert">{draftError}</p>}
   <Action disabled={!preview||busy} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action>
  </div>;
- if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/>{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!!d.insert&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/>{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}{d.descriptor.name==='discoverPatches'&&preview&&<span className="text-xs text-muted-foreground">{preview.values[d.name]?.members?.length??0} patches found</span>}<Action variant="default" disabled={busy||!!draftError||(!!d.insert||d.descriptor.name==='discoverPatches')&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
@@ -594,7 +610,6 @@ function inspectorContent(){
 
  {handles().map((h,i)=><Action key={i} title={h.detail} aria-description={h.detail} onFocus={()=>status(h.detail??h.label)} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);if(movePoint)previewHidden(selection);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}
 
- {(()=>{const edge=selectedEdgeControl(member);return edge?<div className="grid gap-1"><Label>Selected edge continuity</Label><NativeSelect aria-label="Selected edge continuity" disabled={disabled} value={edge.rules[edge.index]?.mode??'crease'} onChange={e=>{const rules=Array.from({length:edge.count},(_,i)=>i===edge.index?{...edge.rules[i],mode:e.target.value}:edge.rules[i]??{});void commit(editArgument(source(),edge.owner,1,JSON.stringify(rules)),selection)}}><NativeSelectOption value="crease">Crease (G0)</NativeSelectOption><NativeSelectOption value="smooth">Smooth (G1)</NativeSelectOption></NativeSelect><Action onClick={()=>followInput(edge.owner)}>Inspect patch inputs</Action></div>:null})()}
  {member?.source&&<p className="text-sm text-muted-foreground">Source member: {member.source}</p>}
 
  {Object.entries(properties).filter(([k,val])=>!(v.kind==='table'&&!member&&(k==='rows'||k==='rowAddresses'))).map(([k,val])=><div key={k} className="flex flex-wrap gap-1 break-all text-xs"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
@@ -755,7 +770,7 @@ function render(){
  draw=explorationMarks(draw);
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
  renderExplorer();renderInspector();syncSourceMarker();renderGraphPanel();renderCommands();
- if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,!activity&&ready?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else viewport.setPointPlacement()
+ if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,!activity&&ready?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setCornerControls(cornerControls());viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else{viewport.setPointPlacement();viewport.setCornerControls([])}
  reportFocusMarks(draw);
  $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':trail.length?'Inputs shown · Esc goes back':revealed.size?'Temporary preview · clear selection to hide':'Click result · Alt for overlap · Tab to show inputs';
  const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}<Action onClick={cancel}>Cancel</Action></>);
@@ -791,7 +806,7 @@ function draftSource(){
  return d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change||draft.insert){
+async function applyDraft(){if(!draft||busy||draftError||draft.descriptor.name==='discoverPatches'&&!preview||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change||draft.insert){
   if(!preview)return;
   const d=draft,pick=d.change?.pick??{name:d.insert!.consumer};
   await commit(draftSource(),pick,()=>{if(draft!==d)return false;finishActivity();return true});return

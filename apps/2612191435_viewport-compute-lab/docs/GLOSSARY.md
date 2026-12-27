@@ -27,6 +27,4 @@ Use normal TypeScript terminology for arrays, records, indices and keys, and ord
 
 **Boundary patch**: A surface determined by an oriented closed loop of evaluated curves. Its parameter chart can be polygonal; preview triangles are not source.
 
-**Edge continuity**: Per-patch edge request; G0 shares position, G1 matches tangent planes on regular shared seams. Neither implies curvature matching (G2).
-
-**Patch group**: Explicit jointly evaluated set of boundary patches, which can coordinate compatible G1 requests on shared curve references.
+**Curve network**: Selected curves or nested lists, with bounded regions determined from evaluated endpoints and straight intersections. Spatial discovery is a shortest-cycle heuristic. Adjacent patches share their boundary geometry (G0); no G1 control is exposed.

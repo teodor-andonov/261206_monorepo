@@ -4,6 +4,10 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
 import {selectionBlue,editableOrange,interactionAppearance} from './focus-colors.ts';
 import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
+
+ type CornerMode='sharp'|'smooth'|'radius';
+ export type CornerControl={index:number;position:V;mode:CornerMode;radius:number;step:number;action:(phase:'tap'|'start'|'preview'|'end'|'cancel',value:number)=>void};
+
 export type Gizmo={detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 import {type Pick,pickContains} from '../portable-project/occurrence.ts';
 export {type Pick,pickContains,picksOverlap} from '../portable-project/occurrence.ts';
@@ -24,6 +28,33 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
  const snapMarker=document.createElement('div');snapMarker.className='snap-marker';snapMarker.hidden=true;host.append(snapMarker);
  const preselection=document.createElement('div');preselection.className='snap-marker';preselection.hidden=true;host.append(preselection);
  const handleReadout=document.createElement('div');handleReadout.className='handle-readout';handleReadout.hidden=true;host.append(handleReadout);
+
+  const cornerLayer=document.createElement('div');cornerLayer.className='corner-controls';host.append(cornerLayer);
+  let cornerData:{point:V;button:HTMLButtonElement}[]=[];
+  let cornerGesture:{id:number;start:number;value:number;moving:boolean;control:CornerControl;button:HTMLButtonElement}|undefined;
+  const caption=(c:CornerControl,value=c.radius)=>c.mode==='sharp'?'Sharp':c.mode==='smooth'?'Smooth':'R '+Number(value.toFixed(3))+' m';
+  function setCornerControls(items:CornerControl[]){
+   if(cornerGesture)return;
+   cornerLayer.replaceChildren();cornerData=[];
+   for(const c of items){
+    const button=document.createElement('button');button.type='button';button.className='corner-control';button.dataset.mode=c.mode;button.dataset.corner=String(c.index);
+    button.textContent=caption(c);button.setAttribute('aria-label','Curve corner '+(c.index+1)+': '+caption(c));button.title='Tap to cycle Sharp, Smooth, Radius. Drag Radius left/right.';
+    button.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.stopPropagation();button.setPointerCapture(e.pointerId);cornerGesture={id:e.pointerId,start:e.clientX,value:c.radius,moving:false,control:c,button}});
+    button.addEventListener('pointermove',e=>{const g=cornerGesture;if(!g||g.id!==e.pointerId||c.mode!=='radius')return;
+     const dx=e.clientX-g.start;if(!g.moving&&Math.abs(dx)<4)return;
+     if(!g.moving){g.moving=true;c.action('start',c.radius)}
+     g.value=Math.max(.0001,c.radius+dx*c.step);button.textContent=caption(c,g.value);c.action('preview',g.value)
+    });
+    button.addEventListener('pointerup',e=>{const g=cornerGesture;if(!g||g.id!==e.pointerId)return;e.stopPropagation();cornerGesture=undefined;
+     if(g.moving)c.action('end',g.value);else c.action('tap',c.radius)
+    });
+    button.addEventListener('pointercancel',()=>{const g=cornerGesture;if(!g)return;cornerGesture=undefined;if(g.moving)c.action('cancel',c.radius)});
+    button.addEventListener('click',e=>{e.stopPropagation();if(e.detail===0&&!e.pointerType)c.action('tap',c.radius)});
+    cornerLayer.append(button);cornerData.push({point:c.position,button})
+   }
+   dirty=true;
+  }
+
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
   camera.up.set(0,0,1);
   const orbit=new OrbitControls(camera,renderer.domElement);
@@ -76,6 +107,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   control.addEventListener('objectChange',()=>{if(isDragging)report('preview');});
   control.addEventListener('mouseUp',()=>{if(isDragging){isDragging=false;swallowUntil=performance.now()+160;report('end');}});
   function cancel(){
+    if(cornerGesture){const g=cornerGesture;cornerGesture=undefined;if(g.button.hasPointerCapture(g.id))g.button.releasePointerCapture(g.id);if(g.moving)g.control.action('cancel',g.control.radius);return}
     if(!isDragging)return;
     control.reset(); isDragging=false; control.dragging=false; control.axis=null;orbit.enabled=true;
     swallowUntil=performance.now()+160; report('cancel');
@@ -288,6 +320,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   });size.observe(host);
   renderer.setAnimationLoop(()=>{
     const changed=orbit.update();if(!dirty&&!changed)return;dirty=false;renderer.render(scene,camera);host.dataset.cameraDirection=camera.position.clone().sub(orbit.target).normalize().toArray().join(',');host.dataset.cameraPosition=camera.position.toArray().join(',');
+    for(const a of cornerData){const p=screen(a.point);a.button.hidden=!p||p[0]<0||p[0]>host.clientWidth||p[1]<0||p[1]>host.clientHeight;if(p)a.button.style.transform='translate('+p[0]+'px,'+p[1]+'px) translate(7px, 7px)'}
     for(const a of labelData){const p=a.point.clone().project(camera);
       a.element.hidden=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||a.nearOnly&&camera.position.distanceTo(orbit.target)>22;
       if(!a.element.hidden)a.element.style.transform='translate('+
@@ -295,7 +328,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     }
   });
   theme();
-  return {drawPrimitives,setPointPlacement,setCamera,useGizmo,theme,cancel,
+  return {drawPrimitives,setCornerControls,setPointPlacement,setCamera,useGizmo,theme,cancel,
     cameraSnapshot(){return {position:camera.position.toArray(),target:orbit.target.toArray(),zoom:camera.zoom,fitWide,gridScale:grid.scale.x}},
     restoreCamera(snapshot:{position:V;target:V;zoom:number;fitWide:boolean;gridScale:number}){camera.position.fromArray(snapshot.position);orbit.target.fromArray(snapshot.target);camera.zoom=snapshot.zoom;fitWide=snapshot.fitWide;grid.scale.setScalar(snapshot.gridScale);if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);orbit.update();dirty=true},
     frameAll(picks:Pick[]=[]){

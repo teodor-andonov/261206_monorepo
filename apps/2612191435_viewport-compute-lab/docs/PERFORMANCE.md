@@ -16,7 +16,7 @@ Actual physical handle input tested by focus-browser.mjs: 3 live evaluation requ
 
 ## Boundary geometry experiment (spec #228)
 
-Example numbers from ZHA, Node benchmark `node test/boundary-benchmark.mjs` (median 25 runs after 5 warmups; metres). Both versions consume the same four straight boundary curves. The spatial interior laws and preview mesh resolution differ, so this is not a fidelity-matched NURBS or total application comparison.
+Historical v0.16 numbers (before curve-only discovery removed G1 authoring) from ZHA, Node benchmark `node test/boundary-benchmark.mjs` (median 25 runs after 5 warmups; metres). Both versions consume the same four straight boundary curves. The spatial interior laws and preview mesh resolution differ, so this is not a fidelity-matched NURBS or total application comparison.
 
 | Case | Patch evaluation 2,401 points | Coons evaluation | Patch cold build | Patch cached build | Coons rebuild |
 |---|---:|---:|---:|---:|---:|

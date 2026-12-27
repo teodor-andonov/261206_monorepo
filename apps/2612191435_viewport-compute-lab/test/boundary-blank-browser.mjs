@@ -11,9 +11,9 @@ try{
  for(const [a,b] of [[1,2],[2,3],[3,1]]){
   await row('point'+a).click();await row('point'+b).click({modifiers:['Control']});await click('Mixed corner curve');await apply()
  }
- await row('mixedCurve1').click();await row('mixedCurve2').click({modifiers:['Control']});await row('mixedCurve3').click({modifiers:['Control']});await click('Boundary patch');await apply();
- await row('boundaryPatch1').click();assert(await page.getByText('bounded plane',{exact:true}).count()||await page.getByText('planar polygon',{exact:true}).count());
- assert.match(await page.locator('.cm-content').textContent(),/boundaryPatch\(\[mixedCurve1, mixedCurve2, mixedCurve3\]/);
+ await row('mixedCurve1').click();await row('mixedCurve2').click({modifiers:['Control']});await row('mixedCurve3').click({modifiers:['Control']});await click('Patch');await apply();
+ await row('discoverPatches1').click();await (await import('./output-tree-helpers.mjs')).chooseOutput(page,'0');assert(await page.getByText('bounded plane',{exact:true}).count()||await page.getByText('planar polygon',{exact:true}).count());
+ assert.match(await page.locator('.cm-content').textContent(),/discoverPatches\(\[mixedCurve1, mixedCurve2, mixedCurve3\]/);
  console.log('Blank project: three authored points, three typed mixed curves and triangular patch');
 }finally{await browser.close()}
 

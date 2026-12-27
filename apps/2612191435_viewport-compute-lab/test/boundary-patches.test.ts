@@ -100,3 +100,25 @@ test('bounded planar curved outline accepts evaluated edge points, not its coars
   near(boundaryPoint(d,u,v),p0,1e-8)
  }
 });
+
+import {discoverPatches} from '../portable-project/core.ts';
+test('unordered nested network, straight crossings and a cube discover actual bounded faces',()=>{
+ const square=loop([[0,0,0],[2,0,0],[2,2,0],[0,2,0]]);
+ const a=line(p([1,0,0]),p([1,2,0])),b=line(p([0,1,0]),p([2,1,0]));
+ const faces=discoverPatches([[square[2],a],square[0],square[3],b,square[1]]);
+ assert.equal(faces.length,4);for(const f of faces)assert.equal(f.geometry!.length,2);
+ const pts=Array.from({length:8},(_,i)=>point(i&1,(i>>1)&1,(i>>2)&1));
+ const edges=pts.flatMap((pt,i)=>[1,2,4].filter(bit=>!(i&bit)).map(bit=>line(pt,pts[i|bit])));
+ assert.equal(discoverPatches(edges.reverse()).length,6);
+ const pent=loop([[0,0,0],[2,0,.2],[3,1,1],[1.5,2,0],[0,1,.4]]);assert.equal(discoverPatches([pent[3],pent[1],pent[4],pent[0],pent[2]]).length,1);
+ assert.equal(discoverPatches([mixedCurve([p([0,0,0]),p([2,0,0]),p([2,2,0]),p([0,2,0])],'closed',[.2,'smooth',0,.3])]).length,1);
+ assert.throws(()=>discoverPatches([a,b]),/No closed regions/);
+});
+
+test('reject unresolved curve networks and nested planar holes rather than silently omit spans',()=>{
+ const outer=loop([[0,0,0],[4,0,0],[4,4,0],[0,4,0]]);
+ const inset=loop([[1,1,0],[3,1,0],[3,3,0],[1,3,0]]);
+ assert.throws(()=>discoverPatches([...outer,...inset]),/Nested closed regions/);
+ assert.throws(()=>discoverPatches([...outer,line(p([1,1,0]),p([2,2,0]))]),/Some selected curves/);
+ assert.equal(discoverPatches([...outer,...loop([[5,0,0],[6,0,0],[6,1,0],[5,1,0]])]).length,2);
+});
