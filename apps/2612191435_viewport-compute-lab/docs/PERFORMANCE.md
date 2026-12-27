@@ -30,3 +30,15 @@ In Chromium on ZHA, the integrated 75-value study took 2.44 s from navigation to
 ### Quadratic boundary correction (v0.20, #237)
 
 The six-coefficient spatial fit is cached per definition; boundary residuals are evaluated on demand, with no extra authored geometry. On the same 2,401-point four-straight-edge fixture, the updated evaluator measured 15.86 ms spatial / 1.60 ms planar; corresponding Coons evaluations were 12.05 / 8.01 ms. Cold patch rebuilds 4.96 / 0.23 ms and cached rebuilds 0.35 / 0.14 ms (concurrent ZHA tests, not isolated performance measurements). Spatial boundary error remained below 5e-16 m. Spatial preview had 352 triangles vs 512 Coons quads; no matched interior fidelity comparison. The canopy's four centres rise 0.42-0.43 m relative to the former corner-mean law, with no reversed projected triangles in those four patches. Analytic quadratic surfaces on 3/4/5/8-sided domains reproduce positions within 1e-7 m. Nonplanar concave loops can have projected folds; report this diagnostic, not a validity guarantee. Studio reflections are renderer-only and are not part of source geometry performance.
+
+### Side-by-side patch methods (v0.21, #238)
+
+The same nonplanar canopy face and oriented input curves, one derived mesh each, six retained runs after two warmups on ZHA Node. The methods have different interiors and mesh density, not matched shape/tolerance guarantees:
+
+| Method | Cold build | Cached build | 2,401 interior queries | Preview triangles |
+|---|---:|---:|---:|---:|
+| Quadratic | 17.29 ms | 2.44 ms | 13.64 ms | 1,288 |
+| Generalized Coons (quad optimized) | 24.71 ms | 2.66 ms | 19.73 ms | 2,632 |
+| Thin-plate minimum bending | 43.39 ms | 2.35 ms | 31.76 ms | 1,288 |
+
+A cached build includes rechecking inputs and output metadata. All methods use exact mathematical boundaries; the thin-plate calculation solves the sampled constraints once per definition, then evaluates its radial basis and exact boundary residual. No native CAD parity or universal runtime advantage is claimed.

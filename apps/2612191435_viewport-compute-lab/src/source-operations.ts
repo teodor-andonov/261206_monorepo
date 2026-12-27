@@ -20,7 +20,7 @@ export function acceptsPort(value:Value|Member|undefined,port:Port):boolean{
 // never reorder an opaque expression or any unrelated statement.
 export function editPatchSource(source:string,model:Evaluation,name:string,args:string[]):string{
  const defs=definitions(source),target=defs.get(name),command=model.commands.find(c=>c.name===target?.command);
- if(!target||command?.name!=='discoverPatches'||args.length!==command.ports.length)throw Error('Choose an authored Patch call');
+ if(!target||command?.name!=='discoverPatches'||args.length>command.ports.length||args.length<2)throw Error('Choose an authored Patch call');
  const index=dataReferences(model.values),graph=new Map(computeGraph(source,model).map(n=>[n.name,n]));
  const roots=listReferences(args[0]).map(ref=>{
   const found=index.resolve(ref);

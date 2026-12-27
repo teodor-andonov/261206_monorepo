@@ -518,11 +518,12 @@ export function page(title:string,items:PageItem[],size:SheetSize=pageSize):Valu
 
 export type EdgeRule={direction?:'auto'|'forward'|'reverse';mode?:'crease'|'smooth'};
 type DomainPoint=[number,number];
+export type PatchMethod='quadratic'|'coons'|'minimum-bending';
 export type BoundaryDefinition={
  readonly type:'boundary';readonly edges:readonly CurveDefinition[];readonly domain:readonly DomainPoint[];
  readonly center:V;readonly planar?:{frame:Frame;min:DomainPoint;size:DomainPoint;outline:DomainPoint[]};
  readonly modes:readonly ('crease'|'smooth')[];readonly ribbons?:readonly (SharedRibbon|null)[];
- readonly tolerance:number;
+ readonly tolerance:number;readonly method?:PatchMethod;
 };
 type SharedRibbon={otherCenter:V};
 export type BoundarySurface=Surface&{definition:BoundaryDefinition;sourceCurves:Curve[];edgeRules:EdgeRule[];directions:boolean[]};
@@ -646,17 +647,95 @@ function fitPoint(def:BoundaryDefinition,fit:V[],q:DomainPoint):V{
 // Blend residuals (exact curve minus fitted curve), rather than blending
 // absolute positions towards an arbitrary center. Adjacent side distances
 // provide a smooth interior edge parameter; it becomes exact on the edge.
-function correctedQuadratic(def:BoundaryDefinition,q:DomainPoint,charts:ReturnType<typeof edgeChart>[]):V{
- const fit=boundaryQuadratic(def),count=charts.length;
+function correctedFit(def:BoundaryDefinition,q:DomainPoint,charts:ReturnType<typeof edgeChart>[],fit:(q:DomainPoint)=>V):V{
+ const count=charts.length;
  let sum:V=[0,0,0],weight=0;
  for(let i=0;i<count;i++){
   const prev=charts[(i+count-1)%count].d,next=charts[(i+1)%count].d;
   const t=Math.max(0,Math.min(1,prev/(prev+next||1))),a=def.domain[i],b=def.domain[(i+1)%count];
   const on:DomainPoint=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-  const w=1/(charts[i].d*charts[i].d),residual=sub(evaluateCurve(def.edges[i],t),fitPoint(def,fit,on));
+  const w=1/(charts[i].d*charts[i].d),residual=sub(evaluateCurve(def.edges[i],t),fit(on));
   sum=add(sum,mul(residual,w));weight+=w
  }
- return add(fitPoint(def,fit,q),mul(sum,1/weight))
+ return add(fit(q),mul(sum,1/weight))
+}
+// Salvi (2020), "A multi-sided generalization of the C0 Coons patch":
+// https://3dgeo.iit.bme.hu/papers/multisided/c0coons.pdf
+// Wachspress vertex coordinates on a regular convex polygon. A local
+// Coons ribbon spans each side and its two adjacent sides; far side
+// is a Hermite connector (the actual opposite curve for four sides).
+const coonsOpposites=new WeakMap<BoundaryDefinition,CurveDefinition[]>();
+function oppositeCurves(def:BoundaryDefinition):CurveDefinition[]{
+ const previous=coonsOpposites.get(def);if(previous)return previous;
+ const n=def.edges.length,edge=(i:number)=>def.edges[(i+n)%n],tangent=(c:CurveDefinition,t:number)=>curveDerivative(c,t)??mul(sub(evaluateCurve(c,t===0?1e-6:1),evaluateCurve(c,t===0?0:1-1e-6)),1e6);
+ const result=def.edges.map((_,i):CurveDefinition=>{
+  if(n===4)return edge(i+2);
+  const p=evaluateCurve(edge(i+1),1),q=evaluateCurve(edge(i-1),0);
+  if(n===3)return {type:'line',start:p,end:q};
+  return {type:'bezier',controls:[p,add(p,mul(tangent(edge(i+2),0),1/3)),sub(q,mul(tangent(edge(i-2),1),1/3)),q]}
+ });
+ coonsOpposites.set(def,result);return result
+}
+function generalizedCoons(def:BoundaryDefinition,charts:ReturnType<typeof edgeChart>[]):V{
+ const n=charts.length,edge=(i:number)=>def.edges[(i+n)%n];
+ // For a square chart all four ribbons give the same ordinary Coons
+ // patch. Evaluate it once, rather than four equivalent blends.
+ if(n===4){
+  const t=charts[0].t,d=charts[0].d/(charts[0].d+charts[2].d);
+  const bottom=evaluateCurve(edge(0),t),top=evaluateCurve(edge(2),1-t),left=evaluateCurve(edge(3),1-d),right=evaluateCurve(edge(1),d);
+  const corners=mix(mix(evaluateCurve(edge(0),0),evaluateCurve(edge(0),1),t),mix(evaluateCurve(edge(3),0),evaluateCurve(edge(1),1),t),d);
+  return sub(add(mix(bottom,top,d),mix(left,right,t)),corners)
+ }
+ const opposites=oppositeCurves(def);
+ const w=charts.map((c,i)=>1/(Math.max(c.d,1e-12)*Math.max(charts[(i+n-1)%n].d,1e-12))),total=w.reduce((a,b)=>a+b,0),lambda=w.map(x=>x/total);
+ let sum:V=[0,0,0];
+ for(let i=0;i<n;i++){
+  const extent=lambda[i]+lambda[(i+1)%n];if(extent<1e-14)continue;
+  const t=lambda[(i+1)%n]/extent,d=1-extent;
+  const bottom=evaluateCurve(edge(i),t),top=evaluateCurve(opposites[i],1-t),left=evaluateCurve(edge(i-1),1-d),right=evaluateCurve(edge(i+1),d);
+  const corners=mix(mix(evaluateCurve(edge(i),0),evaluateCurve(edge(i),1),t),mix(evaluateCurve(edge(i-1),0),evaluateCurve(edge(i+1),1),t),d);
+  const ribbon=sub(add(mix(bottom,top,d),mix(left,right,t)),corners);
+  sum=add(sum,mul(ribbon,extent/2))
+ }
+ return sum
+}
+// Thin-plate spline interpolation minimizes integrated squared second
+// derivatives on the plane for sampled constraints (not the nonlinear
+// geometric bending energy of a 3D surface). Affine term is unpenalized.
+// Correct only the between-sample boundary residual to retain exact curves.
+type ThinPlateFit={sites:DomainPoint[];coefficients:V[]};
+const bendingFits=new WeakMap<BoundaryDefinition,ThinPlateFit>();
+function thinPlateKernel(a:DomainPoint,b:DomainPoint){
+ const x=a[0]-b[0],y=a[1]-b[1],r=x*x+y*y;return r<1e-24?0:.5*r*Math.log(r)
+}
+function thinPlateFit(def:BoundaryDefinition):ThinPlateFit{
+ const previous=bendingFits.get(def);if(previous)return previous;
+ const sites:DomainPoint[]=[],values:V[]=[],steps=Math.max(4,Math.min(12,Math.floor(128/def.edges.length)));
+ for(let i=0;i<def.edges.length;i++){
+  const a=def.domain[i],b=def.domain[(i+1)%def.domain.length];
+  for(let j=0;j<steps;j++){
+   const t=j/steps;sites.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);values.push(sub(evaluateCurve(def.edges[i],t),def.center))
+  }
+ }
+ const n=sites.length,size=n+3,m=Array.from({length:size},()=>new Float64Array(size+3));
+ for(let i=0;i<n;i++){
+  for(let j=0;j<n;j++)m[i][j]=thinPlateKernel(sites[i],sites[j]);
+  m[i][n]=m[n][i]=1;m[i][n+1]=m[n+1][i]=sites[i][0];m[i][n+2]=m[n+2][i]=sites[i][1];
+  for(let k=0;k<3;k++)m[i][size+k]=values[i][k]
+ }
+ for(let c=0;c<size;c++){
+  let pivot=c;for(let r=c+1;r<size;r++)if(Math.abs(m[r][c])>Math.abs(m[pivot][c]))pivot=r;
+  if(Math.abs(m[pivot][c])<1e-12)throw Error('Degenerate minimum-bending fit');
+  [m[c],m[pivot]]=[m[pivot],m[c]];const d=m[c][c];for(let k=c;k<size+3;k++)m[c][k]/=d;
+  for(let r=0;r<size;r++)if(r!==c){const f=m[r][c];if(Math.abs(f)>1e-16)for(let k=c;k<size+3;k++)m[r][k]-=f*m[c][k]}
+ }
+ const fit={sites,coefficients:m.map(r=>Array.from(r.slice(size)) as V)};bendingFits.set(def,fit);return fit
+}
+function thinPlatePoint(def:BoundaryDefinition,fit:ThinPlateFit,q:DomainPoint):V{
+ const {sites,coefficients:c}=fit,n=sites.length,out:V=[0,0,0];
+ for(let j=0;j<3;j++)out[j]=def.center[j]+c[n][j]+c[n+1][j]*q[0]+c[n+2][j]*q[1];
+ for(let i=0;i<n;i++){const w=thinPlateKernel(sites[i],q);for(let j=0;j<3;j++)out[j]+=w*c[i][j]}
+ return out
 }
 export function boundaryPoint(def:BoundaryDefinition,u:number,v:number,check=true):V{
  const q:DomainPoint=[u,v];
@@ -669,7 +748,11 @@ export function boundaryPoint(def:BoundaryDefinition,u:number,v:number,check=tru
  if(check&&charts.some(c=>c.d< -1e-8))throw Error('Point outside polygon parameter domain');
  const edge=charts.findIndex(c=>Math.abs(c.d)<1e-10);
  if(edge>=0)return evaluateCurve(def.edges[edge],charts[edge].t);
- if(!def.ribbons?.some(Boolean))return correctedQuadratic(def,q,charts);
+ if(!def.ribbons?.some(Boolean)){
+  if(def.method==='coons')return generalizedCoons(def,charts);
+  if(def.method==='minimum-bending'){const fit=thinPlateFit(def);return correctedFit(def,q,charts,p=>thinPlatePoint(def,fit,p))}
+  const fit=boundaryQuadratic(def);return correctedFit(def,q,charts,p=>fitPoint(def,fit,p))
+ }
  // Explicit legacy shared-tangent patches retain their ribbon law.
  // Inverse-square side-distance blending: each ribbon interpolates its
  // boundary; other weights and first derivatives vanish along that edge.
@@ -744,9 +827,10 @@ function boundaryResult(def:BoundaryDefinition,sourceCurves:Curve[],edgeRules:Ed
  const vertices=def.edges.map(c=>evaluateCurve(c,0));
  const normal=vertices.reduce((n,p,i)=>add(n,cross(sub(p,def.center),sub(vertices[(i+1)%vertices.length],def.center))),[0,0,0] as V);
  const projectedFold= !def.planar&&faces.some(t=>dot(cross(sub(t.points[1],t.points[0]),sub(t.points[2],t.points[0])),normal)<-1e-12);
- return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(linearBoundary)?'planar polygon':'bounded plane'):def.ribbons?.some(Boolean)?'shared-tangent ribbon':'quadratic fit + exact boundary correction',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,...(projectedFold?{shapeWarning:'Preview folds in average-plane projection; spatial patch validity is not guaranteed'}:{}),tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
+ return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(linearBoundary)?'planar polygon':'bounded plane'):def.ribbons?.some(Boolean)?'shared-tangent ribbon':def.method==='coons'?'generalized Coons (C0)':def.method==='minimum-bending'?'thin-plate minimum bending (sampled + boundary correction)':'quadratic fit + exact boundary correction',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,...(projectedFold?{shapeWarning:'Preview folds in average-plane projection; spatial patch validity is not guaranteed'}:{}),tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
 }
-export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6):BoundarySurface{
+export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6,method:PatchMethod='quadratic'):BoundarySurface{
+ if(!['quadratic','coons','minimum-bending'].includes(method))throw Error('Choose a supported patch method');
  if(!Array.isArray(curves)||curves.length<3||curves.length>32||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Patch needs 3–32 ordered boundaries and positive tolerance');
  const raw=curves.map(curveDefinition),options=raw.map((_,i)=>rules[i]??{});
  const directionsFor=(first:boolean)=>{
@@ -775,7 +859,7 @@ export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6)
   const normal=unit(n),projected=outlinePoints(edges,.002).map(p=>sub(p,mul(normal,dot(sub(p,center),normal))));
   try{capPolygon(polyline(projected.map(p=>point(...p)),'closed'))}catch(e){throw Error('Spatial boundary projection must be simple: '+String(e))}
  }
- const def:BoundaryDefinition={type:'boundary',edges,domain,center,planar,modes:options.map(e=>e.mode??'crease'),tolerance};
+ const def:BoundaryDefinition={type:'boundary',edges,domain,center,planar,modes:options.map(e=>e.mode??'crease'),tolerance,method};
  return boundaryResult(def,[...curves],options,directions)
 }
 
@@ -828,7 +912,7 @@ function refineCurveCrossing(a:CurveDefinition,b:CurveDefinition,x:number,y:numb
 }
 
 // Face discovery splits evaluated, intersecting spans and retains the closed regions.
-export function discoverPatches(input:NetworkInput[],tolerance=1e-6):BoundarySurface[]{
+export function discoverPatches(input:NetworkInput[],tolerance=1e-6,method:PatchMethod='quadratic'):BoundarySurface[]{
  if(!Number.isFinite(tolerance)||tolerance<=0||tolerance>.1)throw Error('Choose a positive patch tolerance up to 0.1 m');
  const curves:Curve[]=[];const flatten=(v:NetworkInput)=>{if(Array.isArray(v))v.forEach(flatten);else if(v?.kind==='collection')v.members.forEach(flatten);else if(v?.kind==='curve')curves.push(v);else throw Error('Patch requires curves or lists of curves')};flatten(input);
  if(!curves.length||curves.length>256)throw Error('Patch requires 1–256 curves');
@@ -931,7 +1015,7 @@ export function discoverPatches(input:NetworkInput[],tolerance=1e-6):BoundarySur
  const patches=faces.map(ids=>{
   const face=ids.map(i=>edges[i].curve);
   if(face.length===2){const d=curveDefinition(face.shift()!);face.unshift(definedCurve(sliceCurve(d,0,.5)),definedCurve(sliceCurve(d,.5,1)))}
-  return boundaryPatch(face,[],tolerance)
+  return boundaryPatch(face,[],tolerance,method)
  });
  // Disconnected nested outlines would require a hole/trim, not two overlapping disks.
  for(const [i,a] of patches.entries())for(const b of patches.slice(i+1)){

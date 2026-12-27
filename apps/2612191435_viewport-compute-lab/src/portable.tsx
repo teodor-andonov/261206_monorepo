@@ -129,6 +129,8 @@ let references=dataReferences(model.values);
 function current(name:string){return model.values[name]??references.resolve(name)?.value}
 function refForPick(p:Pick){return references.pick(p)?.expression}
 function compatibleRefs(port:Port){const consumer=draft?.edit?draft.name:!draft&&port.collectionOf&&descriptor(selection.name)?.name==='discoverPatches'?selection.name:undefined;const blocked=consumer?new Set([consumer,...computeGraph(source(),model).filter(n=>n.inputs.some(i=>i.refs.some(r=>r.pick.name===consumer))).map(n=>n.name)]):undefined;return referenceCandidates(references,port.accept).filter(r=>acceptsPort(r.value,port)&&!blocked?.has(r.pick.name))}
+// Bound the menu, but keep named authored results ahead of their many generated leaves.
+function menuRefs(port:Port){return compatibleRefs(port).sort((a,b)=>Number(!!a.pick.member)-Number(!!b.pick.member)).slice(0,180)}
 function rootForRef(name:string){return references.resolve(name)?.pick.name??name}
 function pickForRef(name:string){return references.resolve(name)?.pick??{name}}
 function activeView(){return viewSettings(current(representation),representation)}
@@ -481,20 +483,20 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
  const disabled=!opts.editable, label=port.label;
  let body:ReactNode;
  if(port.kind==='reference'){
-  const names=[...new Set([...compatibleRefs(port).slice(0,180).map(r=>r.expression),...(opts.pending??[])])];
+  const names=[...new Set([...menuRefs(port).map(r=>r.expression),...(opts.pending??[])])];
   body=<><NativeSelect className="w-full" aria-label={label} data-focus-role={referenceRole(value)} value={opts.mixed?'':value} disabled={disabled} onChange={e=>{if(e.target.value)update(e.target.value)}}><NativeSelectOption value="">Choose.</NativeSelectOption>{names.map(n=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}{value&&!names.includes(value)&&<NativeSelectOption value={value}>{value} (expression)</NativeSelectOption>}</NativeSelect><div className="flex flex-wrap gap-1.5">{!opts.batch&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{opts.follow&&<Action data-focus-role={referenceRole(value)} onClick={opts.follow}>Follow {label}</Action>}</div></>;
  }else if(port.kind==='memberKeys'){
   let paths:string[][]=[];try{paths=JSON.parse(value)||[]}catch{}if(!Array.isArray(paths))paths=[];
   const owner=opts.memberRoot?current(opts.memberRoot):undefined;
   body=<>{paths.map((path,i)=><div key={JSON.stringify(path)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs"><span className={owner&&!memberAt(owner,path)?'text-destructive break-all':'break-all'}>{path.join(' / ')}</span><Action disabled={disabled} onClick={()=>update(JSON.stringify(paths.filter((_,j)=>i!==j)))}>Remove</Action></div>)}<Action disabled={disabled||!owner} onClick={opts.pick}>Pick member</Action>{!paths.length&&<small className="text-sm text-muted-foreground">Pick generated members in the viewport.</small>}</>;
  }else if(port.kind==='objects'&&port.ordered){
-  const refs=listReferences(value),eligible=compatibleRefs(port).slice(0,180).map(r=>r.expression),emit=(items:string[])=>update(referenceList(items));
+  const refs=listReferences(value),eligible=menuRefs(port).map(r=>r.expression),emit=(items:string[])=>update(referenceList(items));
   body=<><p className="text-xs text-muted-foreground">{refs.length} {port.orderMatters===false?'selected':'ordered'} {port.accept?.join('/')??'references'} {port.repeat?'(repeats allowed)':''}</p>{refs.map((ref,i)=><div key={i} className={'grid items-center gap-1 text-xs '+(port.orderMatters===false?'grid-cols-[auto_minmax(0,1fr)_auto]':'grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]')}><span>{i+1}.</span><div className="min-w-0"><code data-focus-role={referenceRole(ref)} className="break-all">{ref}</code>{opts.followRef&&<Action aria-label={'Follow '+label+' '+ref} onClick={()=>opts.followRef?.(ref)}>Follow</Action>}</div>{port.orderMatters!==false&&<><Action aria-label={'Move '+label+' '+(i+1)+' up'} disabled={disabled||i===0} onClick={()=>emit(reorderList(refs,i,i-1))}>↑</Action><Action aria-label={'Move '+label+' '+(i+1)+' down'} disabled={disabled||i===refs.length-1} onClick={()=>emit(reorderList(refs,i,i+1))}>↓</Action></>}<Action aria-label={'Remove '+label+' '+(i+1)} disabled={disabled} onClick={()=>emit(refs.filter((_,j)=>j!==i))}>×</Action></div>)}<NativeSelect aria-label={'Add '+label} value="" disabled={disabled} onChange={e=>{if(e.target.value)emit(appendList(refs,e.target.value,!!port.repeat))}}><NativeSelectOption value="">Add reference…</NativeSelectOption>{eligible.filter(ref=>port.repeat||!refs.includes(ref)).map(ref=><NativeSelectOption key={ref} value={ref}>{ref}</NativeSelectOption>)}</NativeSelect><Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action></>;
  }else if(port.kind==='objects'||port.kind==='references'){
   const objects=port.kind==='objects';let refs:string[]=[];let single=false;
   if(objects){const parsed=definitions('export const temp=f('+value+');').get('temp')?.args[0];refs=parsed?.refs??(parsed?.ref?[parsed.ref]:[]);single=!!parsed?.ref}
   else{try{refs=JSON.parse(value)}catch{}if(!Array.isArray(refs))refs=[]}
-  const chosen=new Set(refs),names=objects?[...new Set([...chosen,...compatibleRefs(port).slice(0,180).map(r=>r.expression)])]:Object.entries(model.values).filter(([,v])=>hasGeometry(v)).map(([n])=>n);
+  const chosen=new Set(refs),names=objects?[...new Set([...chosen,...menuRefs(port).map(r=>r.expression)])]:Object.entries(model.values).filter(([,v])=>hasGeometry(v)).map(([n])=>n);
   body=<>{objects&&<Action disabled={disabled} onClick={opts.pick}>Pick {label}</Action>}{names.map(n=><Choice key={n} name={label+' '+n} checked={chosen.has(n)} disabled={disabled} onChange={checked=>{const next=new Set(chosen);if(checked)next.add(n);else next.delete(n);update(objects?(single&&next.size===1?[...next][0]:'['+[...next].join(', ')+']'):JSON.stringify([...next]))}}>{<span data-focus-role={referenceRole(n)}>{' '+n}</span>}</Choice>)}</>;
  }else if(port.kind==='guides'){
   let guides:{id:string;at:number}[]=[];try{guides=JSON.parse(value)}catch{}if(!Array.isArray(guides))guides=[];

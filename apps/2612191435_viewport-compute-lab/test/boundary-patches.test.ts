@@ -202,3 +202,43 @@ test('concave spatial chart warns about projected folds rather than claiming val
  const f=boundaryPatch(loop([[0,0,0],[2,0,0],[2,2,.4],[1,.8,.2],[0,2,0]]));
  assert.match(String(f.properties?.shapeWarning),/folds in average-plane projection/);
 });
+
+test('generalized Coons and thin-plate bending evaluate exact boundary limits for n-gons',()=>{
+ for(const count of [3,4,5,8]){
+  const v=Array.from({length:count},(_,i):V=>[Math.cos(i*2*Math.PI/count),Math.sin(i*2*Math.PI/count),.2*Math.sin(3*i*2*Math.PI/count)]);
+  const curves=v.map((a,i):Curve=>{
+   const b=v[(i+1)%count],c=mul(add(a,b),.5);c[2]+=.6;
+   return {...line(p(a),p(b)),definition:{type:'bezier',controls:[a,c,b]}}
+  });
+  for(const method of ['coons','minimum-bending'] as const){
+   const f=boundaryPatch(curves,[],1e-6,method),d=f.definition;
+   assert.equal(d.method,method);assert(f.geometry!.every(t=>t.points.every(p=>p.every(Number.isFinite))));
+   for(let i=0;i<count;i++){
+    const a=d.domain[i],b=d.domain[(i+1)%count];
+    for(const t of [.03,.17,.5,.89,.97]){
+     const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t,q=evaluateCurve(d.edges[i],t);
+     near(boundaryPoint(d,u,v),q);
+     near(boundaryPoint(d,u+(.5-u)*1e-7,v+(.5-v)*1e-7),q,4e-6);
+    }
+   }
+  }
+ }
+});
+test('comparison uses identical translated dome and five-sided boundaries; planar fast path is retained',async()=>{
+ const demo=await import('../portable-project/boundary-demo.ts');
+ for(const [base,coons,bending] of [[demo.canopyPatches,demo.canopyCoons,demo.canopyBending],[demo.pentagonQuadratic,demo.pentagonCoons,demo.pentagonBending]]){
+  assert.equal(base.length,coons.length);assert.equal(base.length,bending.length);
+  for(const [i,a] of base.entries()){
+   for(const [other,offset] of [[coons[i],5.5],[bending[i],11]] as const){
+    assert(!other.properties?.shapeWarning);
+    assert.equal(a.definition.edges.length,other.definition.edges.length);
+    for(const [j,c] of a.definition.edges.entries())for(const t of [0,.13,.5,.9,1])near(add(evaluateCurve(c,t),[offset,0,0]),evaluateCurve(other.definition.edges[j],t),1e-7);
+    assert(length(sub(add(boundaryPoint(a.definition,.5,.5),[offset,0,0]),boundaryPoint(other.definition,.5,.5)))>1e-4);
+   }
+  }
+ }
+ for(const method of ['quadratic','coons','minimum-bending'] as const){
+  const f=boundaryPatch(loop([[0,0,0],[2,0,0],[2,2,0],[0,2,0]]),[],1e-6,method);
+  assert.equal(f.properties?.method,'planar polygon');assert.equal(f.geometry?.length,2)
+ }
+});
