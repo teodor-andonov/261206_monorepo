@@ -1,6 +1,6 @@
-import {evaluate,type Files,type CompileCache} from './portable-eval.ts';
+import {evaluate,type ProjectFiles,type CompileCache} from './portable-eval.ts';
+import {decodeAssets} from './rhino-browser.ts';
 const compiled:CompileCache=new Map();
-self.onmessage=(event:MessageEvent<Files>)=>{
- try{self.postMessage({result:evaluate(event.data,compiled)})}catch(e){self.postMessage({error:e instanceof Error?e.message:String(e)})}
+self.onmessage=async(event:MessageEvent<ProjectFiles>)=>{
+ try{self.postMessage({result:evaluate(event.data,compiled,await decodeAssets(event.data))})}catch(e){self.postMessage({error:e instanceof Error?e.message:String(e)})}
 };
-

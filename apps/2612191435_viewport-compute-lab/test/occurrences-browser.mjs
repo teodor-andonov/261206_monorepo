@@ -1,3 +1,4 @@
+import {chooseOutput,outputRow} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync} from 'node:fs';
@@ -5,25 +6,31 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(20000);
 const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
-const edit=async s=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(s);await click('Run');await valid()};
 const selected=()=>page.locator('#entry-list [aria-selected=true]').evaluateAll(es=>es.map(e=>e.closest('[data-name]').dataset.name));
 const canvas=page.locator('#viewport canvas');
-const pick=async()=>{const box=await canvas.boundingBox();await canvas.click({position:{x:box.width/2,y:box.height/2}})};
+const pick=async(alt=false)=>{const box=await canvas.boundingBox();await canvas.click({position:{x:box.width/2,y:box.height/2},modifiers:alt?['Alt']:[]})};
 const options=()=>page.getByLabel('Shared geometry addresses',{exact:true}).locator('option').allTextContents();
 try{
- await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();await click('New project');await page.getByRole('status').filter({hasText:'New executable project'}).waitFor();
- const empty=await source();
- const model=empty+'\nexport const a=point(0,0,1);\nexport const b=a;\nexport const nested=[a];\n';
- for(const objects of ['["a","b","nested"]','["nested","b","a"]']){
-  await edit(model.replace('export const display:string[]=[];', 'export const display:string[]='+objects+';'));
-  await canvas.click({position:{x:12,y:12}});await click('Zoom');await page.waitForTimeout(300);await pick();
-  assert.deepEqual(await selected(),['a']);assert.deepEqual((await options()).slice(1),['b','nested[0]']);
+ await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();
+ const before=await source(),row=n=>page.locator('[data-name='+JSON.stringify(n)+'] .entry');
+ const address=()=>page.locator('.output-address').innerText(),cell='F/b6/b7/d0/d1';
+ const path=[cell,'frame','left','fixing1'];
+ await row('assembly').click();for(const key of path)await chooseOutput(page,key);
+ await click('Zoom');await page.waitForTimeout(350);await pick();
+ assert.match(await address(),/assembly.*fixing1/);
+ for(const key of ['left','frame',cell]){
+  await page.getByRole('navigation',{name:'Containment path'}).getByText(key,{exact:true}).click();
+  assert.equal(JSON.parse(await page.locator('#inspector-outputs').getAttribute('data-selected-path')).at(-1),key)
  }
- await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'b'});assert.deepEqual(await selected(),['b']);await pick();assert.deepEqual(await selected(),['b']);
- await page.getByLabel('Shared geometry addresses',{exact:true}).selectOption({label:'nested[0]'});assert.deepEqual(await selected(),['nested']);assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);
- await page.keyboard.press('i');await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await page.keyboard.press('Escape');
- await page.keyboard.press('e');await pick();assert.match(await page.locator('.output-address').innerText(),/nested\[0\]/);await page.keyboard.press('Escape');
- // Source stays untouched by interaction.
- assert.equal(await source(),model.replace('export const display:string[]=[];', 'export const display:string[]=["nested","b","a"];'));
- console.log('Shared primitive real clicks, reversed order, exact alternate nested address, Isolate/Edit passed');
+ await click('Inspect assembly');await outputRow(page,path).click();assert.match(await address(),/fixing1/);
+ await page.locator('#representation').selectOption('facadeAnalysis');
+ for(const name of ['glazedOnly','assembly']){
+  await row(name).click();await chooseOutput(page,cell);await chooseOutput(page,'panel');
+  await click('Zoom');await page.waitForTimeout(300);await pick();
+  assert.equal(await address(),'memberAt('+name+', '+JSON.stringify([cell,'panel'])+')!');
+  assert.deepEqual(await selected(),[name]);assert.equal(await page.locator('#code').getAttribute('data-selected-address'),await address());
+  assert((await options()).some(o=>o.includes(name==='assembly'?'glazedOnly':'assembly')))
+ }
+ await row('P2').click();assert.match(await page.locator('#selection-visibility').innerText(),/Temporary/);
+ assert.equal(await source(),before);console.log('Demo fixing, ancestors, filtered and assembly paths, analysis and hidden reveal passed');
 }finally{await browser.close()}

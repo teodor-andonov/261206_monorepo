@@ -41,3 +41,7 @@ Separate documentation and development conventions. Workspace reviews retrieve c
 ## D010 - Fresh sessions for automated spec tasks (2026-12-19)
 
 Use a deterministic local queue to start fresh Codex sessions with only the numbered dev-go task prompt. Keep one existing checkout and branch, use explicit skill invocation to start the whole queue, let the initial task pick up existing edits, and leave integration and spec delivery separate.
+
+## D011 - One living specification per delivery branch (2026-12-24)
+
+Decouple issue titles from timestamped branch names; use concise titles and repository-specific app IDs. Extend the same parent spec during review while the branch is open instead of creating parallel planning documents. Keep the agreed ordered task checklist in the spec, matching the deterministic queue's heading. The PR links the spec and records actual verification/review, not a second checklist. Existing historical specs remain intact.

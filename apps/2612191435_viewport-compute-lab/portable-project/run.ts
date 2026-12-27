@@ -1,5 +1,3 @@
-import * as project from './project.ts';
 import {collectValues} from './core.ts';
-const results=collectValues(project);
-console.log(JSON.stringify(results));
-
+import {loadProject} from './load-project.ts';
+console.log(JSON.stringify(collectValues(await loadProject())));

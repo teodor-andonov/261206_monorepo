@@ -1,3 +1,5 @@
+import {sourceHistory} from './mode-helpers.mjs';
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -59,10 +61,10 @@ try{
  await row('loft1').click();await click('Zoom');await shot('01-created-loft');
  await graph();assert((await page.getByRole('button',{name:'loft1 input First curve',exact:true}).innerText()).includes(first));
  assert((await page.getByRole('button',{name:'loft1 input Second curve',exact:true}).innerText()).includes(second));
- await script();await page.keyboard.press('e');assert.equal(await page.locator('#focus-target').innerText(),'Edit: loft1');
- await row('point1').click();assert((await inspect.innerText()).includes('Editing input for loft1'));await click('Zoom');
+ await script();await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
+ await row('point1').click();await click('Zoom');
  await field('X',-4);await valid();assert.match(await source(),/point1 = point\(-4, 0, 0\)/);await shot('02-upstream-edit');
- await click('Undo');await valid();assert.equal(await source(),loftSource);await page.keyboard.press('Escape');assert(!await page.locator('#focus-bar').isVisible());
+ await sourceHistory(page);assert.equal(await source(),loftSource);await page.keyboard.press('Escape');
  // This is the only scripted source extension; the initial model was authored by commands.
  await editSource((await source())+'\nfunction offsetPoint(x:number){return point(x,1,2)}\ncommands.push({name:"offsetPoint",label:"Offset point",category:"Project recipes",ports:[{label:"Offset",kind:"number",default:2}]});\nexport const opaquePoint=offsetPoint(2+3);\n');
  await create('Offset point',{Offset:7});await row('offsetPoint1').click();await field('Offset',8);await valid();assert.match(await source(),/offsetPoint1 = offsetPoint\(8\)/);
@@ -75,6 +77,19 @@ try{
  await create('Build panels',{'Default depth (mm)':200},{Cells:'guideGrid1'});
  await create('Panel analysis',{'Threshold (mm)':250},{'Panel collection':'makePanels1'});
  await row('summarizePanels1').click();assert.match(await inspect.textContent(),/count\s*24/);assert.match(await inspect.textContent(),/totalDepthMm\s*4800/);
+ // Exact UV center is an ordinary typed output, and an upstream edit recomputes its normal.
+ const chooseChild=async n=>{await chooseOutput(page,n)};
+ await create('Evaluate cell center',{'Frame width':.4,'Frame height':.4},{Cell:'memberAt(guideGrid1, ["F/b2/b3/d0/d1"])!'});
+ await create('Line from vector',{Length:.2},{Origin:'evaluateCellCenter1.point',Direction:'evaluateCellCenter1.normal'});
+ await row('evaluateCellCenter1').click();await chooseChild('normal');const normalBefore=await inspect.textContent();
+ await row('point1').click();await field('Y',1);await valid();await row('evaluateCellCenter1').click();await chooseChild('normal');assert.notEqual(await inspect.textContent(),normalBefore);await sourceHistory(page);
+ await create('Approximate surface area',{'Samples per direction':16},{Surface:'loft1'});
+ // Keyed overrides must not jump to a neighbor when a guide is removed; fields recompute.
+ await row('makePanels1').click();await chooseChild('F/b0/b1/d0/d1');await field('Depth override (mm)',350);await valid();
+ await row('data1').click();await inspect.getByRole('button',{name:'Remove row b1',exact:true}).click();await inspect.getByRole('button',{name:'Apply table',exact:true}).click();await valid();
+ await row('makePanels1').click();assert.match(await inspect.textContent(),/unresolved\s*\["F\/b0\/b1\/d0\/d1"\]/);
+ await row('panelize1').click();assert.match(await inspect.textContent(),/panel \[22\]/);await sourceHistory(page);await sourceHistory(page);
+ await row('summarizePanels1').click();assert.match(await inspect.textContent(),/totalDepthMm\s*4800/);
  // Display authored generated geometry, not duplicate coincident grid/panel layers.
  for(const n of ['loft1','guideGrid1','makePanels1']){const eye=page.getByLabel('Show '+n+' in view',{exact:true});if(await eye.isChecked()){await eye.click();await valid()}}
  await row('panelize1').click();assert.match(await inspect.textContent(),/panel \[24\]/);await click('Zoom');await shot('03-guide-field');
@@ -84,9 +99,9 @@ try{
  await chooseFolder('cold-export');await click('Export project');await page.getByRole('status').filter({hasText:'Exported runnable project source'}).waitFor();
  const exported=await savedFiles('cold-export');assert.deepEqual(exported,saved);assert.equal(await page.locator('#attached-folder').innerText(),'cold-start');
  const run=runProject(exported);
- assert.deepEqual(run.point1.p,[-3,0,0]);assert.equal(run.move1.members.length,2);assert.equal(run.loft1.kind,'surface');const corners=run.loft1.geometry.flatMap(g=>g.points);assert.equal(run.loft1.geometry.length,32);assert.equal(Math.min(...corners.map(p=>p[0])),9);assert.equal(Math.max(...corners.map(p=>p[0])),15);assert.equal(Math.min(...corners.map(p=>p[2])),0);assert.equal(Math.max(...corners.map(p=>p[2])),4);assert.deepEqual(run.loft1.geometry,runProject({...exported,'project.ts':loftSource}).loft1.geometry);assert.equal(run.guideGrid1.properties.count,24);assert.equal(run.panelize1.members.length,24);assert(new Set(run.panelize1.members.map(p=>p.properties.depthMm)).size>1);
+ assert.deepEqual(run.point1.p,[-3,0,0]);assert.equal(run.move1.members.length,2);assert.equal(run.loft1.kind,'surface');const corners=run.loft1.geometry.flatMap(g=>g.points);assert.equal(run.loft1.geometry.length,32);assert.equal(Math.min(...corners.map(p=>p[0])),9);assert.equal(Math.max(...corners.map(p=>p[0])),15);assert.equal(Math.min(...corners.map(p=>p[2])),0);assert.equal(Math.max(...corners.map(p=>p[2])),4);assert.deepEqual(run.loft1.geometry,runProject({...exported,'project.ts':loftSource}).loft1.geometry);assert.equal(run.guideGrid1.properties.count,24);assert.equal(run.guideGrid1.members[0].properties.normalMethod,'evaluated UV center');assert(Math.abs(run.measureSurfaceArea1.members.find(m=>m.id==='areaM2').properties.value-24)<1e-8);assert.equal(run.evaluateCellCenter1.members.find(m=>m.id==='normal').kind,'vector');assert.equal(run.panelize1.members.length,24);assert(new Set(run.panelize1.members.map(p=>p.properties.depthMm)).size>1);
  assert.deepEqual(run.offsetPoint1.p,[8,1,2]);assert.deepEqual(run.opaquePoint.p,[5,1,2]);assert.equal(run.summarizePanels1.properties.rows.length,24);assert.equal(run.summarizePanels1.properties.totalDepthMm,4800);assert.equal(run.summarizePanels1.properties.totalDepthMm,run.makePanels1.members.reduce((sum,p)=>sum+p.properties.depthMm,0));
  await page.reload();await valid();await chooseFolder('cold-export');await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();assert.equal(await source(),exported['project.ts']);
- assert.deepEqual(errors,[]);console.log('Cold-start: actual UI points/lines/Move/viewport-pick Loft, Edit/Undo, custom descriptor/opaque expression, 12x2 named-guide fields, analysis, real folder API save/export and independent Node run passed.');
+ assert.deepEqual(errors,[]);console.log('Cold-start: actual UI points/lines/Move/viewport-pick Loft, Edit/Undo, custom descriptor/opaque expression, 12x2 named-guide fields, analysis, UV center normals, surface area, keyed warning vs resampled field, real folder API save/export and independent Node run passed.');
  console.log(JSON.stringify({cells:run.guideGrid1.properties.count,fieldPanels:run.panelize1.members.length,analysisRows:run.summarizePanels1.properties.rows.length,totalDepthMm:run.summarizePanels1.properties.totalDepthMm,sourceNames:[first,second]}));
 }finally{await browser.close()}

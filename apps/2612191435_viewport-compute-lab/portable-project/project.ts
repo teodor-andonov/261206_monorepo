@@ -1,5 +1,5 @@
 import {memberAt,memberEntries} from './core.ts';
-import {point,line,plane,intersection,rail,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands} from './commands.ts';
+import {point,line,plane,intersection,rail,cubicBezier,interpolateSpline,arc,circle,reverseCurve,polyline,chord,lineToVector,pointOnCurve,pointOnPlane,evaluateCurveAt,evaluateCurveFrame,measureCurveLength,divideCurve,divideCurveAtParameters,multiSectionLoft,evaluateSurfaceAt,evaluateCellCenter,measureSurfaceArea,coonsPatch,fourCornerPatch,extrudeOpenCurve,extrudeClosedProfile,loft,grid,geometryCommands,camera,view,page,representationCommands,vector,vectorLine,subdivide,subdivideSurfaces,guideGrid,distanceField,gradientField,panelize,extraGeometryCommands,makePanels,summarizePanels,panelCommands,facade,opaqueFaces,pickEdges,edgeRule,glazing,framing,fins,capping,assemble,measureFlatness,assessFlatness,studyView,viewPlacement,reviewPage,facadeCommands,planeFromPoints,move,rotate,scale,orient,transform,transformCommands,pickMembers,filterMembers,memberSchedule,selectionCommands,adaptiveModules,adaptiveCommands,level,wallType,wall,wallPlane,openingType,door,window,opening,cutOpenings,buildingSchedule,architecturalCommands} from './commands.ts';
 // 01 – points, lines, vectors and finite plane intersection.
 export const P1=point(-15,-2,0.35);
 export const P2=point(-12.5,-2,2);
@@ -9,11 +9,28 @@ export const east=vector(1,0.35,0.5);
 export const sharedLine=line(P1,P2);
 export const brace=line(P3,P2);
 export const ray=vectorLine(P4,east,3.4);
+export const segmentVector=lineToVector(sharedLine);
+export const openPath=polyline([P1,P2,P3],"open");
+export const pathChord=chord(openPath);
 export const wallOrigin=point(-12,1.4,2);
 export const floorOrigin=point(-11.6,1.4,1.25);
-export const wall=plane(wallOrigin,"XZ",5.6,3.5);
+export const wallDatum=plane(wallOrigin,"XZ",5.6,3.5);
 export const datum=plane(floorOrigin,"XY",4.2,2.6);
-export const seam=intersection(wall,datum);
+export const seam=intersection(wallDatum,datum);
+export const cubicExample=cubicBezier(P1,P2,P3,P4);
+export const splineExample=interpolateSpline([P1,P2,P3,P4]);
+export const arcExample=arc(datum,1,0,90);
+export const circleExample=circle(datum,1.3);
+export const reverseArc=reverseCurve(arcExample);
+export const pointOnArc=pointOnCurve(arcExample,0.3);
+export const localDatumPoint=pointOnPlane(datum,0.5,0.25,0);
+export const curveUp=vector(0,0,1);
+export const curveHit=evaluateCurveAt(cubicExample,0.45);
+export const curveFrame=evaluateCurveFrame(cubicExample,0.45,curveUp,0.6,0.6);
+export const tangentExample=vectorLine(curveHit.point,curveHit.tangent!,0.8);
+export const measuredArc=measureCurveLength(arcExample,0.000001);
+export const arcDivisions=divideCurve(arcExample,5);
+export const fitDivisions=divideCurveAtParameters(splineExample,[0,0.25,0.7,1]);
 // 02 – compatible curves, grid and per-member inputs.
 export const A = point(-2,0,0);
 export const B = point(0,-0.7,0);
@@ -24,6 +41,27 @@ export const frontPlane = plane(topOrigin,"XZ",4,4);
 export const upper = intersection(upperPlane,frontPlane);
 export const lower = rail(A,B,C);
 export const span = line(A,C);
+export const middleA=point(-2,0,1);
+export const middleB=point(0,0.8,1);
+export const middleC=point(2,0,1);
+export const middleSection=rail(middleA,middleB,middleC);
+export const sectionLoft=multiSectionLoft([lower,middleSection,upper],[0,0.4,1]);
+export const sectionHit=evaluateSurfaceAt(sectionLoft,0.5,0.3,0.5,0.5);
+export const patchA=point(6,0,0);
+export const patchB=point(8,0,0);
+export const patchC=point(8,2,1);
+export const patchD=point(6,2,0);
+export const patchBottom=line(patchA,patchB);
+export const patchRight=line(patchB,patchC);
+export const patchTop=line(patchD,patchC);
+export const patchLeft=line(patchA,patchD);
+export const saddlePatch=coonsPatch(patchBottom,patchRight,patchTop,patchLeft);
+export const simplePatch=fourCornerPatch(patchA,patchB,patchC,patchD);
+export const extrusionVector=vector(0,0,1);
+export const openExtrusion=extrudeOpenCurve(patchBottom,extrusionVector);
+export const profileC=point(8,2,0);
+export const closedProfile=polyline([patchA,patchB,profileC,patchD],"closed");
+export const cappedExtrusion=extrudeClosedProfile(closedProfile,extrusionVector);
 export const skin = loft(lower,upper);
 export const cells = grid(skin,[{"id":"left","at":0},{"id":"middle","at":0.5},{"id":"right","at":1}]);
 export const panels = makePanels(cells,200,{});
@@ -74,6 +112,8 @@ export const divisions={
   d2: {at:1}
 };
 export const facadeGrid=guideGrid(guideSurface,bays,divisions);
+export const guideCenter=evaluateCellCenter(memberAt(facadeGrid, ["F/b2/b3/d0/d1"])!,0.5,0.5);
+export const facadeArea=measureSurfaceArea(guideSurface,32);
 export const opaque=opaqueFaces(facadeGrid,["F/b1/b2/d0/d1","F/b4/b5/d1/d2","F/b8/b9/d0/d1"]);
 export const picked=pickEdges(facadeGrid,["U/b2/d0/b2/d1","U/b2/d1/b2/d2"]);
 export const rule=edgeRule(facadeGrid,"primary");
@@ -111,9 +151,31 @@ export const rotated=rotate(trLine,trPlane,45);
 export const scaled=scale(moved,trOrigin,1.5);
 export const oriented=orient(trLine,trPlane,trTarget);
 export const transformed=transform(trLine,trPlane,[0,3,0],[0,0,45],1.5);
+// 06 - independent placements; cuts are explicit, one-way composition.
+export const bayStart=point(-3,13,0);
+export const bayEnd=point(3,13,0);
+export const returnEnd=point(3,15.5,0);
+export const baseLevel=level("Ground",0);
+export const topLevel=level("Ceiling",3);
+export const sharedWallType=wallType("Wall 200",.2);
+export const bay=wall("Bay",line(bayStart,bayEnd),baseLevel,topLevel,sharedWallType);
+export const returnWall=wall("Return",line(bayEnd,returnEnd),baseLevel,topLevel,sharedWallType);
+export const doorType=openingType("Door 1000","door",1,2.1);
+export const windowType=openingType("Window 1200","window",1.2,1.2);
+export const D01=door("D-01",wallPlane(bay,1,0),doorType,{});
+export const W01=window("W-01",wallPlane(bay,3,.9),windowType,{});
+export const W02=window("W-02",wallPlane(bay,bay.length-1,.9),windowType,{});
+export const finishedBay=cutOpenings(bay,[D01,W01,W02]);
+export const baySchedule=buildingSchedule(finishedBay,"finishedBay",{"D-01":"D01","W-01":"W01","W-02":"W02"});
 // Views and Pages are ordinary reusable named values.
 export const axonCamera=camera("axon");
 export const frontCamera=camera("front");
+// View classifications are authored presentation choices, not model edits.
+export const buildingView=view(["finishedBay","D01","W01","W02","returnWall"],axonCamera,{"finishedBay":0xc2b7a6,"returnWall":0xc2b7a6});
+export const buildingSheet=page("Architectural bay",[
+ {"type":"view","ref":"buildingView","x":.04,"y":.04,"w":.92,"h":.43},
+ {"type":"table","ref":"baySchedule","x":.04,"y":.51,"w":.92,"h":.45}
+]);
 export const assemblyView = view(["lower","upper","panels"],axonCamera,{});
 export const depthView = view(["panels"],frontCamera,Object.fromEntries((analysis.properties?.rows as {id:string;aboveThreshold:boolean}[]).map(row=>["panels/"+row.id,row.aboveThreshold?0xe47745:0x4e9e95])));
 export const sheet = page("Panel study",[
@@ -127,17 +189,18 @@ export const facadeDepthView=view(["assembly"],frontCamera,Object.fromEntries(me
 export const facadeSchedulePage=page("Façade glazing schedule",[
  {"type":"view","ref":"facadeDepthView","x":.04,"y":.04,"w":.92,"h":.42},
  {"type":"table","ref":"facadeSchedule","x":.04,"y":.50,"w":.92,"h":.46}
-]);
+],{widthMm:420,heightMm:297});
 export const slot1=viewPlacement("facadeView",.04,.06,.43,.48);
 export const slot2=viewPlacement("facadeAnalysis",.53,.06,.43,.48);
-export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly");
-export const display=["P1","P2","P3","P4","sharedLine","brace","ray","wall","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed"];
+export const facadeSheet=reviewPage(slot1,slot2,"assessment","Guide-driven assembly",{widthMm:420,heightMm:297});
+export const display=["P1","P2","P3","P4","sharedLine","brace","ray","segmentVector","openPath","pathChord","cubicExample","splineExample","arcExample","circleExample","reverseArc","curveHit","curveFrame","tangentExample","arcDivisions","fitDivisions","wallDatum","datum","seam","A","B","C","lower","upper","panels","attractor","fieldPanels","gradientPanels","assembly","facadeAttractor","copiedModule","trLine","moved","movedCurves","movedLoft","division","rotated","scaled","oriented","transformed","finishedBay","D01","W01","W02","returnWall"];
 export const groups={
- "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wall","datum","seam"],
- "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule","movedCurves","movedLoft","division"],
+ "01 Points and lines":["P1","P2","P3","P4","east","sharedLine","brace","ray","wallOrigin","floorOrigin","wallDatum","datum","seam"],
+ "02 Curves and collections":["A","B","C","topOrigin","upperPlane","frontPlane","upper","lower","span","middleA","middleB","middleC","middleSection","sectionLoft","sectionHit","patchA","patchB","patchC","patchD","patchBottom","patchRight","patchTop","patchLeft","saddlePatch","simplePatch","extrusionVector","openExtrusion","profileC","closedProfile","cappedExtrusion","skin","cells","panels","analysis","nestedPanels","chosenPanel","panelSelection","panelSchedule","movedCurves","movedLoft","division"],
  "03 Fields and arrays":["fieldSkin","fieldCells","attractor","distance","gradient","fieldPanels","gradientSkin","gradientCells","gradientPanels"],
- "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","bays","divisions","facadeGrid","opaque","picked","rule","glazingParts","facadeAttractor","facadeDepth","modules","framingParts","pickedFins","ruleFins","cap","assembly","pickedModule","glazedPanels","glazedOnly","facadeSchedule","moduleOffset","copiedModule","measurements","assessment"],
+ "04 Guide-driven assembly":["lowA","lowB","lowC","highA","highB","highC","lowRail","highRail","guideSurface","bays","divisions","facadeGrid","guideCenter","facadeArea","opaque","picked","rule","glazingParts","facadeAttractor","facadeDepth","modules","framingParts","pickedFins","ruleFins","cap","assembly","pickedModule","glazedPanels","glazedOnly","facadeSchedule","moduleOffset","copiedModule","measurements","assessment"],
  "05 Transformations":["trOrigin","trX","trY","trPlane","trTargetOrigin","trTarget","trVector","trLine","moved","rotated","scaled","oriented","transformed"],
- "Views and pages":["axonCamera","frontCamera","assemblyView","depthView","sheet","facadeView","facadeAnalysis","facadeDepthView","facadeSchedulePage","slot1","slot2","facadeSheet"]
+ "06 Architecture":["bayStart","bayEnd","returnEnd","baseLevel","topLevel","sharedWallType","bay","returnWall","doorType","windowType","D01","W01","W02","finishedBay","baySchedule"],
+ "Views and pages":["axonCamera","frontCamera","buildingView","buildingSheet","assemblyView","depthView","sheet","facadeView","facadeAnalysis","facadeDepthView","facadeSchedulePage","slot1","slot2","facadeSheet"]
 };
-export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands,...transformCommands,...selectionCommands,...adaptiveCommands];
+export const commands = [...geometryCommands,...extraGeometryCommands,...panelCommands,...facadeCommands,...representationCommands,...transformCommands,...selectionCommands,...adaptiveCommands,...architecturalCommands];

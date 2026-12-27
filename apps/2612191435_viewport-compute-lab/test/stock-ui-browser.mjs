@@ -11,8 +11,8 @@ const url=process.argv[2]||'http://127.0.0.1:4383/';
 try{
  await page.goto(url);await status('Valid executable project');
  // Stock UI styles, not merely component names: all controls use registry slots.
- for(const slot of ['button','input','checkbox','native-select','tabs','resizable-panel','resizable-handle','accordion'])assert(await page.locator('[data-slot="'+slot+'"]').count(),slot);
- assert.equal(await page.locator('#app button:not([data-slot]),#app select:not([data-slot])').count(),0);
+ for(const slot of ['button','input','checkbox','native-select','tabs','resizable-panel','resizable-handle'])assert(await page.locator('[data-slot="'+slot+'"]').count(),slot);
+ assert.equal(await page.locator('#app button:not([data-slot]),#app select:not([data-slot])').count(),0);assert(await page.locator('#inspector-outputs button[data-slot=button][data-output-path]').count());
  const light=await page.locator('#run').evaluate(e=>getComputedStyle(e).backgroundColor);assert.match(light,/oklch/);assert.equal(await page.locator('#run').evaluate(e=>getComputedStyle(e).fontFamily.includes('Geist')),true);
  await select('bays record');assert(await page.locator('[data-slot=table]').count());
  await page.getByRole('tab',{name:'Graph',exact:true}).click();assert(await page.locator('.graph-node[data-slot=card]').count());assert(await page.locator('.graph-port[data-slot=button]').count());await page.getByRole('tab',{name:'Script',exact:true}).click();
