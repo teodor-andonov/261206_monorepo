@@ -12,7 +12,7 @@ export type CatalogueEntry=CommandIdentity&{id:string;enabled:boolean;terms?:str
 
 export function actionEntry(action:ActionCommand):CatalogueEntry{
  const {name,label,category,icon,terms,shortcut}=action;
- return {id:'action:'+name,name,label,category,icon,terms,shortcut,kind:'action',accessibleLabel:action.controls?.length?label+' (command)':undefined,enabled:action.enabled()};
+ return {id:'action:'+name,name,label,category,icon,terms,shortcut,kind:'action',accessibleLabel:action.controls?.length?label+' (command)':label,enabled:action.enabled()};
 }
 export function designEntry(command:Command,enabled:boolean):CatalogueEntry{
  const {name,label,category,icon}=command;

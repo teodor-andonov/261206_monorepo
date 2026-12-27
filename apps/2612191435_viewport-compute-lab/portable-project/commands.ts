@@ -596,6 +596,6 @@ export const architecturalCommands:Command[]=[
 
 export const boundaryCommands:Command[]=[
  {name:'intersectLinePatch',icon:'Shapes',label:'Intersect line and boundary patch',category:'Geometry',ports:[ref('Line','curve'),ref('Patch','surface'),num('Tolerance (m)',.00001)]},
- {name:'discoverPatches',icon:'Square',label:'Patch',category:'Geometry',ports:[{label:'Boundary curves',kind:'objects',accept:['curve','collection'],ordered:true,minItems:1,default:[]},num('Tolerance (m)',.000001)]},
+ {name:'discoverPatches',icon:'Square',label:'Patch',category:'Geometry',ports:[{label:'Boundary curves',kind:'objects',accept:['curve','collection'],collectionOf:['curve'],ordered:true,orderMatters:false,minItems:1,default:[]},num('Tolerance (m)',.000001)]},
  {name:'mixedCurve',icon:'Spline',label:'Mixed corner curve',category:'Geometry',ports:[{label:'Ordered control points',kind:'objects',accept:['point'],default:[],ordered:true,minItems:2},str('Closure','open',['open','closed']),{label:'Corner settings',kind:'json',default:[],perReference:'corner'}],orderedHandles:{argument:0,label:'Move control point'}},
 ];

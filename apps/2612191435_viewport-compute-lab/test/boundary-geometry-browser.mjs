@@ -6,6 +6,9 @@ try{
  await page.goto((process.argv[2]||'http://127.0.0.1:4389/')+'?demo=boundary');await valid();
  await row('profile').click();await click('Zoom');
  const marker=page.locator('.corner-control[data-corner="1"]');await marker.waitFor();assert.equal(await marker.getAttribute('data-mode'),'smooth');
+ await click('Show inputs');assert.equal(await page.locator('[data-name="curveB"]').getAttribute('data-focus-role'),'handles');
+ const anchor=await marker.boundingBox();await page.mouse.click(anchor.x-7,anchor.y-7);assert.equal(await page.locator('.output-address').innerText(),'curveB');assert.equal(await page.locator('.corner-control').count(),0);
+ await page.keyboard.press('Escape');assert.equal(await page.locator('.output-address').innerText(),'profile');await marker.waitFor();
  await marker.click();await valid();assert.equal(await marker.getAttribute('data-mode'),'radius');const before=await marker.textContent();
  const b=await marker.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+40,b.y+b.height/2,{steps:6});
  await page.getByRole('status').filter({hasText:'Live preview'}).waitFor();await page.mouse.up();await valid();
