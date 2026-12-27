@@ -1,4 +1,5 @@
 import { Vector3 as V } from "three";
+import { networkGrid } from "./network.ts";
 import { fillGrid, grid, type Model } from "./kernel.ts";
 export type View = "Top" | "Front" | "Side" | "3D";
 export type Camera = {
@@ -89,6 +90,28 @@ export function zoomAt(cam: Camera, x: number, y: number, factor: number) {
     k = zoom / cam.zoom;
   return { ...cam, zoom, x: x + (cam.x - x) * k, y: y + (cam.y - y) * k };
 }
+// Immutable model identities allow camera changes to reuse the tessellation.
+const meshesCache = [
+  new WeakMap<Model, V[][][]>(),
+  new WeakMap<Model, V[][][]>(),
+];
+function meshesFor(m: Model, control: boolean) {
+  const c = +control,
+    saved = meshesCache[c].get(m);
+  if (saved) return saved;
+  const step = m.pavilion ? 8 : 16;
+  let result: V[][][];
+  if (m.net) {
+    const { g, rails } = networkGrid(m, control, step);
+    cache[c].set(m, rails);
+    result = [g];
+  } else
+    result = m.fill
+      ? [fillGrid(m, control, step)]
+      : m.paths.map((p) => grid(m, p, control, step));
+  meshesCache[c].set(m, result);
+  return result;
+}
 // Models are replaced on edits. Cache sampled profiles for pointer hover.
 const cache = [new WeakMap<Model, V[][]>(), new WeakMap<Model, V[][]>()];
 export function paths(m: Model, control: boolean) {
@@ -96,8 +119,12 @@ export function paths(m: Model, control: boolean) {
   if (saved) return saved;
   const step = m.pavilion ? 8 : 16;
   const out: V[][] = [];
+  const grids = meshesFor(m, control);
+  if (m.net) return cache[+control].get(m)!;
   for (const path of m.paths) {
-    const g = grid(m, path, control, step);
+    const g = m.fill
+      ? grid(m, path, control, step)
+      : grids[m.paths.indexOf(path)];
     path.forEach((ri, k) => {
       out[ri] = g.map((col) => col[k * step]);
     });
@@ -131,12 +158,19 @@ export function pick(
         const d = Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
         if (d < best) {
           best = d;
+          const t0 = (i - 1 + t) / (ps.length - 1),
+            knots = model.net?.stations[row];
+          let station =
+            t0 * (model.rows[row].p.length - (model.closed ? 0 : 1));
+          if (knots) {
+            const q = t0 * (knots.length - 1),
+              h = Math.min(Math.floor(q), knots.length - 2);
+            station = knots[h] + (q - h) * (knots[h + 1] - knots[h]);
+          }
           hit = {
             obj,
             row,
-            station:
-              Math.round((i - 1 + t) / (model.pavilion ? 8 : 16)) %
-              model.rows[row].p.length,
+            station: Math.round(station) % model.rows[row].p.length,
           };
         }
       }
@@ -220,8 +254,7 @@ export function render(
       true,
     );
   const N = m.pavilion ? 8 : 16,
-    make = (alt: boolean) =>
-      m.fill ? [fillGrid(m, alt, N)] : m.paths.map((p) => grid(m, p, alt, N)),
+    make = (alt: boolean) => meshesFor(m, alt),
     meshes = make(control),
     faces: {
       z: number;
@@ -265,12 +298,14 @@ export function render(
       const trace = (a: V, b: V, t: number, along: boolean) => {
         const major = t % N === 0,
           active = along
-            ? m.paths[strip][t / N] === ri
-            : t === pi * N || (pi === 0 && t === m.rows[0].p.length * N);
-        if (major && (along || (ribs && m.pavilion)))
+            ? (m.net ? m.net.u[t / N] : m.paths[strip][t / N]) === ri
+            : m.net
+              ? m.net.v[t / N] === ri
+              : t === pi * N || (pi === 0 && t === m.rows[0].p.length * N);
+        if (major && (along || m.net || (ribs && m.pavilion)))
           stroke(
             [a, b],
-            active ? (along ? "#135bea" : "#c46219") : "#283e50",
+            active ? (along || m.net ? "#135bea" : "#c46219") : "#283e50",
             active ? 2.6 : 1.5,
           );
         else if (wire && t % 4 === 0) stroke([a, b], "#253a4a55", 0.7);
@@ -326,18 +361,24 @@ export function render(
   }
   if (m.rows[0].p.length) {
     meshes.forEach((g, i) => lines(g, m.paths[i], false));
-    if (overlay) make(!control).forEach((g, i) => lines(g, m.paths[i], true));
+    if (overlay && m.net)
+      paths(m, !control).forEach((r) =>
+        stroke(r.map(project), "#cb6125", 1.8, [6, 4]),
+      );
+    else if (overlay)
+      make(!control).forEach((g, i) => lines(g, m.paths[i], true));
   }
   if (cage) {
-    for (const path of m.paths)
-      m.rows[0].p.forEach((_, j) =>
-        stroke(
-          path.map((i) => project(m.rows[i].p[j])),
-          "#30384480",
-          1,
-          [4, 4],
-        ),
-      );
+    if (!m.net && !m.loft)
+      for (const path of m.paths)
+        m.rows[0].p.forEach((_, j) =>
+          stroke(
+            path.map((i) => project(m.rows[i].p[j])),
+            "#30384480",
+            1,
+            [4, 4],
+          ),
+        );
     m.rows.forEach(({ p }, i) => {
       if (m.closed && p.length)
         stroke([...p, p[0]].map(project), "#33415599", 1, [5, 4]);

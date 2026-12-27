@@ -1,6 +1,7 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { Experiment } from "./Experiment";
 import { experiments } from "./experiments";
+import { canopy, loft, network, single } from "./network";
 import { studies } from "./studies";
 import { createRoot } from "react-dom/client";
 import { Vector3 as V } from "three";
@@ -30,7 +31,16 @@ import {
   type Tag,
 } from "./kernel.ts";
 import { names, example, rounded } from "./examples";
-import { render, fit, frame, handles, orbit, zoomAt, pick } from "./view";
+import {
+  render,
+  fit,
+  frame,
+  handles,
+  orbit,
+  zoomAt,
+  paths,
+  pick,
+} from "./view";
 import "@fontsource-variable/geist";
 import "./style.css";
 const tags: Tag[] = ["Sharp", "Smooth", "Arc"];
@@ -46,8 +56,8 @@ function App() {
       if (value !== name) reset(value);
     }
   }
-  const [name, setName] = useState("Round to square"),
-    [objects, models] = useState(() => [example(name)]),
+  const [name, setName] = useState("Network"),
+    [objects, models] = useState(() => [canopy()]),
     [active, activate] = useState(0),
     m = objects[active],
     [cam, camera] = useState(() => fit(m));
@@ -155,6 +165,39 @@ function App() {
       onLostPointerCapture: stop,
     };
   }
+  const [marked, mark] = useState<number[]>([]),
+    [warning, warn] = useState("");
+  const eligible = objects.flatMap((o, k) =>
+    o.rows.length === 1 && !o.fill && o.rows[0].p.length >= 2 ? [k] : [],
+  );
+  function toggleCurve(k: number) {
+    warn("");
+    mark((prev) =>
+      prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k],
+    );
+  }
+  function assemble(kind: "Loft" | "Network") {
+    try {
+      const inputs = marked.map((k) => objects[k]);
+      const result = kind === "Loft" ? loft(inputs) : network(inputs);
+      save();
+      models([result, ...objects.filter((_, k) => !marked.includes(k))]);
+      choose(0);
+      mark([]);
+      warn("");
+      show(true);
+    } catch (e) {
+      warn((e as Error).message);
+    }
+  }
+  function separate() {
+    save();
+    const parts = m.rows.map((r) => single(r, m.closed));
+    models([...parts, ...objects.filter((_, k) => k !== active)]);
+    choose(0);
+    mark(parts.map((_, k) => k));
+    warn("");
+  }
   const scenes = useRef(new Map<string, Model[]>());
   const drag = useRef<((x: number, y: number) => void) | null>(null);
   function set(v: Model) {
@@ -186,6 +229,8 @@ function App() {
     const [from, to] = redo ? [future, history] : [history, future],
       v = from.current.pop();
     if (v) {
+      mark([]);
+      warn("");
       to.current.push(objects);
       models(v);
       activate(Math.min(active, v.length - 1));
@@ -196,8 +241,12 @@ function App() {
   }
   function reset(a: string) {
     if (a !== name) scenes.current.set(name, objects);
-    const list = (a !== name && scenes.current.get(a)) || [example(a)],
+    const list = (a !== name && scenes.current.get(a)) || [
+        a === "Network" ? canopy() : example(a),
+      ],
       v = list[0];
+    mark([]);
+    warn("");
     setName(a);
     if (a === "Filleted rectangle") mode(false);
     models(list);
@@ -261,6 +310,19 @@ function App() {
           pivot,
         ),
       );
+      const ctx = el.getContext("2d")!,
+        project = frame(cam, el.clientWidth, el.clientHeight).project;
+      for (const k of marked) {
+        if (!objects[k]) continue;
+        ctx.beginPath();
+        for (const v of paths(objects[k], control)[0]) {
+          const q = project(v);
+          ctx.lineTo(q.x, q.y);
+        }
+        ctx.strokeStyle = "#d8750e";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
     };
     const ro = new ResizeObserver(paint);
     ro.observe(cv.current!);
@@ -282,6 +344,8 @@ function App() {
     active,
     group,
     expanded,
+    marked,
+    study,
   ]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -289,11 +353,14 @@ function App() {
       if ((e.target as HTMLElement).matches("input,select")) return;
       if (e.key === "Enter" && draw) pen(false);
       if (e.key === "Escape") {
+        document.querySelector("details")?.removeAttribute("open");
         if (original.current) {
           models(original.current);
           history.current.pop();
         }
         stop();
+        mark([]);
+        warn("");
         pen(false);
         groupSet([]);
       }
@@ -350,6 +417,8 @@ function App() {
       pen(false);
       return;
     }
+    mark([]);
+    warn("");
     if (n) {
       save();
       models([...objects, example("Blank")]);
@@ -444,22 +513,57 @@ function App() {
               e.target.blur();
             }}
           >
-            {[...experiments, ...names].map((x) => (
+            {[
+              "Blank",
+              "Network",
+              "Round to square",
+              "Pavilion",
+              "Rectangle",
+              "Tight return",
+              "Branch",
+            ].map((x) => (
               <option key={x}>{x}</option>
             ))}
+            <optgroup label="More examples">
+              {names
+                .filter(
+                  (x) =>
+                    ![
+                      "Blank",
+                      "Round to square",
+                      "Pavilion",
+                      "Rectangle",
+                      "Tight return",
+                      "Branch",
+                    ].includes(x),
+                )
+                .map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+            </optgroup>
+            <optgroup label="Separate research studies">
+              {experiments.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </optgroup>
           </select>
-          <div className="group">
-            <B active={!control} onClick={() => mode(false)}>
-              Interpolate
-            </B>
-            <B active={control} onClick={() => mode(true)}>
-              Control
-            </B>
-          </div>
-          <B active={overlay} onClick={() => compare(!overlay)}>
-            <Layers />
-            Compare
-          </B>
+          <details className="compareModes">
+            <summary>{control ? "Control" : "Interpolate"} ▾</summary>
+            <div>
+              <div className="group">
+                <B active={!control} onClick={() => mode(false)}>
+                  Interpolate
+                </B>
+                <B active={control} onClick={() => mode(true)}>
+                  Control
+                </B>
+              </div>
+              <B active={overlay} onClick={() => compare(!overlay)}>
+                <Layers />
+                Compare
+              </B>
+            </div>
+          </details>
           <div className="end">
             <B onClick={() => expand(!expanded)} active={expanded}>
               Inspector
@@ -569,12 +673,37 @@ function App() {
                 if (cam.view === "Front") q.y = 0;
                 else if (cam.view === "Side") q.x = 0;
                 else q.z = 0;
+                let distance = 12;
+                objects.forEach((obj, k) => {
+                  if (k !== active)
+                    obj.rows.forEach((r) =>
+                      r.p.forEach((v) => {
+                        const s = project(v),
+                          d = Math.hypot(x - s.x, y - s.y);
+                        if (d < distance) {
+                          q.copy(v);
+                          distance = d;
+                        }
+                      }),
+                    );
+                });
                 edit((v) => {
                   v.rows[i].p.push(q);
                   v.rows[i].tags.push("Smooth");
                 });
                 point(n);
                 return;
+              }
+              if (e.shiftKey && e.button === 0) {
+                const target = pick(objects, control, project, x, y);
+                if (
+                  target &&
+                  eligible.includes(target.obj) &&
+                  (!(hit && hit.d < 10) || target.obj !== active)
+                ) {
+                  toggleCurve(target.obj);
+                  return;
+                }
               }
               const axis =
                 gizmo && p && e.button === 0
@@ -594,6 +723,8 @@ function App() {
               if (!axis && !(hit && hit.d < 10) && e.button === 0) {
                 const picked = pick(objects, control, project, x, y);
                 if (picked) {
+                  mark(eligible.includes(picked.obj) ? [picked.obj] : []);
+                  warn("");
                   choose(picked.obj, picked.row, picked.station);
                   groupSet(
                     objects[picked.obj].rows[picked.row].p.map((_, k) => k),
@@ -728,6 +859,26 @@ function App() {
               </B>
             ))}
           </nav>
+          {marked.length > 1 && (
+            <div className="surfaceTools">
+              <span>{marked.length} curves</span>
+              <B onClick={() => assemble("Loft")}>Loft</B>
+              <B
+                disabled={marked.length < 4}
+                onClick={() => assemble("Network")}
+              >
+                Network
+              </B>
+              <B
+                onClick={() => {
+                  mark([]);
+                  warn("");
+                }}
+              >
+                Clear
+              </B>
+            </div>
+          )}
           <div className="legend">
             <span /> {control ? "Control" : "Interpolate"}{" "}
             {overlay && (
@@ -797,10 +948,73 @@ function App() {
             {readout ||
               (draw
                 ? tip
-                : "Shift-click points · Click a curve for the whole profile · 1 / 2 / 3 change shape · F frame · Esc cancel")}
+                : marked.length
+                  ? "Shift-click curves to add · Choose Loft or Network in the inspector"
+                  : "Shift-click points · Click a curve for the whole profile · 1 / 2 / 3 change shape · F frame · Esc cancel")}
           </footer>
         </article>
         <aside>
+          {(m.net || m.loft) && (
+            <section className="study">
+              <h3>
+                {m.net
+                  ? "Network · " + m.net.u.length + " × " + m.net.v.length
+                  : "Loft · " + m.rows.length + " profiles"}
+              </h3>
+              <small>
+                {m.net
+                  ? "Drag a shared crossing to edit all adjoining patches. Crossings anchor both curves."
+                  : "Edit the original profiles to reshape the surface."}
+              </small>
+              <B onClick={separate}>Separate curves</B>
+            </section>
+          )}
+          {eligible.length >= 2 && (
+            <section className="builder">
+              <div className="line">
+                <h3>Curves · {marked.length}</h3>
+                <B
+                  onClick={() => {
+                    mark(marked.length === eligible.length ? [] : eligible);
+                    warn("");
+                  }}
+                >
+                  {marked.length === eligible.length ? "Clear" : "Select all"}
+                </B>
+              </div>
+              <div className="chips">
+                {eligible.map((k) => (
+                  <B
+                    key={k}
+                    active={marked.includes(k)}
+                    onClick={() => toggleCurve(k)}
+                  >
+                    {marked.includes(k) ? marked.indexOf(k) + 1 + " · " : ""}C
+                    {k + 1}
+                  </B>
+                ))}
+              </div>
+              <div className="line">
+                <B
+                  disabled={marked.length < 2}
+                  onClick={() => assemble("Loft")}
+                >
+                  Loft
+                </B>
+                <B
+                  disabled={marked.length < 4}
+                  onClick={() => assemble("Network")}
+                >
+                  Network
+                </B>
+              </div>
+              <small>
+                Shift-click strokes or pick above. Loft follows pick order.
+                Network needs crossing rails with matching endpoints.
+              </small>
+              {warning && <div className="warning">{warning}</div>}
+            </section>
+          )}
           {studies[name] && active === 0 && (
             <section className="study">
               <h3>{name}</h3>
@@ -822,7 +1036,13 @@ function App() {
               >
                 {objects.map((obj, k) => (
                   <option key={k} value={k}>
-                    {k === 0 && name !== "Blank" ? name : "Curve " + (k + 1)}
+                    {obj.net
+                      ? "Network"
+                      : obj.loft
+                        ? "Loft"
+                        : objects.length === 1 && name !== "Blank"
+                          ? name
+                          : "Curve " + (k + 1)}
                   </option>
                 ))}
               </select>
@@ -831,6 +1051,8 @@ function App() {
                 disabled={objects.length === 1}
                 onClick={() => {
                   save();
+                  mark([]);
+                  warn("");
                   models(objects.filter((_, k) => k !== active));
                   choose(0);
                 }}
@@ -912,30 +1134,39 @@ function App() {
               <select
                 aria-label="Profile"
                 value={i}
-                onChange={(e) => section(+e.target.value)}
+                onChange={(e) => {
+                  section(+e.target.value);
+                  point(0);
+                }}
               >
                 {m.rows.map((_, k) => (
                   <option key={k} value={k}>
-                    Section {k + 1}
+                    {m.net
+                      ? m.net.u.includes(k)
+                        ? "U" + (m.net.u.indexOf(k) + 1)
+                        : "V" + (m.net.v.indexOf(k) + 1)
+                      : "Section " + (k + 1)}
                   </option>
                 ))}
               </select>
             </div>
-            <div className="line">
-              <label>Path</label>
-              <B
-                disabled={n < 3}
-                onClick={() => {
-                  edit((v) => {
-                    v.closed = !v.closed;
-                    v.fill = undefined;
-                  });
-                  pen(false);
-                }}
-              >
-                {m.closed ? "Closed" : "Open"} ↔
-              </B>
-            </div>
+            {!m.net && !m.loft && (
+              <div className="line">
+                <label>Path</label>
+                <B
+                  disabled={!!m.net || !!m.loft || n < 3}
+                  onClick={() => {
+                    edit((v) => {
+                      v.closed = !v.closed;
+                      v.fill = undefined;
+                    });
+                    pen(false);
+                  }}
+                >
+                  {m.closed ? "Closed" : "Open"} ↔
+                </B>
+              </div>
+            )}
           </section>
           <section>
             <h3>
@@ -958,7 +1189,9 @@ function App() {
                     ))}
                   </select>
                   <B
-                    disabled={n < 2 || (!m.closed && j === n - 1)}
+                    disabled={
+                      !!m.net || !!m.loft || n < 2 || (!m.closed && j === n - 1)
+                    }
                     title="Insert after this point in every profile"
                     onClick={() => {
                       edit((v) =>
@@ -979,7 +1212,7 @@ function App() {
                   </B>
                   <B
                     title="Delete station from every profile"
-                    disabled={n <= (m.closed ? 3 : 2)}
+                    disabled={!!m.net || !!m.loft || n <= (m.closed ? 3 : 2)}
                     onClick={() => {
                       edit((v) =>
                         v.rows.forEach((a) => {
@@ -1187,7 +1420,7 @@ function App() {
               )}
             </section>
           )}
-          {!m.fill && (
+          {!m.net && !m.fill && (
             <section>
               <h3>Across profiles</h3>
               {m.paths.some((path) => path.slice(1, -1).includes(i)) ? (
@@ -1235,7 +1468,7 @@ function App() {
                     Limited by each cross-section.
                   </label>
                 )}
-              {!branch && (
+              {!branch && !m.loft && (
                 <>
                   <div className="line">
                     <B disabled={n < 2} onClick={() => addRow(false)}>
@@ -1272,9 +1505,11 @@ function App() {
             <h3>Preview bounds · mm</h3>
             <output>{size.join(" × ")}</output>
             <small>
-              {control
-                ? "Smooth and Arc round inside the cage."
-                : "All profiles pass through their points."}
+              {m.net
+                ? "Crossings stay fixed. Surface tangency across seams is not guaranteed."
+                : control
+                  ? "Smooth and Arc round inside the cage."
+                  : "All profiles pass through their points."}
             </small>
           </section>
         </aside>

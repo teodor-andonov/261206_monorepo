@@ -8,6 +8,8 @@ export type Row = {
   across: Tag;
 };
 export type Model = {
+  net?: import("./network.ts").Net;
+  loft?: boolean;
   radius?: number;
   pavilion?: boolean;
   fill?: { start: number; divide: boolean; z: number; tag: Tag };
@@ -21,6 +23,7 @@ export const row = (
   across: Tag = "Smooth",
 ): Row => ({ p, tags: p.map(() => tag), across });
 export function copy(m: Model): Model {
+  const points = new Map<V, V>();
   return {
     ...m,
     ...(m.fill ? { fill: { ...m.fill } } : {}),
@@ -28,7 +31,10 @@ export function copy(m: Model): Model {
     rows: m.rows.map((r) => ({
       ...r,
       ...(r.radii ? { radii: [...r.radii] } : {}),
-      p: r.p.map((x) => x.clone()),
+      p: r.p.map((x) => {
+        if (!points.has(x)) points.set(x, x.clone());
+        return points.get(x)!;
+      }),
       tags: [...r.tags],
     })),
   };
@@ -210,17 +216,21 @@ export function curve(
   };
 }
 export function grid(m: Model, path: number[], control: boolean, steps = 16) {
+  const spans = (i: number) => m.rows[i].p.length - (m.closed ? 0 : 1);
+  const width = Math.max(0, ...path.map(spans));
   const profiles = path.map((i) =>
     curve(m.rows[i].p, m.rows[i].tags, m.closed, control, m.rows[i].radii),
   );
   const tags = path.map((i) => m.rows[i].across);
   return Array.from(
     {
-      length: steps * Math.max(0, m.rows[0].p.length - (m.closed ? 0 : 1)) + 1,
+      length: steps * width + 1,
     },
     (_, i) => {
       const f = curve(
-        profiles.map((g) => g(i / steps)),
+        profiles.map((g, k) =>
+          g(((i / steps) * spans(path[k])) / (width || 1)),
+        ),
         tags,
         false,
         control,

@@ -436,3 +436,60 @@ canvas:focus {
 .edges b {
   font-variant-numeric: tabular-nums;
 }
+.compareModes summary {
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: #f0f1f3;
+  list-style: none;
+}
+.compareModes > div {
+  position: fixed;
+  z-index: 5;
+  top: 54px;
+  background: white;
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px #0002;
+}
+.builder .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.builder .chips .btn {
+  font-size: 11px;
+  padding: 0 6px;
+  height: 27px;
+}
+.builder .chips .on {
+  background: #aa5108;
+  border-color: #aa5108;
+}
+.surfaceTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: absolute;
+  top: 68px;
+  left: 14px;
+  background: white;
+  border: 1px solid #ddd;
+  padding: 5px 8px;
+  border-radius: 9px;
+  box-shadow: 0 3px 14px #0001;
+}
+.surfaceTools span {
+  color: #a05106;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .surfaceTools {
+    top: 90px;
+    left: 5px;
+  }
+}

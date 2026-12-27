@@ -339,7 +339,7 @@ export function Experiment({
           value={name}
           onChange={(e) => onChange(e.target.value)}
         >
-          {[...experiments, ...names].map((x) => (
+          {["Network", ...names, ...experiments].map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>
