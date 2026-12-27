@@ -255,6 +255,11 @@ function placementControls(){
 }
 function selectedLabels(draw:ReturnType<typeof viewMarks>,picks:Pick[]){const done=new Set<string>();return draw.map(m=>{const pick=m.selectedAddress??picks.find(p=>pickContains(p,m.pick));const label=m.focusRole==='derived'?m.label:undefined;if(!pick)return {...m,label};const id=pickKey(pick);if(done.has(id))return {...m,label};done.add(id);const exact=refForPick(pick)??pick.name;return {...m,label:pick.member&&exact.startsWith('memberAt(')?pick.name+' · '+keyPath(pick.member).join(' / '):exact}})}
 
+function replacedPicks(d:Draft):Pick[]{
+ const i=d.descriptor.replaceDisplayArgument;if(i===undefined)return [];
+ const refs=d.descriptor.ports[i].kind==='objects'?listReferences(d.args[i]):[d.args[i]];
+ return refs.flatMap(r=>{const p=references.resolve(r)?.pick;return p?[p]:[]})
+}
 function marks(evaluation:Evaluation,visible:string[],temporary=false){return viewMarks(evaluation,{objects:visible,camera:'axon',colors:{},name:representation,temporary})}
 function memberFor(p:Pick){const v=current(p.name);return v&&p.member?memberAt(v,keyPath(p.member)):undefined}
 function expandedPick(p:Pick){return contextOccurrences(model,p)}
@@ -509,6 +514,17 @@ function previewChange(text:string,label:string,pick:Pick){
  draft={change:{text,label,pick},descriptor:{...descriptor(pick.name)!,ports:[]},name:pick.name,args:[],pending:{}};
  render();queuePreview()
 }
+function selectedEdgeControl(member:Member|undefined){
+ const index=member?.properties?.boundaryEdgeIndex;if(typeof index!=='number')return;
+ let owner=selection.name;const defs=definitions(source()),currentDef=defs.get(owner);
+ if(currentDef?.command==='patchNetwork'){
+  const first=keyPath(selection.member??'')[0],ref=listReferences(currentDef.args[0]?.text??'[]')[Number(first)];
+  if(!ref||!defs.has(ref))return;owner=ref
+ }
+ const def=defs.get(owner);if(def?.command!=='boundaryPatch')return;
+ const arg=def.args[1];if(!arg?.editable||!Array.isArray(arg.literal))return;
+ return {owner,index,rules:arg.literal as {direction?:string;mode?:string}[],count:listReferences(def.args[0].text).length};
+}
 function inspectorContent(){
  if(draft?.change)return <div id="command-form" className="grid gap-2">
   <code className="break-all text-xs">{refForPick(draft.change.pick)}</code>
@@ -566,6 +582,7 @@ function inspectorContent(){
 
  {handles().map((h,i)=><Action key={i} title={h.detail} aria-description={h.detail} onFocus={()=>status(h.detail??h.label)} disabled={!ready} onClick={()=>{movePoint=!(movePoint&&activeHandle===i);if(movePoint)previewHidden(selection);activeHandle=i;render()}}>{movePoint&&activeHandle===i?'Stop '+h.label.toLowerCase():h.label}</Action>)}
 
+ {(()=>{const edge=selectedEdgeControl(member);return edge?<div className="grid gap-1"><Label>Selected edge continuity</Label><NativeSelect aria-label="Selected edge continuity" disabled={disabled} value={edge.rules[edge.index]?.mode??'crease'} onChange={e=>{const rules=Array.from({length:edge.count},(_,i)=>i===edge.index?{...edge.rules[i],mode:e.target.value}:edge.rules[i]??{});void commit(editArgument(source(),edge.owner,1,JSON.stringify(rules)),selection)}}><NativeSelectOption value="crease">Crease (G0)</NativeSelectOption><NativeSelectOption value="smooth">Smooth (G1)</NativeSelectOption></NativeSelect><Action onClick={()=>followInput(edge.owner)}>Inspect patch inputs</Action></div>:null})()}
  {member?.source&&<p className="text-sm text-muted-foreground">Source member: {member.source}</p>}
 
  {Object.entries(properties).filter(([k,val])=>!(v.kind==='table'&&!member&&(k==='rows'||k==='rowAddresses'))).map(([k,val])=><div key={k} className="flex flex-wrap gap-1 break-all text-xs"><strong>{k+' '}</strong><span>{typeof val==='object'?JSON.stringify(val):String(val)}</span></div>)}
@@ -720,7 +737,7 @@ function render(){
  const extra=[...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
  let draw=normalScene(drawModel,[...revealed,...extra]);
  if(preview&&draft?.insert){const name=draft.insert.consumer;draw=draw.map<Mark>(m=>m.pick.name===name?{...m,focusRole:'downstream'}:m).concat(marks(preview,[draft.name],true))}
- else if(preview&&draft&&!draft.change){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=draft.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(draft.args[draft.descriptor.replaceDisplayArgument])?.pick;draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced||!pickContains(replaced,m.pick)).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
+ else if(preview&&draft&&!draft.change){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=replacedPicks(draft);draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced.some(p=>pickContains(p,m.pick))).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
  if(draft)for(const [name,p] of Object.entries(usedPending(draft)))draw.push({pick:{name},primitive:{type:'point',points:[p.point],color:editableOrange},label:name});
  const rules=handles();const gizmo=movePoint&&!activity&&ready?rules[activeHandle]:undefined;
  draw=explorationMarks(draw);
@@ -767,7 +784,7 @@ async function applyDraft(){if(!draft||busy||draftError||!draftReady(draft.descr
   const d=draft,pick=d.change?.pick??{name:d.insert!.consumer};
   await commit(draftSource(),pick,()=>{if(draft!==d)return false;finishActivity();return true});return
  }
- try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=d.descriptor.replaceDisplayArgument===undefined?undefined:references.resolve(d.args[d.descriptor.replaceDisplayArgument])?.pick;const names=[...shownNames().filter(n=>!replaced||!pickContains(replaced,pickForRef(n))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
+ try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=replacedPicks(d);const names=[...shownNames().filter(n=>!replaced.some(p=>pickContains(p,pickForRef(n)))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced.length||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
 async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
  const submitted=captureSource(),next=from.at(-1)!;
  busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');

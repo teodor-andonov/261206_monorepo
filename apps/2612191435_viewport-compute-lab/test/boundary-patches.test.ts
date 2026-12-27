@@ -38,3 +38,27 @@ test('spatial triangle quad and pentagon interpolate every curve exactly',()=>{
  }
 });
 
+
+import {patchNetwork,unit,dot,curveDerivative} from '../portable-project/core.ts';
+function measuredJoin(f:ReturnType<typeof boundaryPatch>,i:number,t:number){
+ const d=f.definition,a=d.domain[i],b=d.domain[(i+1)%d.domain.length],u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t;
+ const e=[b[0]-a[0],b[1]-a[1]],l=Math.hypot(...e),h=1e-6;
+ const p=boundaryPoint(d,u,v),inward=boundaryPoint(d,u-e[1]/l*h,v+e[0]/l*h);
+ const tangent=curveDerivative(d.edges[i],t)!;return unit(cross(tangent,sub(inward,p)));
+}
+test('explicit patch group preserves boundaries and matches actual inward derivatives',()=>{
+ const A=p([0,0,0]),B=p([1,0,0]),C=p([1,1,0]),D=p([0,1,0]),E=p([2,0,.5]),F=p([2,1,.7]);
+ const shared=line(B,C);
+ const left=boundaryPatch([line(A,B),shared,line(C,D),line(D,A)],[{},{mode:'smooth'}]);
+ const right=boundaryPatch([line(B,E),line(E,F),line(F,C),shared],[{},{},{},{mode:'smooth'}]);
+ const [L,R]=patchNetwork([left,right]);assert(!L.definition.planar);
+ for(const t of [.01,.05,.2,.5,.8,.95,.99]){
+  const a=measuredJoin(L,1,t),b=measuredJoin(R,3,1-t);const angle=Math.acos(Math.min(1,Math.abs(dot(a,b))))*180/Math.PI;
+  assert(angle<.05,'normal angle '+angle);
+  const c1=L.definition.edges[1],c2=R.definition.edges[3];near(evaluateCurve(c1,t),evaluateCurve(c2,1-t))
+ }
+ const mismatch=patchNetwork([left,boundaryPatch(right.sourceCurves)])[0];
+ assert.match(JSON.stringify(mismatch.properties?.continuity),/Conflicting requests/);
+ assert.throws(()=>patchNetwork([left,right,right]),/Nonmanifold/);
+});
+

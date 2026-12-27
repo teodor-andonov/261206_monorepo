@@ -582,7 +582,7 @@ function ribbonDirection(def:BoundaryDefinition,i:number,t:number):V{
  let v=mul(sub(def.center,p),1/distance);
  const shared=def.ribbons?.[i];
  if(shared){
-  const derivative=curveDerivative(curve,t);
+  const derivative=curveDerivative(curve,t)??(t<1e-8?curveDerivative(curve,1e-7):t>1-1e-8?curveDerivative(curve,1-1e-7):undefined);
   if(!derivative||length(derivative)<curveTolerance)throw Error('Smooth edge has undefined tangent');
   const tangent=unit(derivative),own=cross(tangent,v),other=cross(tangent,sub(shared.otherCenter,p));
   if(length(own)<curveTolerance||length(other)<curveTolerance)throw Error('Smooth edge has degenerate cross direction');
@@ -656,7 +656,7 @@ function boundaryTessellation(def:BoundaryDefinition,quality:SurfacePreviewQuali
 }
 function boundaryResult(def:BoundaryDefinition,sourceCurves:Curve[],edgeRules:EdgeRule[],directions:boolean[]):BoundarySurface{
  const faces=boundaryTessellation(def);
- return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,properties:{method:def.planar?(def.edges.every(e=>e.type==='line')?'planar polygon':'bounded plane'):'multi-sided ribbon',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
+ return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(e=>e.type==='line')?'planar polygon':'bounded plane'):'multi-sided ribbon',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
 }
 export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6):BoundarySurface{
  if(!Array.isArray(curves)||curves.length<3||curves.length>32||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Patch needs 3–32 ordered boundaries and positive tolerance');
@@ -689,4 +689,49 @@ export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6)
  }
  const def:BoundaryDefinition={type:'boundary',edges,domain,center,planar,modes:options.map(e=>e.mode??'crease'),tolerance};
  return boundaryResult(def,[...curves],options,directions)
+}
+
+
+export function patchNetwork(patches:BoundarySurface[]):BoundarySurface[]{
+ if(!Array.isArray(patches)||patches.length<2||patches.some(p=>p.definition?.type!=='boundary'||!p.sourceCurves))throw Error('Select at least two directly authored boundary patches');
+ const refs=new Map<Curve,{patch:number;edge:number}[]>();
+ for(const [i,p] of patches.entries())for(const [j,c] of p.sourceCurves.entries()){
+  const list=refs.get(c)??[];list.push({patch:i,edge:j});refs.set(c,list)
+ }
+ const defs=patches.map(p=>({...p.definition,ribbons:p.definition.edges.map(()=>null) as (SharedRibbon|null)[]}));
+ const reports=patches.map(p=>p.definition.edges.map((_,i)=>({edge:i+1,requested:p.definition.modes[i],status:'Free boundary'})));
+ for(const list of refs.values()){
+  if(list.length===1)continue;
+  if(list.length!==2||list[0].patch===list[1].patch)throw Error('Nonmanifold shared edge; select a two-sided patch group');
+  const [a,b]=list,A=defs[a.patch],B=defs[b.patch];
+  if(A.modes[a.edge]!=='smooth'||B.modes[b.edge]!=='smooth'){
+   for(const q of list)reports[q.patch][q.edge].status=A.modes[a.edge]===B.modes[b.edge]?'Crease (G0)':'Conflicting requests; crease retained (G0)';
+   continue;
+  }
+  for(const t of [.001,.05,.25,.5,.75,.95,.999]){
+   const da=curveDerivative(A.edges[a.edge],t),db=curveDerivative(B.edges[b.edge],t);
+   if(!da||!db)throw Error('Smooth edge requires regular tangent along boundary');
+  }
+  const bothSamePlane=A.planar&&B.planar&&Math.abs(dot(A.planar.frame.z,B.planar.frame.z))>1-1e-9;
+  if(!bothSamePlane){A.planar=undefined;B.planar=undefined;}
+   A.ribbons[a.edge]={otherCenter:B.center,otherReversed:patches[a.patch].directions[a.edge]!==patches[b.patch].directions[b.edge]};
+   B.ribbons[b.edge]={otherCenter:A.center,otherReversed:patches[a.patch].directions[a.edge]!==patches[b.patch].directions[b.edge]}
+  for(const q of list)reports[q.patch][q.edge].status='Matched tangent plane (G1); corner compatibility not guaranteed';
+ }
+ return patches.map((p,i)=>{
+  const def=defs[i];
+  for(let j=0;j<def.edges.length;j++)if(def.ribbons[j]){
+   let incompatible=false;
+   for(const end of [0,1]){
+    const adjacent=end===0?(j+def.edges.length-1)%def.edges.length:(j+1)%def.edges.length;
+    const tangent=curveDerivative(def.edges[adjacent],end===0?1:0);
+    const n=boundaryEdgeNormal(def,j,end===0?.000001:.999999);
+    if(!n||!tangent||length(tangent)<curveTolerance||Math.abs(dot(unit(tangent),n))>1e-3)incompatible=true;
+   }
+   if(incompatible)reports[i][j].status='G1 on regular seam; incompatible or singular corner tangent (endpoint excluded)';
+   else reports[i][j].status='G1 on regular seam; corner derivatives undefined in polygon chart';
+  }
+  const q=boundaryResult(def,p.sourceCurves,p.edgeRules,p.directions);
+  return {...q,properties:{...q.properties,continuity:reports[i]}}
+ })
 }
