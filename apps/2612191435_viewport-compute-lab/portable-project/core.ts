@@ -36,6 +36,7 @@ export type CurveDefinition =
  | {readonly type:'polyline';readonly vertices:readonly V[];readonly closed:boolean}
  | {readonly type:'bezier';readonly controls:readonly V[]}
  | {readonly type:'spline';readonly fit:readonly V[]}
+ | {readonly type:'pieces';readonly segments:readonly CurveDefinition[];readonly breaks:readonly number[];readonly closed:boolean}
  | {readonly type:'arc';readonly origin:V;readonly x:V;readonly y:V;readonly radius:number;readonly start:number;readonly sweep:number};
 export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition};
 export const curveTolerance=1e-8;
@@ -52,7 +53,7 @@ export type SurfaceInput=Surface|Plane;
 export type Guide={id:string;at:number};
 export type Cell=Member&{corners:Quad;normal:V;faceNormal?:V;surfacePoint?:V;surfaceFrame?:Frame;uv?:{u0:number;u1:number;v0:number;v1:number}};
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
-export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object;ordered?:boolean;repeat?:boolean;minItems?:number};
+export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];options?:string[];default?:number|string|object;ordered?:boolean;repeat?:boolean;minItems?:number;perReference?:'corner'|'edge'};
 export type HandleMode='point'|'vector'|'length'|'radius'|'planeWidth'|'planeHeight'|'frameOffsetX'|'frameOffsetY';
 export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:HandleMode;argument:number}[];inputHandles?:{argument:number;value:string;modes?:HandleMode[]};replaceDisplayArgument?:number;orderedHandles?:{argument:number;label:string}};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
@@ -92,8 +93,21 @@ function pathSegment(points:V[],t:number){
  for(let i=1;i<points.length;i++){const segment=length(sub(points[i],points[i-1]));if(distance<=previous+segment||i===points.length-1)return {a:points[i-1],b:points[i],u:Math.max(0,Math.min(1,(distance-previous)/segment)),total,i};previous+=segment}
  throw Error('Empty curve')
 }
+function pieceAt(def:Extract<CurveDefinition,{type:'pieces'}>,t:number){
+ const next=def.breaks.findIndex(b=>b>t),i=next<0?def.segments.length-1:Math.max(0,next-1);
+ const span=def.breaks[i+1]-def.breaks[i];return {i,span,u:Math.max(0,Math.min(1,(t-def.breaks[i])/span))};
+}
+function reversedDefinition(def:CurveDefinition):CurveDefinition{
+ if(def.type==='line')return {...def,start:def.end,end:def.start};
+ if(def.type==='polyline')return {...def,vertices:def.closed?[def.vertices[0],...def.vertices.slice(1).reverse()]:[...def.vertices].reverse()};
+ if(def.type==='bezier')return {...def,controls:[...def.controls].reverse()};
+ if(def.type==='spline')return {...def,fit:[...def.fit].reverse()};
+ if(def.type==='pieces')return {...def,segments:[...def.segments].reverse().map(reversedDefinition),breaks:[...def.breaks].reverse().map(t=>1-t)};
+ return {...def,start:def.start+def.sweep,sweep:-def.sweep};
+}
 export function evaluateCurve(def:CurveDefinition,t:number):V{
  t=normalizedParameter(t);
+ if(def.type==='pieces'){const {i,u}=pieceAt(def,t);return evaluateCurve(def.segments[i],u)}
  if(def.type==='line')return mix(def.start,def.end,t);
  if(def.type==='polyline'){const {a,b,u}=pathSegment(pathVertices(def),t);return mix(a,b,u)}
  if(def.type==='bezier')return casteljau(def.controls,t);
@@ -105,6 +119,13 @@ export function evaluateCurve(def:CurveDefinition,t:number):V{
 // Polyline corners/seams deliberately do not invent a single tangent.
 export function curveDerivative(def:CurveDefinition,t:number):V|undefined{
  t=normalizedParameter(t);
+ if(def.type==='pieces'){
+  const {i,u,span}=pieceAt(def,t),d=curveDerivative(def.segments[i],u);
+  if(!d)return;
+  const previous=u<=1e-9?(i>0?i-1:def.closed?def.segments.length-1:-1):u>=1-1e-9&&def.closed&&i===def.segments.length-1?0:-1;
+  if(previous>=0){const other=curveDerivative(def.segments[previous],u<=1e-9?1:0);if(!other||length(other)<curveTolerance||length(d)<curveTolerance||dot(unit(other),unit(d))<1-1e-8)return}
+  return mul(d,1/span)
+ }
  if(def.type==='line')return sub(def.end,def.start);
  if(def.type==='polyline'){
   if(def.closed&&(t===0||t===1))return;
@@ -120,6 +141,7 @@ export function curveDerivative(def:CurveDefinition,t:number):V|undefined{
 export const curveLengthTolerance=1e-6;
 export function curveLength(def:CurveDefinition,tolerance=curveLengthTolerance):number{
  if(!Number.isFinite(tolerance)||tolerance<=0)throw Error('Length tolerance must be positive');
+ if(def.type==='pieces')return def.segments.reduce((sum,segment)=>sum+curveLength(segment,tolerance/def.segments.length),0);
  if(def.type==='line'||def.type==='polyline')return pathLength(pathVertices(def));
  if(def.type==='arc')return def.radius*Math.abs(def.sweep);
  const speed=(t:number)=>length(curveDerivative(def,t)!);
@@ -135,6 +157,7 @@ export function curveLength(def:CurveDefinition,tolerance=curveLengthTolerance):
 }
 export type CurvePreviewQuality={tolerance?:number;maxSegments?:number};
 export function tessellateCurve(def:CurveDefinition,quality:CurvePreviewQuality={}):V[]{
+ if(def.type==='pieces')return def.segments.flatMap((segment,i)=>tessellateCurve(segment,quality).slice(i?1:0));
  if(def.type==='line'||def.type==='polyline')return pathVertices(def).map(copyPoint);
  const tolerance=quality.tolerance??.002,maxSegments=quality.maxSegments??512;
  if(!Number.isFinite(tolerance)||tolerance<=0||!Number.isInteger(maxSegments)||maxSegments<4||maxSegments>4096)throw Error('Use positive preview tolerance and 4-4096 maximum segments');
@@ -158,8 +181,46 @@ export function polyline(points:Point[],closure:'open'|'closed'='open'):Curve{
  if(closure==='closed'&&length(sub(vertices[0],vertices.at(-1)!))<=curveTolerance)throw Error('Closed polyline closes automatically; do not repeat its first point');
  return definedCurve({type:'polyline',vertices,closed:closure==='closed'},'polyline '+closure)
 }
+// An absent corner is sharp; smooth is local quadratic rounding; a number
+// is the requested circular radius in metres.
+export type CornerMode='smooth'|number;
+export function mixedCurve(points:Point[],closure:'open'|'closed'='open',corners:CornerMode[]=[]):Curve{
+ const closed=closure==='closed',n=points.length;
+ if(!['open','closed'].includes(closure)||n<(closed?3:2)||n>256||!Array.isArray(corners)||corners.some(c=>c!=='smooth'&&(!Number.isFinite(c)||c<0)))throw Error('Use 2-256 ordered points (3+ closed) and smooth or nonnegative radii');
+ const p=points.map(q=>copyPoint(q.p)),modes=p.map((_,i)=>!closed&&(i===0||i===n-1)?0:corners[i]??0);
+ const next=(i:number)=>(i+1)%n,prev=(i:number)=>(i+n-1)%n;
+ for(let i=0;i<(closed?n:n-1);i++)if(length(sub(p[next(i)],p[i]))<=curveTolerance)throw Error('Coincident consecutive curve points');
+ const nodes=p.map((b,i)=>{
+  const mode=modes[i],a=p[prev(i)],c=p[next(i)];
+  if(mode===0)return {from:b,to:b,segment:undefined,requested:mode,effective:0,limit:0};
+  const incoming=unit(sub(a,b)),outgoing=unit(sub(c,b)),angle=Math.acos(Math.max(-1,Math.min(1,dot(incoming,outgoing))));
+  if(Math.PI-angle<1e-7)return {from:b,to:b,segment:undefined,requested:mode,effective:0,limit:0};
+  if(angle<1e-7)throw Error('Cannot round a reversing corner '+(i+1));
+  const ta=Math.tan(angle/2),la=length(sub(a,b)),lb=length(sub(c,b));
+  const budget=Math.min(la*(modes[prev(i)]===0?1:.5),lb*(modes[next(i)]===0?1:.5)),max=budget*ta;
+  const effective=mode==='smooth'?0:Math.min(mode,max);
+  const from=add(b,mul(incoming,mode==='smooth'?la/2:effective/ta)),to=add(b,mul(outgoing,mode==='smooth'?lb/2:effective/ta));
+  let segment:CurveDefinition;
+  if(mode==='smooth')segment={type:'bezier',controls:[from,b,to]};
+  else{
+   const origin=add(b,mul(unit(add(incoming,outgoing)),effective/Math.sin(angle/2)));
+   const x=unit(sub(from,origin)),y=mul(incoming,-1);
+   segment={type:'arc',origin,x,y,radius:effective,start:0,sweep:Math.PI-angle};
+  }
+  return {from,to,segment,requested:mode,effective,limit:max}
+ });
+ const segments:CurveDefinition[]=[];
+ const straight=(a:V,b:V)=>{if(length(sub(a,b))>curveTolerance)segments.push({type:'line',start:a,end:b})};
+ for(let i=0;i<(closed?n:n-1);i++){const a=nodes[i],b=nodes[next(i)];if(a.segment)segments.push(a.segment);straight(a.to,b.from)}
+ if(!segments.length)throw Error('Empty mixed curve');
+ const lengths=segments.map(s=>curveLength(s)),total=lengths.reduce((a,b)=>a+b,0);let cumulative=0;
+ const breaks=[0,...lengths.map(l=>(cumulative+=l)/total)];breaks[breaks.length-1]=1;
+ const result=definedCurve({type:'pieces',segments,breaks,closed},'mixed corner curve');
+ return {...result,properties:{...result.properties,corners:nodes.map(({requested,effective,limit},i)=>({index:i,requested,effectiveRadius:requested==='smooth'?null:effective,maxRadius:limit})),segments:segments.length}}
+}
 export function chord(c:Curve):Curve{return line(point(...sample(c,0)),point(...sample(c,1)))}
 export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):CurveDefinition{
+ if(def.type==='pieces')return {...def,segments:def.segments.map(c=>mapCurveDefinition(c,transform))};
  if(def.type==='line')return {type:'line',start:transform(def.start),end:transform(def.end)};
  if(def.type==='polyline')return {...def,vertices:def.vertices.map(transform)};
  if(def.type==='bezier')return {...def,controls:def.controls.map(transform)};
@@ -169,6 +230,7 @@ export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):Curve
 }
 export function reverseCurve(c:Curve):Curve{
  const def=curveDefinition(c);
+ if(def.type==='pieces')return definedCurve(reversedDefinition(def),'reversed mixed curve');
  if(def.type==='line')return definedCurve({type:'line',start:copyPoint(def.end),end:copyPoint(def.start)},'reversed line');
  if(def.type==='polyline'){const vertices=def.closed?[def.vertices[0],...def.vertices.slice(1).reverse()]:[...def.vertices].reverse();return definedCurve({...def,vertices},'reversed polyline')}
  if(def.type==='bezier')return definedCurve({...def,controls:[...def.controls].reverse()},'reversed Bézier');
@@ -267,7 +329,8 @@ export function surfacePartials(def:SurfaceDefinition,u:number,v:number):Surface
  return {u:du,v:dv,diagnostics}
 }
 export type SurfacePreviewQuality={uSegments?:number;vSegments?:number};
-function curveBreaks(def:CurveDefinition):number[]{
+export function curveBreaks(def:CurveDefinition):number[]{
+ if(def.type==='pieces')return def.breaks.slice(1,-1);
  if(def.type==='polyline'){const p=pathVertices(def),total=pathLength(p);let sum=0;return p.slice(1,-1).map((q,i)=>(sum+=length(sub(q,p[i])))/total)}
  if(def.type==='spline')return def.fit.slice(1,-1).map((_,i)=>(i+1)/(def.fit.length-1));
  return []
@@ -321,13 +384,13 @@ export function extrusionSurface(profile:Curve,displacement:V):Surface{
  return definedSurface(def)
 }
 export function isClosedCurve(c:Curve){
- const def=curveDefinition(c);return def.type==='polyline'&&def.closed||def.type==='arc'&&Math.abs(Math.abs(def.sweep)-2*Math.PI)<=1e-9
+ const def=curveDefinition(c);return def.type==='pieces'&&def.closed||def.type==='polyline'&&def.closed||def.type==='arc'&&Math.abs(Math.abs(def.sweep)-2*Math.PI)<=1e-9
 }
 type P2=[number,number];
 const area2=(a:P2,b:P2,c:P2)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 function capPolygon(profile:Curve){
  const def=curveDefinition(profile);
- if(!isClosedCurve(profile))throw Error('Closed extrusion needs a closed polyline or full circle');
+ if(!isClosedCurve(profile)||!['polyline','arc'].includes(def.type))throw Error('Closed extrusion needs a closed polyline or full circle');
  const vertices=def.type==='polyline'?[...def.vertices]:Array.from({length:32},(_,i)=>evaluateCurve(def,i/32));
  const origin=vertices[0],x=unit(sub(vertices[1],origin));let n:V|undefined;
  for(const p of vertices.slice(2)){const q=cross(x,sub(p,origin));if(length(q)>surfaceTolerance){n=unit(q);break}}

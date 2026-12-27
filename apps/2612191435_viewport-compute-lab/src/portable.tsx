@@ -6,7 +6,7 @@ import {decodeAssets,browserRhino} from './rhino-browser.ts';
 import {export3dm,type ExportRequest} from '../portable-project/rhino-export.ts';
 import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
-import {starterProjectFiles,newProjectFiles} from './portable-files.ts';
+import {starterProjectFiles,newProjectFiles,boundaryProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
@@ -420,7 +420,7 @@ function rawInput(port:Port,text:string):string{
  if(['json','references','placements','guides'].includes(port.kind))return JSON.stringify(JSON.parse(text));
  return text;
 }
-function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{editable:boolean;pick:()=>void;follow?:()=>void;followRef?:(ref:string)=>void;pending?:string[];mixed?:boolean;batch?:boolean;memberRoot?:string}){
+function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{editable:boolean;pick:()=>void;follow?:()=>void;followRef?:(ref:string)=>void;pending?:string[];mixed?:boolean;batch?:boolean;memberRoot?:string;related?:string[]}){
  const disabled=!opts.editable, label=port.label;
  let body:ReactNode;
  if(port.kind==='reference'){
@@ -448,6 +448,10 @@ function inputControl(port:Port,value:string,update:(text:string)=>void,opts:{ed
   let items:PageItem[]=[];try{items=JSON.parse(value)}catch{}if(!Array.isArray(items))items=[];
   const emit=()=>update(JSON.stringify(items));
   body=<>{items.map((item,i)=><div key={i} className={'placement-editor grid gap-2 rounded-lg border p-2'+(placementSelection===i?' placement-selected':'')}><strong>{item.type+' '+(item.ref??'')}</strong>{item.type==='text'?<Field aria-label={'Placement '+(i+1)+' text'} value={item.text??''} disabled={disabled} commit={s=>{item.text=s;emit()}}/>:<NativeSelect className="w-full" aria-label={'Placement '+(i+1)+' reference'} value={item.ref??''} disabled={disabled} onChange={e=>{item.ref=e.target.value;emit()}}>{Object.entries(model.values).filter(([,v])=>v.kind===item.type).map(([n])=><NativeSelectOption key={n} value={n}>{n}</NativeSelectOption>)}</NativeSelect>}<div className="grid grid-cols-2 gap-2">{(['x','y','w','h'] as const).map(k=><Label key={k}>{k}<Field type="number" step=".01" aria-label={'Placement '+(i+1)+' '+k} value={String(item[k])} disabled={disabled} commit={s=>{item[k]=Number(s);emit()}}/></Label>)}</div><Action disabled={disabled} onClick={()=>{items.splice(i,1);emit()}}>Remove placement {i+1}</Action></div>)}<div className="flex flex-wrap gap-1.5">{(['view','table','text'] as const).map(kind=>{const ref=Object.entries(model.values).find(([,v])=>v.kind===kind)?.[0];return <Action key={kind} disabled={disabled||kind!=='text'&&!ref} onClick={()=>{items.push({type:kind,...(kind==='text'?{text:'Text'}:{ref}),x:.05,y:.05,w:.4,h:.3});emit()}}>Add {kind} placement</Action>})}</div></>;
+ }else if(port.perReference==='corner'){
+  let values:(number|'smooth')[]=[];try{values=JSON.parse(value)}catch{}
+  const refs=opts.related??[],emit=(i:number,next:number|'smooth')=>update(JSON.stringify(refs.map((_,j)=>j===i?next:values[j]??0)));
+  body=<>{refs.map((ref,i)=><div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1 items-center text-xs"><code>{ref}</code><NativeSelect aria-label={'Corner '+(i+1)} disabled={disabled} value={values[i]==='smooth'?'smooth':'radius'} onChange={e=>emit(i,e.target.value==='smooth'?'smooth':0)}><NativeSelectOption value="radius">Radius / sharp</NativeSelectOption><NativeSelectOption value="smooth">Smooth</NativeSelectOption></NativeSelect>{values[i]!=='smooth'&&<><span>Radius (m)</span><Field aria-label={'Radius '+(i+1)} type="number" min="0" step="any" value={String(values[i]??0)} disabled={disabled} commit={v=>emit(i,Number(v))}/></>}</div>)}</>;
  }else if(port.options){
   let selected=value;try{selected=JSON.parse(value)}catch{}
   body=<NativeSelect className="w-full" aria-label={label} value={selected} disabled={disabled} onChange={e=>update(JSON.stringify(e.target.value))}>{port.options.map(o=><NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}</NativeSelect>;
@@ -493,7 +497,7 @@ function inspectorArgument(name:string,port:Port,arg:Argument,path:number[],disa
  const nested=arg.call&&!arg.ref?model.commands.find(c=>c.name===arg.call!.command):undefined;
  if(nested&&arg.call&&path.length<=3)return <div className="grid min-w-0 gap-2 border-l pl-2"><Label>{port.label}: {nested.label}</Label>{nested.ports.map((p,i)=>arg.call!.args[i]&&<Fragment key={i}>{inspectorArgument(name,p,arg.call!.args[i],[...path,i],disabled)}</Fragment>)}</div>;
  const supported=writableInput(port,arg),editable=!disabled&&supported;
- return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{if(port.kind==='reference'&&path.length===1)replaceInput(name,path[0],s);else void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true);render()}},{editable,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{path.length===1&&port.kind==='reference'&&arg.ref&&current(arg.ref)?.kind==='curve'&&supported&&supportsCommand('move')&&<Action disabled={disabled} onClick={()=>insertMove(name,path[0],arg.ref!)}>Insert Move · {port.label}</Action>}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
+ return <>{inputControl(port,port.kind==='reference'?(arg.ref??arg.text):arg.text,s=>{try{if(port.kind==='reference'&&path.length===1)replaceInput(name,path[0],s);else void commit(editArgumentPath(source(),name,path,s),selection)}catch(e){status(String(e),true);render()}},{editable,related:port.perReference?listReferences(definitions(source()).get(name)?.args[0]?.text??'[]'):undefined,memberRoot:port.kind==='memberKeys'?memberRoot:undefined,pick:()=>startReference({port,index:path[0],edit:name,path}),followRef:port.kind==='objects'?followInput:undefined,follow:arg.ref&&current(arg.ref)?()=>followInput(arg.ref!):undefined})}{path.length===1&&port.kind==='reference'&&arg.ref&&current(arg.ref)?.kind==='curve'&&supported&&supportsCommand('move')&&<Action disabled={disabled} onClick={()=>insertMove(name,path[0],arg.ref!)}>Insert Move · {port.label}</Action>}{!supported&&<><small className="text-sm text-muted-foreground">Computed or unsupported expression - read-only</small><Action onClick={()=>focusSource(name,path[0],true)}>Open {port.label} expression in Script</Action>{arg.ref&&current(arg.ref)&&port.kind!=='reference'&&<Action onClick={()=>followInput(arg.ref!)}>Follow {port.label}</Action>}</>}</>
 }
 function previewChange(text:string,label:string,pick:Pick){
  if(activity||busy||!ready||text===source())return;
@@ -508,7 +512,7 @@ function inspectorContent(){
   {draftError&&<p role="alert">{draftError}</p>}
   <Action disabled={!preview||busy} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action>
  </div>;
- if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/>{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!!d.insert&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.descriptor.label}</h2>{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}<Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/>{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}<Action variant="default" disabled={busy||!!draftError||!!d.insert&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
@@ -784,9 +788,9 @@ async function applyFiles(next:Files,reset:boolean,submitted:SourceRevision){
  else{undoStack.push({source:submitted.files});redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }
-async function createProject(){
+async function createProject(geometryDemo=false){
  if(busy||!allowReplace())return;
- try{busy=true;await applyFiles(newProjectFiles(),true,captureSource());attachFolder(undefined);status('New executable project · ready to create')}
+ try{busy=true;await applyFiles(geometryDemo?boundaryProjectFiles():newProjectFiles(),true,captureSource());attachFolder(undefined);status('New executable project · ready to create')}
  catch(e){status(String(e),true)}finally{busy=false;render()}
 };
 async function openProject(){
@@ -920,7 +924,8 @@ const actions:ActionCommand[]=[
  {name:'graphZoomIn',label:'Zoom graph in',category:'App actions',icon:'ZoomIn',controls:['graph-plus'],enabled:()=>graphActive,run:graphZoomIn},
  {name:'graphFit',label:'Fit graph',category:'App actions',icon:'Frame',controls:['graph-fit'],enabled:()=>graphActive,run:graphFit},
  {name:'run',label:'Run',category:'Project operations',icon:'Play',controls:['run'],terms:'evaluate project source',enabled:idle,run:()=>evaluate(false,true)},
- {name:'new',label:'New project',category:'Project operations',icon:'FilePlus',controls:['new'],enabled:idle,run:createProject},
+ {name:'new',label:'New project',category:'Project operations',icon:'FilePlus',controls:['new'],enabled:idle,run:()=>createProject()},
+ {name:'boundaryDemo',label:'Boundary geometry demo',category:'Project operations',icon:'Spline',enabled:idle,run:()=>createProject(true)},
  {name:'open',label:'Open project',category:'Project operations',icon:'FolderOpen',controls:['open'],enabled:idle,run:openProject},
  {name:'save',label:'Save project',category:'Project operations',icon:'Save',controls:['save'],terms:'sync folder',enabled:idle,run:()=>folder?syncProject():copyProject(true)},
  {name:'export',label:'Export project',category:'Project operations',icon:'Download',controls:['export'],terms:'source folder copy',enabled:idle,run:()=>copyProject(false)},

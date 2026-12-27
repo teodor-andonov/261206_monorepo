@@ -33,5 +33,23 @@ export function newProjectFiles():ProjectFiles{
  const imports=starterFiles['project.ts'].split('\n').filter(line=>line.startsWith('import ')).join('\n');
  const commandRegistry=starterFiles['project.ts'].split('\n').find(line=>line.startsWith('export const commands ='));
  if(!commandRegistry)throw Error('Missing default command catalogue');
- return {...starterProjectFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry+'\n'};
+ return {...starterProjectFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry.replace('...geometryCommands','...geometryCommands,...boundaryCommands')+'\n'};
+}
+
+export function boundaryProjectFiles():ProjectFiles{
+ const base=newProjectFiles();
+ const imports=starterFiles['project.ts'].split('\n').filter(line=>line.startsWith('import ')).join('\n');
+ const script=imports+`
+
+export const A=point(0,0,0);
+export const B=point(2,0,0);
+export const C=point(2,2,0);
+export const D=point(0,2,0);
+export const profile=mixedCurve([A,B,C,D],"closed",[0.3,"smooth",0,0.15]);
+export const shared=mixedCurve([A,B,C],"open",[0,"smooth",0]);
+export const display=["A","B","C","D","profile","shared"];
+export const groups={"Boundary geometry":["A","B","C","D","profile","shared"]};
+export const commands = [...geometryCommands,...boundaryCommands,...extraGeometryCommands,...representationCommands,...transformCommands];
+`;
+ return {...base,'project.ts':script};
 }
