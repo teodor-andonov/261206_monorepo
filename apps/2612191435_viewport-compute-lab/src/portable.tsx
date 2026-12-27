@@ -322,10 +322,11 @@ function handlePlans(pick:Pick,defs:ReturnType<typeof definitions>,multiple=fals
 
 function defaultCornerRadius(refs:string[],i:number){const points=refs.map(r=>(current(r) as Point|undefined)?.p),p=points[i],a=points[(i+refs.length-1)%refs.length],b=points[(i+1)%refs.length];return p&&a&&b?Math.max(.0001,Math.min(length(sub(p,a)),length(sub(p,b)))*.2):.1}
 function cornerControls():CornerControl[]{
- if(!ready||busy||activity||multi.length||selection.member)return [];
+ if(!ready||busy||activity||multi.length||selection.member||!trail.length||!samePick(trail.at(-1)!.selected[0]??{name:''},selection))return [];
  const name=selection.name,def=definitions(source()).get(name),cmd=descriptor(name),cornerIndex=cmd?.ports.findIndex(p=>p.perReference==='corner')??-1;
  if(!def||cornerIndex<0||!def.args[cornerIndex]?.editable||!Array.isArray(def.args[cornerIndex].literal))return [];
  const refs=listReferences(def.args[0].text),closed=def.args[1]?.literal==='closed',values=def.args[cornerIndex].literal as (number|'smooth')[];
+ if(!refs.some(r=>revealed.has(r)))return [];
  const points=refs.map(r=>current(r) as Point|undefined);
  return points.flatMap((p,i)=>{
   if(!p?.p||!closed&&(i===0||i===refs.length-1))return [];
@@ -343,7 +344,7 @@ function cornerControls():CornerControl[]{
    if(phase==='preview'){dragPending={text,session:dragGeneration};void pumpDrag()}
    else{dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined;void commit(text,{name})}
   };
-  return [{index:i,position:p.p,mode,radius,step:Math.max(.00001,size/200),action}]
+  return [{index:i,position:p.p,mode,radius,detail:name+' · '+refs[i]+' · curve corner setting (m)',step:Math.max(.00001,size/200),action}]
  })
 }
 

@@ -6,7 +6,7 @@ import {selectionBlue,editableOrange,interactionAppearance} from './focus-colors
 import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type PlacementHit} from './point-placement.ts';
 
  type CornerMode='sharp'|'smooth'|'radius';
- export type CornerControl={index:number;position:V;mode:CornerMode;radius:number;step:number;action:(phase:'tap'|'start'|'preview'|'end'|'cancel',value:number)=>void};
+ export type CornerControl={index:number;position:V;mode:CornerMode;radius:number;detail?:string;step:number;action:(phase:'tap'|'start'|'preview'|'end'|'cancel',value:number)=>void};
 
 export type Gizmo={detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 import {type Pick,pickContains} from '../portable-project/occurrence.ts';
@@ -38,7 +38,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
    cornerLayer.replaceChildren();cornerData=[];
    for(const c of items){
     const button=document.createElement('button');button.type='button';button.className='corner-control';button.dataset.mode=c.mode;button.dataset.corner=String(c.index);
-    button.textContent=caption(c);button.setAttribute('aria-label','Curve corner '+(c.index+1)+': '+caption(c));button.title='Tap to cycle Sharp, Smooth, Radius. Drag Radius left/right.';
+    button.textContent=caption(c);button.setAttribute('aria-label','Curve corner '+(c.index+1)+': '+caption(c));button.title=(c.detail?c.detail+' — ':'')+'Tap to cycle Sharp, Smooth, Radius. Drag Radius left/right.';
     button.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.stopPropagation();button.setPointerCapture(e.pointerId);cornerGesture={id:e.pointerId,start:e.clientX,value:c.radius,moving:false,control:c,button}});
     button.addEventListener('pointermove',e=>{const g=cornerGesture;if(!g||g.id!==e.pointerId||c.mode!=='radius')return;
      const dx=e.clientX-g.start;if(!g.moving&&Math.abs(dx)<4)return;
@@ -62,7 +62,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   orbit.target.set(0,0,1.4);
   camera.position.set(6.7,-10.4,5);
   orbit.update();
-  const grid=new T.GridHelper(26,26,0x404755,0x303744);grid.rotation.x=Math.PI/2;scene.add(grid);
+  const grid=new T.GridHelper(26,26,0x404755,0x303744);grid.rotation.x=Math.PI/2;grid.position.z=-.01;grid.renderOrder=-10;scene.add(grid);
   const content=new T.Group(), decorations=new T.Group();
   scene.add(content,decorations);const ambient=new T.HemisphereLight(0xffffff,0x777d88,2);const light=new T.DirectionalLight(0xffffff,1.6);light.position.set(3,-4,8);scene.add(ambient,light);
   const proxy=new T.Object3D();scene.add(proxy);
@@ -89,8 +89,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
  function showPlacement(hit?:PlacementHit){const projected=hit&&screen(hit.point);snapMarker.hidden=!projected;if(!hit||!projected){delete host.dataset.snapReason;return}snapMarker.style.left=projected[0]+'px';snapMarker.style.top=projected[1]+'px';snapMarker.textContent=hit.reason+' · U '+Number(hit.local[0].toFixed(4))+' V '+Number(hit.local[1].toFixed(4));host.dataset.snapReason=hit.reason;}
  function setPointPlacement(config?:PointPlacement){
   if(config&&!placement)previousGridScale=grid.scale.x;
-  if(config){const f=config.frame;grid.position.copy(v(f.origin));grid.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(v(f.x),v(f.z),v(f.y).negate()));grid.scale.setScalar(config.gridStep||1)}
-  else if(placement){grid.position.set(0,0,0);grid.rotation.set(Math.PI/2,0,0);grid.scale.setScalar(previousGridScale)}
+  if(config){const f=config.frame;grid.position.copy(v(f.origin)).addScaledVector(v(f.z),-.01);grid.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(v(f.x),v(f.z),v(f.y).negate()));grid.scale.setScalar(config.gridStep||1)}
+  else if(placement){grid.position.set(0,0,-.01);grid.rotation.set(Math.PI/2,0,0);grid.scale.setScalar(previousGridScale)}
   if(config||placement)dirty=true;placement=config;showPlacement();
  }
   const report=(phase:'start'|'preview'|'end'|'cancel')=>{
@@ -307,7 +307,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     const hex=(name:string,fallback:number)=>{const s=style.getPropertyValue(name).trim();return /^#[\da-f]{6}$/i.test(s)?parseInt(s.slice(1),16):fallback;};
     color={background:hex('--scene',0x141820),text:hex('--scene-ink',0xe0e9fa),muted:hex('--scene-muted',0x8b98ac)};
     scene.background=new T.Color(color.background);
-    grid.material.color.setHex(hex('--scene-grid',0x303744));grid.material.transparent=true;grid.material.opacity=0.27;
+    grid.material.color.setHex(hex('--scene-grid',0x303744));grid.material.transparent=true;grid.material.depthWrite=false;grid.material.opacity=0.27;
   }
   let fitWide=false;
   function fitProjection(w:number,h:number){

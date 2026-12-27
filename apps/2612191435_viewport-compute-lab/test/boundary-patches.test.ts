@@ -122,3 +122,37 @@ test('reject unresolved curve networks and nested planar holes rather than silen
  assert.throws(()=>discoverPatches([...outer,line(p([1,1,0]),p([2,2,0]))]),/Some selected curves/);
  assert.equal(discoverPatches([...outer,...loop([[5,0,0],[6,0,0],[6,1,0],[5,1,0]])]).length,2);
 });
+
+test('curved overhanging divider is restricted to exact bounded regions',()=>{
+ const outline=mixedCurve([p([0,0,0]),p([4,0,0]),p([4,4,0]),p([0,4,0])],'closed',[0,0,0,0]);
+ const vertical=line(p([2,0,0]),p([2,4,0]));
+ for(const mode of ['smooth',.7] as const){
+  const curved=mixedCurve([p([-1,1,0]),p([1,3,0]),p([5,2,0])],'open',[0,mode,0]);
+  const faces=discoverPatches([outline,vertical,curved]);assert.equal(faces.length,4);
+  const area=faces.flatMap(f=>f.geometry??[]).reduce((sum,t)=>sum+length(cross(sub(t.points[1],t.points[0]),sub(t.points[2],t.points[0])))/2,0);
+  assert(Math.abs(area-16)<.015,'area '+area);
+  for(const f of faces)for(const e of f.definition.edges)for(const t of [0,.25,.5,.75,1]){const q=evaluateCurve(e,t);assert(q[0]>=-1e-6&&q[0]<=4+1e-6&&q[1]>=-1e-6&&q[1]<=4+1e-6)}
+  assert(faces.some(f=>f.definition.edges.some(e=>e.type==='pieces'||e.type==='bezier'||e.type==='arc')));
+  // Evaluate the derived curved portions against the original evaluator.
+  const original=curveDefinition(curved);
+  for(const edge of faces.flatMap(f=>f.definition.edges).filter(e=>e.type==='pieces'||e.type==='bezier'||e.type==='arc'))for(const t of [.2,.5,.8]){
+   const q=evaluateCurve(edge,t),dist=(u:number)=>length(sub(q,evaluateCurve(original,u)));
+   let best=0;for(let i=1;i<=128;i++)if(dist(i/128)<dist(best))best=i/128;
+   let lo=Math.max(0,best-1/128),hi=Math.min(1,best+1/128);
+   for(let j=0;j<40;j++){const x=(2*lo+hi)/3,y=(lo+2*hi)/3;if(dist(x)<dist(y))hi=y;else lo=x}
+   assert(dist((lo+hi)/2)<1e-6,'restricted curve changed shape');
+  }
+ }
+ const horizontal=mixedCurve([p([-1,1,0]),p([1,3,0]),p([5,2,0])],'open',[0,'smooth',0]);
+ const bentVertical=mixedCurve([p([1,-1,0]),p([3,2,0]),p([2,5,0])],'open',[0,'smooth',0]);
+ assert.equal(discoverPatches([outline,horizontal,bentVertical]).length,4);
+ const lifted=mixedCurve([p([-1,1,.1]),p([1,3,.1]),p([5,2,.1])],'open',[0,'smooth',0]);
+ assert.throws(()=>discoverPatches([outline,vertical,lifted]),/Some selected curves/);
+});
+test('curved 3D canopy returns four nonplanar patches with shared exact inputs',async()=>{
+ const {canopyPatches}=await import('../portable-project/boundary-demo.ts');
+ assert.equal(canopyPatches.length,4);assert(canopyPatches.every(p=>!p.definition.planar&&p.geometry!.every(t=>t.shaded&&t.showEdges===false)));
+ const incidence=new Map<Curve,number>();for(const patch of canopyPatches)for(const c of patch.sourceCurves)incidence.set(c,(incidence.get(c)??0)+1);
+ assert.equal([...incidence.values()].filter(n=>n===2).length,4);
+ assert.equal([...incidence.values()].filter(n=>n===1).length,8);
+});

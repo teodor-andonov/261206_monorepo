@@ -12,7 +12,7 @@ try{
  for(const cmd of ['action:new','action:open','action:publish','action:referenceRhino','action:delete'])await page.locator('[data-command="'+cmd+'"]').waitFor();
  // Author a new curve after an existing Patch, then extend the existing call.
  await row('gridA').click();await row('gridC').click({modifiers:['Control']});await click('Line through points');await form.getByRole('button',{name:'Apply',exact:true}).click();await valid();await row('line1').waitFor();
- const before=await source();await row('gridPatches').click();await page.getByLabel('Add Boundary curves',{exact:true}).selectOption('line1');
+ const before=await source();await row('gridPatches').click();await page.getByLabel('Add Boundary curves',{exact:true}).selectOption('gridCrossCurve');await preview();assert(await form.getByText('4 patches found',{exact:true}).count());await form.getByRole('button',{name:'Apply',exact:true}).click();await valid();const curved=await source();assert.match(curved,/gridPatches=discoverPatches\(\[gridDivide, gridOutline, gridCrossCurve\]/);await click('Undo');await valid();assert.equal(await source(),before);await row('gridPatches').click();await page.getByLabel('Add Boundary curves',{exact:true}).selectOption('line1');
  await preview();assert.equal(await form.locator('h2').innerText(),'Edit Patch');assert(await form.getByText('4 patches found',{exact:true}).count());
  await form.getByRole('button',{name:'Apply',exact:true}).click();await valid();
  const after=await source();assert.match(after,/gridPatches=discoverPatches\(\[gridDivide, gridOutline, line1\]/);assert(after.indexOf('export const line1')<after.indexOf('export const gridPatches'));
