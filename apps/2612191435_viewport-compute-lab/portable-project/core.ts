@@ -43,6 +43,7 @@ export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
 export type SurfaceDefinition=
+ | BoundaryDefinition
  | {readonly type:'plane';readonly frame:Frame;readonly width:number;readonly height:number}
  | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]}
  | {readonly type:'coons';readonly bottom:CurveDefinition;readonly right:CurveDefinition;readonly top:CurveDefinition;readonly left:CurveDefinition}
@@ -294,6 +295,7 @@ function loftInterval(def:Extract<SurfaceDefinition,{type:'loft'}>,v:number){
 }
 export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
  u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='boundary')return boundaryPoint(def,u,v);
  if(def.type==='plane')return add(def.frame.origin,add(mul(def.frame.x,(u-.5)*def.width),mul(def.frame.y,(v-.5)*def.height)));
  if(def.type==='extrusion')return add(evaluateCurve(def.profile,u),mul(def.displacement,v));
  if(def.type==='coons'){
@@ -306,6 +308,7 @@ export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
 export type SurfacePartials={u?:V;v?:V;diagnostics:string[]};
 export function surfacePartials(def:SurfaceDefinition,u:number,v:number):SurfacePartials{
  u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='boundary')return boundaryPartials(def,u,v);
  if(def.type==='plane')return {u:mul(def.frame.x,def.width),v:mul(def.frame.y,def.height),diagnostics:[]};
  if(def.type==='extrusion'){
   const du=curveDerivative(def.profile,u);return {u:du,v:def.displacement,diagnostics:du?[]:['U tangent undefined at profile corner or seam']}
@@ -337,6 +340,7 @@ export function curveBreaks(def:CurveDefinition):number[]{
 }
 const orderedParameters=(values:number[])=>[...values].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-10);
 export function tessellateSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ if(def.type==='boundary')return boundaryTessellation(def,quality);
  const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??(def.type==='coons'?16:1);
  if(!Number.isInteger(nu)||nu<1||nu>128||!Number.isInteger(nv)||nv<1||nv>64)throw Error('Use U segments 1-128 and V subdivisions 1-64 per station interval');
  const uCurves=def.type==='loft'?def.sections:def.type==='coons'?[def.bottom,def.top]:def.type==='extrusion'?[def.profile]:[];
@@ -362,6 +366,7 @@ export function multiSectionLoft(sections:Curve[],stations:number[]=[]):Loft{
 }
 export function loft(lower:Curve,upper:Curve):Loft{return multiSectionLoft([lower,upper])}
 export function mapSurfaceDefinition(def:SurfaceDefinition,mapPoint:(p:V)=>V,mapDirection:(p:V)=>V,scale:number):SurfaceDefinition{
+ if(def.type==='boundary')return {...def,edges:def.edges.map(c=>mapCurveDefinition(c,mapPoint)),center:mapPoint(def.center),planar:def.planar?{...def.planar,frame:frame(mapPoint(def.planar.frame.origin),mapDirection(def.planar.frame.x),mapDirection(def.planar.frame.y)),min:def.planar.min.map(x=>x*scale) as DomainPoint,size:def.planar.size.map(x=>x*scale) as DomainPoint}:undefined,ribbons:def.ribbons?.map(r=>r?{...r,otherCenter:mapPoint(r.otherCenter)}:null),tolerance:def.tolerance*scale};
  if(def.type==='plane')return {...def,frame:frame(mapPoint(def.frame.origin),mapDirection(def.frame.x),mapDirection(def.frame.y)),width:def.width*scale,height:def.height*scale};
  if(def.type==='loft')return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]};
  if(def.type==='coons')return {...def,bottom:mapCurveDefinition(def.bottom,mapPoint),right:mapCurveDefinition(def.right,mapPoint),top:mapCurveDefinition(def.top,mapPoint),left:mapCurveDefinition(def.left,mapPoint)};
@@ -503,4 +508,185 @@ export function view(objects:string[],camera:Camera,colors:Record<string,number>
 export function page(title:string,items:PageItem[],size:SheetSize=pageSize):Value{
  if(typeof title!=='string'||!Array.isArray(items)||items.some(i=>!['view','table','text'].includes(i.type)||i.type!=='text'&&typeof i.ref!=='string'||i.type==='text'&&typeof i.text!=='string'||![i.x,i.y,i.w,i.h].every(Number.isFinite)||i.x<0||i.y<0||i.w<=0||i.h<=0||i.x+i.w>1.00001||i.y+i.h>1.00001))throw Error('Page placements must lie within normalized sheet bounds');
  return {kind:'page',properties:{title,items,size:validateSheetSize(size)}};
+}
+
+
+export type EdgeRule={direction?:'auto'|'forward'|'reverse';mode?:'crease'|'smooth'};
+type DomainPoint=[number,number];
+export type BoundaryDefinition={
+ readonly type:'boundary';readonly edges:readonly CurveDefinition[];readonly domain:readonly DomainPoint[];
+ readonly center:V;readonly planar?:{frame:Frame;min:DomainPoint;size:DomainPoint;outline:DomainPoint[]};
+ readonly modes:readonly ('crease'|'smooth')[];readonly ribbons?:readonly (SharedRibbon|null)[];
+ readonly tolerance:number;
+};
+type SharedRibbon={otherCenter:V;otherReversed:boolean};
+export type BoundarySurface=Surface&{definition:BoundaryDefinition;sourceCurves:Curve[];edgeRules:EdgeRule[];directions:boolean[]};
+const dsub=(a:DomainPoint,b:DomainPoint):DomainPoint=>[a[0]-b[0],a[1]-b[1]];
+const dcross=(a:DomainPoint,b:DomainPoint)=>a[0]*b[1]-a[1]*b[0];
+const ddot=(a:DomainPoint,b:DomainPoint)=>a[0]*b[0]+a[1]*b[1];
+function edgeChart(domain:readonly DomainPoint[],i:number,q:DomainPoint){
+ const a=domain[i],e=dsub(domain[(i+1)%domain.length],a),p=dsub(q,a),l=Math.hypot(...e);
+ return {t:Math.max(0,Math.min(1,ddot(p,e)/(l*l))),d:dcross(e,p)/l,normal:[-e[1]/l,e[0]/l] as DomainPoint}
+}
+function insideOutline(poly:readonly DomainPoint[],q:DomainPoint,tol=1e-9){
+ let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const a=poly[j],b=poly[i],e=dsub(b,a),p=dsub(q,a),l=Math.hypot(...e);
+  if(Math.abs(dcross(e,p))<=tol*l&&ddot(p,e)>=-tol*l&&ddot(p,e)<=l*l+tol*l)return true;
+  if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside
+ }return inside
+}
+function curveControls(def:CurveDefinition):V[]{
+ switch(def.type){
+ case 'line':return [def.start,def.end];
+ case 'polyline':return [...def.vertices];
+ case 'bezier':return [...def.controls];
+ case 'spline':return [...def.fit];
+ case 'pieces':return def.segments.flatMap(curveControls);
+ case 'arc':return [def.origin,add(def.origin,mul(def.x,def.radius)),add(def.origin,mul(def.y,def.radius))];
+ }
+}
+function edgeSampleParameters(def:CurveDefinition,tolerance:number,min=1):number[]{
+ const breaks=orderedParameters([0,...curveBreaks(def),1]),out=[0];
+ function refine(a:number,b:number,pa:V,pb:V,depth:number){
+  const mid=(a+b)/2,pm=evaluateCurve(def,mid);
+  if(depth<8&&[.25,.5,.75].some(t=>length(sub(evaluateCurve(def,a+(b-a)*t),mix(pa,pb,t)))>tolerance)){
+   refine(a,mid,pa,pm,depth+1);refine(mid,b,pm,pb,depth+1)
+  }else out.push(b);
+ }
+ const stations=orderedParameters([...breaks,...Array.from({length:min+1},(_,i)=>i/min)]);
+ for(let i=1;i<stations.length;i++){const a=stations[i-1],b=stations[i];refine(a,b,evaluateCurve(def,a),evaluateCurve(def,b),0)}
+ return out
+}
+function outlinePoints(edges:readonly CurveDefinition[],tolerance:number){
+ return edges.flatMap(c=>edgeSampleParameters(c,tolerance,c.type==='line'||c.type==='polyline'?1:8).slice(0,-1).map(t=>evaluateCurve(c,t)))
+}
+function boundaryPlanar(edges:readonly CurveDefinition[],tol:number){
+ const outline=outlinePoints(edges,Math.max(.0005,tol)),origin=outline[0],xEnd=outline.find(p=>length(sub(p,origin))>tol);
+ if(!xEnd)throw Error('Degenerate boundary');
+ const x=unit(sub(xEnd,origin)),third=outline.find(p=>length(cross(x,sub(p,origin)))>tol);
+ if(!third)throw Error('Boundary has no area');
+ const f=frame(origin,x,sub(third,origin));
+ if(edges.flatMap(curveControls).some(p=>Math.abs(dot(sub(p,origin),f.z))>tol))return undefined;
+ const local=outline.map(p=>[dot(sub(p,origin),f.x),dot(sub(p,origin),f.y)] as DomainPoint);
+ const min=[Math.min(...local.map(p=>p[0])),Math.min(...local.map(p=>p[1]))] as DomainPoint;
+ const size=[Math.max(...local.map(p=>p[0]))-min[0],Math.max(...local.map(p=>p[1]))-min[1]] as DomainPoint;
+ if(size.some(s=>s<=tol))throw Error('Degenerate planar boundary');
+ const normalized=local.map(p=>[(p[0]-min[0])/size[0],(p[1]-min[1])/size[1]] as DomainPoint);
+ // The projected polygon must be simple and have positive enclosed area; reuse
+ // the checked planar triangulator, avoiding an independent topology model.
+ capPolygon(polyline(outline.map(p=>point(...p)),'closed'));
+ return {frame:f,min,size,outline:normalized}
+}
+function ribbonDirection(def:BoundaryDefinition,i:number,t:number):V{
+ const curve=def.edges[i],p=evaluateCurve(curve,t),distance=edgeChart(def.domain,i,[.5,.5]).d;
+ let v=mul(sub(def.center,p),1/distance);
+ const shared=def.ribbons?.[i];
+ if(shared){
+  const derivative=curveDerivative(curve,t);
+  if(!derivative||length(derivative)<curveTolerance)throw Error('Smooth edge has undefined tangent');
+  const tangent=unit(derivative),own=cross(tangent,v),other=cross(tangent,sub(shared.otherCenter,p));
+  if(length(own)<curveTolerance||length(other)<curveTolerance)throw Error('Smooth edge has degenerate cross direction');
+  const n=unit(own),m=unit(other),aligned=dot(n,m)<0?mul(m,-1):m;
+  const common=unit(add(n,aligned));
+  v=sub(v,mul(common,dot(v,common)));
+  if(length(cross(tangent,v))<curveTolerance)throw Error('Incompatible shared-edge tangent planes');
+ }
+ return v
+}
+export function boundaryPoint(def:BoundaryDefinition,u:number,v:number,check=true):V{
+ const q:DomainPoint=[u,v];
+ if(def.planar){
+  const {frame:f,min,size,outline}=def.planar;
+  if(check&&!insideOutline(outline,q,Math.max(1e-8,def.tolerance/Math.min(...size))))throw Error('Point outside bounded plane');
+  return add(f.origin,add(mul(f.x,min[0]+u*size[0]),mul(f.y,min[1]+v*size[1])))
+ }
+ const charts=def.domain.map((_,i)=>edgeChart(def.domain,i,q));
+ if(check&&charts.some(c=>c.d< -1e-8))throw Error('Point outside polygon parameter domain');
+ const edge=charts.findIndex(c=>Math.abs(c.d)<1e-10);
+ if(edge>=0)return evaluateCurve(def.edges[edge],charts[edge].t);
+ // Inverse-square side-distance blending: each ribbon interpolates its
+ // boundary; other weights and first derivatives vanish along that edge.
+ let weight=0,sum:V=[0,0,0];for(let i=0;i<charts.length;i++){
+  const {t,d}=charts[i],w=1/(d*d);
+  const ribbon=add(evaluateCurve(def.edges[i],t),mul(ribbonDirection(def,i,t),d));
+  sum=add(sum,mul(ribbon,w));weight+=w
+ }return mul(sum,1/weight)
+}
+export function boundaryPartials(def:BoundaryDefinition,u:number,v:number):SurfacePartials{
+ if(def.planar)return {u:mul(def.planar.frame.x,def.planar.size[0]),v:mul(def.planar.frame.y,def.planar.size[1]),diagnostics:[]};
+ const q:DomainPoint=[u,v],edges=def.domain.map((_,i)=>edgeChart(def.domain,i,q));
+ if(edges.filter(e=>Math.abs(e.d)<1e-8).length>1)return {diagnostics:['Corner derivative is undefined']};
+ const h=1e-5;
+ const sample=(a:number,b:number)=>{try{return boundaryPoint(def,a,b)}catch{return undefined}};
+ const center=sample(u,v);
+ if(!center)return {diagnostics:['Outside polygon parameter domain']};
+ const partial=(a:number,b:number)=>{const lo=sample(u-a*h,v-b*h),hi=sample(u+a*h,v+b*h);return lo&&hi?mul(sub(hi,lo),.5/h):hi?mul(sub(hi,center),1/h):lo?mul(sub(center,lo),1/h):undefined};
+ const du=partial(1,0),dv=partial(0,1);
+ return {u:du,v:dv,diagnostics:du&&dv?[]:['One or more polygon-chart derivatives undefined']};
+}
+export function boundaryEdgeNormal(def:BoundaryDefinition,i:number,t:number):V|undefined{
+ const c=def.edges[i],du=curveDerivative(c,t);if(!du||length(du)<curveTolerance)return;
+ if(def.planar)return def.planar.frame.z;
+ const n=cross(du,ribbonDirection(def,i,t));return length(n)>curveTolerance?unit(n):undefined
+}
+function boundaryTessellation(def:BoundaryDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ const tol=.002,edges=def.edges,tri=(a:V,b:V,c:V):Primitive=>({type:'triangle',points:[a,b,c],opacity:.38});
+ if(def.planar){
+  const outline=outlinePoints(edges,tol);
+  const data=capPolygon(polyline(outline.map(p=>point(...p)),'closed'));
+  return data.triangles.map(t=>tri(...t.map(i=>data.vertices[i]) as [V,V,V]));
+ }
+ const perEdge=edges.map(e=>edgeSampleParameters(e,tol,Math.max(4,Math.min(32,quality.uSegments??8))));
+ const chart:DomainPoint[]=perEdge.flatMap((ts,i)=>ts.slice(0,-1).map(t=>{
+  const a=def.domain[i],b=def.domain[(i+1)%edges.length];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t] as DomainPoint
+ }));
+ let layers=Math.max(2,Math.min(32,quality.vSegments??6));
+ // Increase radial resolution when midpoint chord error is excessive.
+ if(quality.vSegments===undefined)while(layers<24&&chart.some(q=>{
+  const a=.5,b=.5,step=1/layers;
+  for(let j=0;j<layers;j++){const r0=j*step,r1=(j+1)*step;
+   const p0=boundaryPoint(def,a+(q[0]-a)*r0,b+(q[1]-b)*r0),p1=boundaryPoint(def,a+(q[0]-a)*r1,b+(q[1]-b)*r1),m=boundaryPoint(def,a+(q[0]-a)*(r0+r1)/2,b+(q[1]-b)*(r0+r1)/2);
+   if(length(sub(m,mix(p0,p1,.5)))>tol)return true
+  }return false
+ }))layers*=2;
+ const center=boundaryPoint(def,.5,.5),rings=Array.from({length:layers},(_,i)=>chart.map(q=>boundaryPoint(def,.5+(q[0]-.5)*(i+1)/layers,.5+(q[1]-.5)*(i+1)/layers)));
+ const n=chart.length,out:Primitive[]=[];
+ for(let j=0;j<n;j++){const k=(j+1)%n;out.push(tri(center,rings[0][j],rings[0][k]));for(let i=1;i<layers;i++){out.push(tri(rings[i-1][j],rings[i][j],rings[i][k]),tri(rings[i-1][j],rings[i][k],rings[i-1][k]))}}
+ return out
+}
+function boundaryResult(def:BoundaryDefinition,sourceCurves:Curve[],edgeRules:EdgeRule[],directions:boolean[]):BoundarySurface{
+ const faces=boundaryTessellation(def);
+ return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,properties:{method:def.planar?(def.edges.every(e=>e.type==='line')?'planar polygon':'bounded plane'):'multi-sided ribbon',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
+}
+export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6):BoundarySurface{
+ if(!Array.isArray(curves)||curves.length<3||curves.length>32||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Patch needs 3–32 ordered boundaries and positive tolerance');
+ const raw=curves.map(curveDefinition),options=raw.map((_,i)=>rules[i]??{});
+ const directionsFor=(first:boolean)=>{
+  const result=[first];for(let i=1;i<raw.length;i++){
+   const last=evaluateCurve(raw[i-1],result[i-1]?0:1),f=length(sub(last,evaluateCurve(raw[i],0)))<=tolerance,r=length(sub(last,evaluateCurve(raw[i],1)))<=tolerance;
+   const direction=options[i].direction??'auto';if(direction==='forward'?!f:direction==='reverse'?!r:!f&&!r)return;
+   result.push(direction==='reverse'||direction==='auto'&&!f)
+  }
+  if(length(sub(evaluateCurve(raw.at(-1)!,result.at(-1)?0:1),evaluateCurve(raw[0],first?1:0)))>tolerance)return;
+  return result
+ };
+ if(options.some(r=>r.mode&&!['crease','smooth'].includes(r.mode)||r.direction&&!['auto','forward','reverse'].includes(r.direction)))throw Error('Invalid patch edge rule');
+ if(raw.some(c=>length(sub(evaluateCurve(c,0),evaluateCurve(c,1)))<=tolerance))throw Error('Boundary edges need distinct ends; split closed curves');
+ const first=options[0].direction??'auto',directions=first==='forward'?directionsFor(false):first==='reverse'?directionsFor(true):directionsFor(false)??directionsFor(true);
+ if(!directions)throw Error('Patch boundaries must form a closed ordered loop; check direction and endpoint gaps');
+ const edges=raw.map((c,i)=>directions[i]?reversedDefinition(c):c),vertices=edges.map(c=>evaluateCurve(c,0));
+ if(vertices.some((p,i)=>vertices.slice(i+1).some(q=>length(sub(p,q))<=tolerance)))throw Error('Repeated patch vertex');
+ const center=mul(vertices.reduce(add,[0,0,0] as V),1/vertices.length);
+ const domain=vertices.map((_,i)=>[.5+.48*Math.cos(2*Math.PI*i/vertices.length),.5+.48*Math.sin(2*Math.PI*i/vertices.length)] as DomainPoint);
+ const planar=boundaryPlanar(edges,tolerance);
+ if(!planar){
+  // Restrict the experimental spatial chart to a loop with a simple
+  // projection on its average polygon plane; reject folded input.
+  const n=vertices.reduce((a,p,i)=>add(a,cross(sub(p,center),sub(vertices[(i+1)%vertices.length],center))),[0,0,0] as V);
+  if(length(n)<=tolerance*tolerance)throw Error('Spatial boundary has degenerate projected area');
+  const normal=unit(n),projected=outlinePoints(edges,.002).map(p=>sub(p,mul(normal,dot(sub(p,center),normal))));
+  try{capPolygon(polyline(projected.map(p=>point(...p)),'closed'))}catch(e){throw Error('Spatial boundary projection must be simple: '+String(e))}
+ }
+ const def:BoundaryDefinition={type:'boundary',edges,domain,center,planar,modes:options.map(e=>e.mode??'crease'),tolerance};
+ return boundaryResult(def,[...curves],options,directions)
 }
