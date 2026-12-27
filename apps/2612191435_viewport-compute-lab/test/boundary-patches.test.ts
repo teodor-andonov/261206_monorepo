@@ -156,3 +156,49 @@ test('curved 3D canopy returns four nonplanar patches with shared exact inputs',
  assert.equal([...incidence.values()].filter(n=>n===2).length,4);
  assert.equal([...incidence.values()].filter(n=>n===1).length,8);
 });
+
+test('quadratic correction reproduces curved analytic 3-, 4-, 5- and 8-sided patches',()=>{
+ const graph=(x:number,y:number):V=>[x,y,2-.4*x*x-.6*y*y+.1*x*y+.15*x];
+ for(const count of [3,4,5,8]){
+  const vertices=Array.from({length:count},(_,i)=>graph(Math.cos(i*2*Math.PI/count),Math.sin(i*2*Math.PI/count)));
+  const curves=vertices.map((a,i)=>{
+   const b=vertices[(i+1)%count],mid=graph((a[0]+b[0])/2,(a[1]+b[1])/2);
+   const c:Curve={...line(p(a),p(b)),definition:{type:'bezier',controls:[a,sub(mul(mid,2),mul(add(a,b),.5)),b]}};
+   return c
+  });
+  const f=boundaryPatch(curves),d=f.definition;
+  assert.equal(f.properties?.method,'quadratic fit + exact boundary correction');
+  near(boundaryPoint(d,.5,.5),graph(0,0));
+  for(let i=0;i<count;i++){
+   const a=d.domain[i],b=d.domain[(i+1)%count];
+   for(const t of [.03,.23,.5,.77,.97]){
+    const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t;
+    for(const r of [0,.001,.15,.5,.95,1]){
+     const x=.5+(u-.5)*r,y=.5+(v-.5)*r,q=boundaryPoint(d,x,y);
+     near(q,graph((x-.5)/.48,(y-.5)/.48),1e-7);
+    }
+   }
+  }
+ }
+});
+test('non-quadratic curves retain boundary limits and canopy does not sink to corners',async()=>{
+ const {canopyPatches}=await import('../portable-project/boundary-demo.ts');
+ for(const f of canopyPatches){
+  const d=f.definition;assert(boundaryPoint(d,.5,.5)[2]>d.center[2]+.3);
+  const v=d.edges.map(e=>evaluateCurve(e,0)),normal=v.reduce((s0,p,i)=>add(s0,cross(sub(p,d.center),sub(v[(i+1)%v.length],d.center))),[0,0,0] as V);
+  for(const tr of f.geometry!){const [a,b,c]=tr.points;assert(dot(cross(sub(b,a),sub(c,a)),normal)>0,'folded canopy triangle')}
+  for(let i=0;i<d.edges.length;i++){
+   const a=d.domain[i],b=d.domain[(i+1)%d.domain.length];
+   for(const t of [.03,.2,.5,.8,.97]){
+    const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t,q=evaluateCurve(d.edges[i],t);
+    near(boundaryPoint(d,u,v),q);
+    near(boundaryPoint(d,u+(.5-u)*1e-7,v+(.5-v)*1e-7),q,2e-6);
+   }
+  }
+ }
+});
+
+test('concave spatial chart warns about projected folds rather than claiming valid topology',()=>{
+ const f=boundaryPatch(loop([[0,0,0],[2,0,0],[2,2,.4],[1,.8,.2],[0,2,0]]));
+ assert.match(String(f.properties?.shapeWarning),/folds in average-plane projection/);
+});

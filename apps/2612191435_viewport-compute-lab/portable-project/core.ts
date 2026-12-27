@@ -611,6 +611,53 @@ function boundedContains(def:BoundaryDefinition,q:DomainPoint){
  if(!fine){fine=outlinePoints(def.edges,Math.max(1e-9,def.tolerance/4)).map(p=>[(dot(sub(p,f.origin),f.x)-min[0])/size[0],(dot(sub(p,f.origin),f.y)-min[1])/size[1]] as DomainPoint);finePlanarOutlines.set(def,fine)}
  return insideOutline(fine,q,eps)
 }
+// Derived six-coefficient vector-valued quadratic fit in the normalized
+// polygon chart. It is solved once per definition, not once per query.
+// Center-relative samples preserve precision under large world translations.
+const boundaryFits=new WeakMap<BoundaryDefinition,V[]>();
+const quadraticBasis=(q:DomainPoint)=>{const x=2*q[0]-1,y=2*q[1]-1;return [1,x,y,x*x,x*y,y*y]};
+function boundaryQuadratic(def:BoundaryDefinition):V[]{
+ const previous=boundaryFits.get(def);if(previous)return previous;
+ const m=Array.from({length:6},()=>Array(9).fill(0) as number[]);
+ for(let i=0;i<def.edges.length;i++){
+  const a=def.domain[i],b=def.domain[(i+1)%def.domain.length];
+  for(let j=0;j<=16;j++){
+   const t=j/16,q:DomainPoint=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+   const basis=quadraticBasis(q),p=sub(evaluateCurve(def.edges[i],t),def.center),w=j===0||j===16?.5:1;
+   for(let r=0;r<6;r++){
+    for(let c=0;c<6;c++)m[r][c]+=w*basis[r]*basis[c];
+    for(let c=0;c<3;c++)m[r][6+c]+=w*basis[r]*p[c]
+   }
+  }
+ }
+ for(let c=0;c<6;c++){
+  let pivot=c;for(let r=c+1;r<6;r++)if(Math.abs(m[r][c])>Math.abs(m[pivot][c]))pivot=r;
+  if(Math.abs(m[pivot][c])<1e-10)throw Error('Degenerate quadratic boundary fit');
+  [m[c],m[pivot]]=[m[pivot],m[c]];const d=m[c][c];for(let k=c;k<9;k++)m[c][k]/=d;
+  for(let r=0;r<6;r++)if(r!==c){const f=m[r][c];for(let k=c;k<9;k++)m[r][k]-=f*m[c][k]}
+ }
+ const result=m.map(row=>row.slice(6) as V);boundaryFits.set(def,result);return result
+}
+function fitPoint(def:BoundaryDefinition,fit:V[],q:DomainPoint):V{
+ const x=2*q[0]-1,y=2*q[1]-1,xx=x*x,xy=x*y,yy=y*y;
+ const [a,b,c,d,e,f]=fit;
+ return [0,1,2].map(i=>def.center[i]+a[i]+b[i]*x+c[i]*y+d[i]*xx+e[i]*xy+f[i]*yy) as V
+}
+// Blend residuals (exact curve minus fitted curve), rather than blending
+// absolute positions towards an arbitrary center. Adjacent side distances
+// provide a smooth interior edge parameter; it becomes exact on the edge.
+function correctedQuadratic(def:BoundaryDefinition,q:DomainPoint,charts:ReturnType<typeof edgeChart>[]):V{
+ const fit=boundaryQuadratic(def),count=charts.length;
+ let sum:V=[0,0,0],weight=0;
+ for(let i=0;i<count;i++){
+  const prev=charts[(i+count-1)%count].d,next=charts[(i+1)%count].d;
+  const t=Math.max(0,Math.min(1,prev/(prev+next||1))),a=def.domain[i],b=def.domain[(i+1)%count];
+  const on:DomainPoint=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const w=1/(charts[i].d*charts[i].d),residual=sub(evaluateCurve(def.edges[i],t),fitPoint(def,fit,on));
+  sum=add(sum,mul(residual,w));weight+=w
+ }
+ return add(fitPoint(def,fit,q),mul(sum,1/weight))
+}
 export function boundaryPoint(def:BoundaryDefinition,u:number,v:number,check=true):V{
  const q:DomainPoint=[u,v];
  if(def.planar){
@@ -622,6 +669,8 @@ export function boundaryPoint(def:BoundaryDefinition,u:number,v:number,check=tru
  if(check&&charts.some(c=>c.d< -1e-8))throw Error('Point outside polygon parameter domain');
  const edge=charts.findIndex(c=>Math.abs(c.d)<1e-10);
  if(edge>=0)return evaluateCurve(def.edges[edge],charts[edge].t);
+ if(!def.ribbons?.some(Boolean))return correctedQuadratic(def,q,charts);
+ // Explicit legacy shared-tangent patches retain their ribbon law.
  // Inverse-square side-distance blending: each ribbon interpolates its
  // boundary; other weights and first derivatives vanish along that edge.
  let weight=0,sum:V=[0,0,0];for(let i=0;i<charts.length;i++){
@@ -645,7 +694,10 @@ export function boundaryPartials(def:BoundaryDefinition,u:number,v:number):Surfa
 export function boundaryEdgeNormal(def:BoundaryDefinition,i:number,t:number):V|undefined{
  const c=def.edges[i],du=curveDerivative(c,t);if(!du||length(du)<curveTolerance)return;
  if(def.planar)return def.planar.frame.z;
- const n=cross(du,ribbonDirection(def,i,t));return length(n)>curveTolerance?unit(n):undefined
+ const a=def.domain[i],b=def.domain[(i+1)%def.domain.length],q:DomainPoint=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+ const chart=edgeChart(def.domain,i,q),h=1e-6;
+ const inward=def.ribbons?.some(Boolean)?ribbonDirection(def,i,t):mul(sub(boundaryPoint(def,q[0]+h*chart.normal[0],q[1]+h*chart.normal[1],false),boundaryPoint(def,...q)),1/h);
+ const n=cross(du,inward);return length(n)>curveTolerance?unit(n):undefined
 }
 // Derived preview only. The browser worker may share this bounded cache between
 // executions of identical core source; the standalone project needs no cache host.
@@ -688,7 +740,11 @@ function buildBoundaryTessellation(def:BoundaryDefinition,quality:SurfacePreview
 }
 function boundaryResult(def:BoundaryDefinition,sourceCurves:Curve[],edgeRules:EdgeRule[],directions:boolean[]):BoundarySurface{
  const faces=boundaryTessellation(def);
- return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(linearBoundary)?'planar polygon':'bounded plane'):'multi-sided ribbon',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
+ // A convex chart is not a validity proof for concave/folded spatial loops.
+ const vertices=def.edges.map(c=>evaluateCurve(c,0));
+ const normal=vertices.reduce((n,p,i)=>add(n,cross(sub(p,def.center),sub(vertices[(i+1)%vertices.length],def.center))),[0,0,0] as V);
+ const projectedFold= !def.planar&&faces.some(t=>dot(cross(sub(t.points[1],t.points[0]),sub(t.points[2],t.points[0])),normal)<-1e-12);
+ return {kind:'surface',definition:def,sourceCurves,edgeRules,directions,geometry:faces,members:def.edges.map((edge,i)=>{const c=definedCurve(edge,'boundary edge');return {...c,id:'edge'+(i+1),geometry:c.geometry??[],properties:{...c.properties,boundaryEdgeIndex:i,continuity:def.modes[i],direction:directions[i]?'reverse':'forward'}}}),properties:{method:def.planar?(def.edges.every(linearBoundary)?'planar polygon':'bounded plane'):def.ribbons?.some(Boolean)?'shared-tangent ribbon':'quadratic fit + exact boundary correction',edgeCount:def.edges.length,parameterDomain:def.planar?'normalized bounded planar chart':'convex n-gon chart in [0,1]²',domain:def.planar?def.planar.outline:def.domain,edgeModes:def.modes,resolvedDirections:directions.map(x=>x?'reverse':'forward'),previewTriangles:faces.length,...(projectedFold?{shapeWarning:'Preview folds in average-plane projection; spatial patch validity is not guaranteed'}:{}),tolerance:def.tolerance,continuity:def.modes.includes('smooth')?'Smooth edges await explicit patch group':'G0 boundaries'}}
 }
 export function boundaryPatch(curves:Curve[],rules:EdgeRule[]=[],tolerance=1e-6):BoundarySurface{
  if(!Array.isArray(curves)||curves.length<3||curves.length>32||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Patch needs 3–32 ordered boundaries and positive tolerance');

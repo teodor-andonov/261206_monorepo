@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {keyPath,containsPath,type V,type Quad,type Primitive} from '../portable-project/core.ts';
@@ -57,6 +58,10 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
 
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,0.05,1200);
   camera.up.set(0,0,1);
+  // Small generated studio environment: no external texture or project dependency.
+  const studio=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
+  const reflections=pmrem.fromScene(studio,.04,.1,100, {size:128});
+  scene.environment=reflections.texture;studio.dispose();pmrem.dispose();
   const orbit=new OrbitControls(camera,renderer.domElement);
   orbit.enableDamping=false;orbit.zoomToCursor=true;
   orbit.target.set(0,0,1.4);
@@ -180,7 +185,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   });
   renderer.domElement.addEventListener('dblclick',()=>{if(lastHit&&!candidates)onDouble?.(lastHit,lastExact)});
   // Retain buffers by source occurrence class, never by the currently chosen hit or color.
-  type Drawable=T.Mesh<T.BufferGeometry,T.MeshBasicMaterial|T.MeshLambertMaterial>|T.Line<T.BufferGeometry,T.LineBasicMaterial>|T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>;
+  type Drawable=T.Mesh<T.BufferGeometry,T.MeshBasicMaterial|T.MeshStandardMaterial>|T.Line<T.BufferGeometry,T.LineBasicMaterial>|T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>;
   type Entry={object:Drawable;refs:V[][];radius?:number};
   const cache=new Map<string,Entry>();
   let previousRevision:object|undefined;
@@ -261,7 +266,7 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
           const i=positions.length/3;positions.push(...q.flat());indices.push(i,i+1,i+2);if(q.length===4)indices.push(i,i+2,i+3);
           if(showEdges)for(let j=0;j<q.length;j++){const a=q[j],b=q[(j+1)%q.length],key=[a.join(','),b.join(',')].sort().join('|');if(!seenEdges.has(key)){seenEdges.add(key);edges.push(...a,...b)}}
         }
-        if(mesh){updateBuffer(mesh,positions,indices);mesh.refs=quads}else mesh=retain(key+':faces',()=>({object:new T.Mesh(buffers(positions,indices),shaded?new T.MeshLambertMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}):new T.MeshBasicMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),refs:quads}));
+        if(mesh){updateBuffer(mesh,positions,indices);mesh.refs=quads}else mesh=retain(key+':faces',()=>({object:new T.Mesh(buffers(positions,indices),shaded?new T.MeshStandardMaterial({side:T.DoubleSide,metalness:.65,roughness:.40,envMapIntensity:.65,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}):new T.MeshBasicMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),refs:quads}));
         if(shaded){
           // Smooth display normals by coincident vertices within this patch.
           // The mathematical seam diagnostics are independently evaluated.
