@@ -50,7 +50,8 @@
       ],
       "version": "0.1.1",
       "legacyFolder": "261012_cad-graph",
-      "appId": "0003"
+      "appId": "0003",
+      "group": "Archbook"
     },
     {
       "folder": "2610122150_svg-viewer",
@@ -185,7 +186,8 @@
         "File-first"
       ],
       "legacyFolder": "261115_replicad-studio",
-      "appId": "0010"
+      "appId": "0010",
+      "group": "Archbook"
     },
     {
       "folder": "2611161714_modular-studio",
@@ -207,7 +209,8 @@
         "Local-first"
       ],
       "legacyFolder": "261116_modular-studio",
-      "appId": "0011"
+      "appId": "0011",
+      "group": "Archbook"
     },
     {
       "folder": "2611181348_html-notes",
@@ -250,7 +253,8 @@
         "File-first"
       ],
       "legacyFolder": "261118_usd-studio",
-      "appId": "0013"
+      "appId": "0013",
+      "group": "Archbook"
     },
     {
       "folder": "2611190321_cad-studio-v03",
@@ -272,7 +276,8 @@
         "Modular"
       ],
       "legacyFolder": "261119_cad-studio-v03",
-      "appId": "0014"
+      "appId": "0014",
+      "group": "Archbook"
     },
     {
       "folder": "2611191106_color-wheel",
@@ -459,7 +464,8 @@
       ],
       "version": "0.6.1",
       "legacyFolder": "261202_boundary-geometry",
-      "appId": "0022"
+      "appId": "0022",
+      "group": "Archbook"
     },
     {
       "folder": "2612032044_cad-viewer-converter",
@@ -480,7 +486,8 @@
         "IFC"
       ],
       "legacyFolder": "261203_cad-viewer-converter",
-      "appId": "0023"
+      "appId": "0023",
+      "group": "Archbook"
     },
     {
       "folder": "2612031658_format-lab",
@@ -521,7 +528,8 @@
       ],
       "version": "0.5.2",
       "legacyFolder": "261203_ribbon-surfaces",
-      "appId": "0025"
+      "appId": "0025",
+      "group": "Archbook"
     },
     {
       "folder": "2612042208_renderer-navigation",
@@ -543,7 +551,8 @@
         "Navigation"
       ],
       "legacyFolder": "261204_renderer-navigation",
-      "appId": "0026"
+      "appId": "0026",
+      "group": "Archbook"
     },
     {
       "folder": "2612051130_flat-backlog",
@@ -639,7 +648,8 @@
         "index.html"
       ],
       "legacyFolder": "261210_inspector-lab",
-      "appId": "0031"
+      "appId": "0031",
+      "group": "Archbook"
     },
     {
       "folder": "2612111719_docx-editor",
@@ -681,7 +691,8 @@
       ],
       "version": "0.1.0",
       "legacyFolder": "261211_graph-layout-lab",
-      "appId": "0033"
+      "appId": "0033",
+      "group": "Archbook"
     },
     {
       "folder": "2612120103_interpolatory-cage",
@@ -700,7 +711,8 @@
       ],
       "version": "0.3.0",
       "legacyFolder": "261212_interpolatory-cage",
-      "appId": "0034"
+      "appId": "0034",
+      "group": "Archbook"
     },
     {
       "folder": "2612140510_ui-architecture-lab",
@@ -720,7 +732,8 @@
         "Learning"
       ],
       "legacyFolder": "261213_ui-architecture-lab",
-      "appId": "0035"
+      "appId": "0035",
+      "group": "Archbook"
     },
     {
       "folder": "2612151051_archbook-02",
@@ -763,7 +776,8 @@
       ],
       "version": "0.1.0",
       "legacyFolder": "261217_chairbook",
-      "appId": "0037"
+      "appId": "0037",
+      "group": "Archbook"
     },
     {
       "folder": "2612171650_ui-showcase",
@@ -828,7 +842,8 @@
         "TypeScript"
       ],
       "legacyFolder": "261219_viewport-compute-lab",
-      "appId": "0040"
+      "appId": "0040",
+      "group": "Archbook"
     },
     {
       "folder": "2611270816_sketchnote",
@@ -993,7 +1008,8 @@
         "TypeScript"
       ],
       "appId": "0050",
-      "path": "apps/261222_dependency-navigation-lab"
+      "path": "apps/261222_dependency-navigation-lab",
+      "group": "Archbook"
     }
   ],
   "externalApps": []
