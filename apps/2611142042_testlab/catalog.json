@@ -1014,7 +1014,8 @@
       ],
       "appId": "0051",
       "path": "apps/261226_curve-lab",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "group": "Archbook"
     }
   ],
   "externalApps": []
