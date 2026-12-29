@@ -829,7 +829,7 @@
       "type": "compiled",
       "publish": true,
       "path": "apps/261219_viewport-compute-lab",
-      "title": "Viewport Compute Lab",
+      "title": "Archbook Prototype 03",
       "description": "Create and rewire parametric geometry directly in 3D or in the same model source.",
       "category": "CAD",
       "icon": "drafting-compass",

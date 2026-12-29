@@ -22,7 +22,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
  useEffect(()=>{const m=matchMedia('(max-width:720px)');const change=()=>setMobile(m.matches);m.addEventListener('change',change);return()=>m.removeEventListener('change',change)},[]);
  return <>
   <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1 sm:gap-1.5 bg-muted px-2 sm:px-3 py-2 dark:bg-background">
-   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Viewport Compute Lab</h1>
+   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Archbook Prototype 03</h1>
    <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 max-sm:w-24 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
    <Button id="run" size="sm" aria-label="Run" className="max-sm:w-7 max-sm:px-0"><Play className="sm:hidden"/><span className="hidden sm:inline">Run</span></Button>
    <Button variant="ghost" size="icon-sm" id="undo" aria-label="Undo"><Undo2/></Button><Button variant="ghost" size="icon-sm" id="redo" aria-label="Redo"><Redo2/></Button>
