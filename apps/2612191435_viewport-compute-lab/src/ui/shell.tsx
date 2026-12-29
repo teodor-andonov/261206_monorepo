@@ -1,3 +1,4 @@
+import {PanelLeft,PanelRight,PanelBottom,Undo2,Redo2,Frame,SquareDashedMousePointer,Play,Save} from 'lucide-react';
 import {Button} from './shadcn/button';
 import {Input} from './shadcn/input';
 import {NativeSelect,NativeSelectOption} from './shadcn/native-select';
@@ -20,17 +21,16 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:720px)').matches);
  useEffect(()=>{const m=matchMedia('(max-width:720px)');const change=()=>setMobile(m.matches);m.addEventListener('change',change);return()=>m.removeEventListener('change',change)},[]);
  return <>
-  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1.5 bg-muted px-3 py-2 dark:bg-background">
-   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Viewport Compute Lab</h1>
-   <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
-   <Button id="run" size="sm">Run</Button>
-   <Button variant="ghost" size="sm" id="undo">Undo</Button><Button variant="ghost" size="sm" id="redo">Redo</Button>
+  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1 sm:gap-1.5 bg-muted px-2 sm:px-3 py-2 dark:bg-background">
+   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Archbook Prototype 03</h1>
+   <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 max-sm:w-24 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
+   <Button id="run" size="sm" aria-label="Run" className="max-sm:w-7 max-sm:px-0"><Play className="sm:hidden"/><span className="hidden sm:inline">Run</span></Button>
+   <Button variant="ghost" size="icon-sm" id="undo" aria-label="Undo"><Undo2/></Button><Button variant="ghost" size="icon-sm" id="redo" aria-label="Redo"><Redo2/></Button>
+   <Button variant="outline" size="sm" id="save" aria-label="Save project" className="max-sm:w-7 max-sm:px-0"><Save className="sm:hidden"/><span className="hidden sm:inline">Save</span></Button><span className="grow"/>
+   <Button variant="ghost" size="icon-sm" id="zoom" aria-label="Zoom" title="Frame selection or fit visible geometry (F)"><Frame/></Button>
+   <Button variant="ghost" size="icon-sm" id="show-inputs" aria-label="Show inputs" title="Show inputs (Tab)"><SquareDashedMousePointer/></Button>
    <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden"/>
-   <Button variant="outline" size="sm" id="new" aria-label="New project">New<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="open" aria-label="Open project">Open<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="save" aria-label="Save project">Save<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="export" aria-label="Export project">Export<span className="hidden sm:inline"> project</span></Button><Button size="sm" id="publish">Publish</Button>
-   <Button variant="outline" size="sm" id="reference-rhino">Reference 3DM</Button><Button variant="outline" size="sm" id="refresh-rhino">Refresh 3DM</Button><Button variant="outline" size="sm" id="import-rhino">Import 3DM selection</Button><Button variant="outline" size="sm" id="import-rhino-proxy">Import proxies</Button><Button variant="outline" size="sm" id="export-rhino">Export 3DM native</Button><Button variant="outline" size="sm" id="export-rhino-mesh">Export 3DM + mesh</Button><span className="grow max-sm:hidden"/>
-   <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
-   <Button variant="ghost" size="sm" id="show-inputs" title="Show inputs (Tab)">Show inputs</Button>
-   <Button variant="outline" size="sm" id="source-toggle">Source</Button><Button variant="outline" size="sm" id="command">Commands</Button><Button variant="outline" size="sm" id="inspector-toggle">Inspector</Button>
+   <Button variant="outline" size="icon-sm" id="command" aria-label="Commands"><PanelLeft/></Button><Button variant="outline" size="icon-sm" id="source-toggle" aria-label="Source"><PanelBottom/></Button><Button variant="outline" size="icon-sm" id="inspector-toggle" aria-label="Inspector"><PanelRight/></Button>
   </header>
   <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
    <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'0%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">

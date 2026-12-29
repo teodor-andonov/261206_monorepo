@@ -3,7 +3,8 @@ import {collectEvaluation,type Evaluation,type ProjectFiles} from '../portable-p
 export type {Evaluation,ProjectFiles} from '../portable-project/publication-model.ts';
 export type Files=Record<string,string>;
 export type CompileCache=Map<string,{source:string;code:string}>;
-export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>={}):Evaluation{
+const boundaryCaches=new WeakMap<CompileCache,{source:string;cache:Map<string,import('../portable-project/core.ts').Primitive[]>}>();
+export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>={},interactivePreview=false):Evaluation{
  const cache=new Map<string,{exports:Record<string,unknown>}>();
  const load=(name:string):Record<string,unknown>=>{
   if(typeof files[name]!=='string'||!name.endsWith('.ts'))throw Error('Missing local module: '+name);
@@ -25,6 +26,15 @@ export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:R
  };
  if(Object.values(files).reduce((s,t)=>s+(typeof t==='string'?t.length:0),0)>500000)throw Error('Project source exceeds 500 KB');
  if(files['rhino-reference.ts']) (load('rhino-reference.ts').setRhinoAssets as (a:typeof assets)=>void)(assets);
+ if(compiledCache&&typeof files['core.ts']==='string'){
+  const core=load('core.ts'),set=core.setBoundaryMeshCache,mode=core.setBoundaryPreviewMode;
+  if(typeof mode==='function')mode(interactivePreview);
+  if(typeof set==='function'){
+   let entry=boundaryCaches.get(compiledCache);
+   if(!entry||entry.source!==files['core.ts']){entry={source:files['core.ts'],cache:new Map()};boundaryCaches.set(compiledCache,entry)}
+   set(entry.cache);
+  }
+ }
  const p=load('project.ts');
  return collectEvaluation(p);
 }

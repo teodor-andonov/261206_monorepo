@@ -5,7 +5,7 @@ const pt=72/25.4;
 export async function drawingPdf(drawings:Drawing[],fontBytes:Uint8Array,name:string){
  const [{PDFDocument,rgb},fontkit]=await Promise.all([import('pdf-lib'),import('@pdf-lib/fontkit')]);
  const document=await PDFDocument.create({updateMetadata:false});document.registerFontkit(fontkit.default);
- document.setTitle(name);document.setProducer('Viewport Compute Lab — vector drawing publication');
+ document.setTitle(name);document.setProducer('Archbook Prototype 03 — vector drawing publication');
  document.setSubject('Sampled geometry and depth sorting; no exact hidden-line removal. Vector paths and embedded text. No raster images.');
  const font=await document.embedFont(fontBytes,{subset:true}),glyphs=new Set(font.getCharacterSet());
  const color=(s?:string)=>s&&s!=='none'?rgb(parseInt(s.slice(1,3),16)/255,parseInt(s.slice(3,5),16)/255,parseInt(s.slice(5,7),16)/255):undefined;

@@ -1,3 +1,4 @@
+import boundaryDemo from '../portable-project/boundary-demo.ts?raw';
 import publish_pdf from '../portable-project/publish-pdf.ts?raw';
 import publish_set from '../portable-project/publish-set.ts?raw';
 import publish_drawings from '../portable-project/publish-drawings.ts?raw';
@@ -33,5 +34,9 @@ export function newProjectFiles():ProjectFiles{
  const imports=starterFiles['project.ts'].split('\n').filter(line=>line.startsWith('import ')).join('\n');
  const commandRegistry=starterFiles['project.ts'].split('\n').find(line=>line.startsWith('export const commands ='));
  if(!commandRegistry)throw Error('Missing default command catalogue');
- return {...starterProjectFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry+'\n'};
+ return {...starterProjectFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry.replace('...geometryCommands','...geometryCommands,...boundaryCommands')+'\n'};
+}
+
+export function boundaryProjectFiles():ProjectFiles{
+ return {...newProjectFiles(),'project.ts':boundaryDemo.replace(/\r\n/g,'\n')};
 }
