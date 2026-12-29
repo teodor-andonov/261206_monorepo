@@ -24,11 +24,11 @@ try{
  assert((await page.locator('#left-resize').boundingBox()).width>=6);assert((await page.locator('#source-resize').boundingBox()).height>=6);
  assert.equal(await page.locator('#entry-list').evaluate(e=>getComputedStyle(e).scrollbarWidth),'thin');
  await page.screenshot({path:join(tmpdir(),'bobi182-light.png')});
- await select('assembly collection');await click('Edit');assert((await page.locator('#focus-info').innerText()).includes('Orange: editable'));
- assert.equal(await color(row('facadeAttractor')),await color(row('facadeDepth')));assert.notEqual(await color(row('facadeAttractor')),await color(row('guideSurface')));
+ await select('assembly collection');await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
+ assert.notEqual(await color(row('modules')),await color(row('guideSurface')));assert.notEqual(await color(row('modules')),await color(row('guideSurface')));
  await page.evaluate(()=>{localStorage.setItem('testlab-theme','dark');window.dispatchEvent(new Event('testlab:themechange'))});
- await page.waitForTimeout(250);assert.equal(await bg('#left-resize'),await bg('#stage'));assert.equal(await color(row('facadeAttractor')),await color(row('facadeDepth')));assert.notEqual(await color(row('facadeAttractor')),await color(row('guideSurface')));
- await page.screenshot({path:join(tmpdir(),'bobi182-focus-dark.png')});await click('Exit Edit (Esc)');
+ await page.waitForTimeout(250);assert.equal(await bg('#left-resize'),await bg('#stage'));assert.notEqual(await color(row('modules')),await color(row('guideSurface')));assert.notEqual(await color(row('modules')),await color(row('guideSurface')));
+ await page.screenshot({path:join(tmpdir(),'bobi182-focus-dark.png')});await page.keyboard.press('Escape');
  const original=await source(),modified=original+'\nfunction exampleFn(){return point(1,2,3)}\nfunction unknownFn(){return point(2,3,4)}\nfunction unregisteredFn(){return point(3,4,5)}\nfunction customCategoryFn(){return point(4,5,6)}\nexport const exampleResult=exampleFn();\nexport const unknownResult=unknownFn();\nexport const unregisteredResult=unregisteredFn();\nexport const customCategoryResult=customCategoryFn();\ncommands.push({name:"exampleFn",label:"Example function",category:"Geometry",icon:"Ruler",ports:[]},{name:"unknownFn",label:"Unknown icon",category:"Geometry",icon:"not-a-real-icon",ports:[]},{name:"customCategoryFn",label:"Custom category",category:"toString",icon:"missing",ports:[]});\n';
  await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(modified);await click('Run');await valid();
  assert.equal(await icon(row('exampleResult')),'Ruler');assert.equal(await icon(row('exampleResult')),await icon(cmd('exampleFn')));

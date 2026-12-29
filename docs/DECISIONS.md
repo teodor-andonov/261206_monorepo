@@ -65,3 +65,7 @@ Keep the workflow and GitHub Pages environment restricted to main. A manually se
 ## D016 - Scope incremental build receipts to workspace dependencies
 
 Keep the small existing npm workspace build pipeline rather than adding a second orchestrator. Hash npm lockfile v3 records reachable from each app (including root tooling, dev, peer, optional and actual nested resolutions) and tracked internal dependency sources. Unknown layouts fall back conservatively. Hash build implementation and toolchain globally, not deployment YAML or issue-import tooling. The full static site is still freshly assembled from valid app receipts. A cache schema/algorithm change requires a cold rebuild once. Keep root npm ci per workflow for reproducibility.
+
+## D017 - Simplify issue titles and keep one living spec per branch
+
+Retain D012's permanent four-digit app IDs but remove timestamp prefixes and repeated app names from new issue titles. The parent issue body lists affected apps, branch and PR. Maintain its ordered tasks through review iterations; the PR links to the spec and records verification and review. See the [development standard](../apps/2611301342_skills/docs/development.md). Keep existing historical issue titles and delivery branches intact.

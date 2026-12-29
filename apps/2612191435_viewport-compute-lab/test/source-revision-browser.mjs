@@ -21,7 +21,15 @@ try{
  const type=async text=>{await editor.focus();await page.keyboard.press('Control+Home');await page.keyboard.insertText('// '+text+'\n')};
  const has=async text=>assert.match(await editor.textContent(),new RegExp(text));
  async function run(){await delay(false);await click('Run');await status('Valid executable project')}
- await status('Valid executable project');await select('A point');
+ await status('Valid executable project');
+ await page.locator('[data-name=movedLoft] .entry').click();await delay(true);
+ await click('Insert Move · First curve');await page.locator('#command-form').getByLabel('Vector',{exact:true}).selectOption('east');
+ await page.waitForTimeout(200);await type('stale-insert');await page.waitForTimeout(1700);await has('stale-insert');
+ assert.equal(await page.locator('#command-form').count(),0);
+ const pending=page.waitForEvent('download');await click('Download file');
+ const {readFileSync}=await import('node:fs');const text=readFileSync(await(await pending).path(),'utf8');
+ assert.match(text,/movedLoft=loft\(movedCurves\[0\],movedCurves\[1\]\)/);assert.doesNotMatch(text,/export const move1/);
+ await run();await select('A point');
  for(const name of ['project.ts','commands.ts']){
   await file('project.ts');await delay(true);
   const x=page.getByLabel('X',{exact:true});await x.fill('-4.125');await x.press('Tab');

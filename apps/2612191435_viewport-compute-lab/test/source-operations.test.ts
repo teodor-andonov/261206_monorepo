@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {evaluate} from '../src/portable-eval.ts';
+import {editPatchSource,deleteBindings} from '../src/source-operations.ts';
+import {definitions} from '../portable-project/portable-source.ts';
+import {dataReferences} from '../portable-project/data-references.ts';
+const root=new URL('../portable-project/',import.meta.url);
+const files=Object.fromEntries(['core.ts','commands.ts'].map(n=>[n,readFileSync(new URL(n,root),'utf8')]));
+const source=`import {point,line,mixedCurve,discoverPatches,boundaryCommands,geometryCommands} from './commands.ts';
+export const a=point(0,0,0);
+export const b=point(2,0,0);
+export const c=point(2,2,0);
+export const d=point(0,2,0);
+export const outline=mixedCurve([a,b,c,d],'closed',[0,0,0,0]);
+export const patch=discoverPatches([outline],.000001);
+export const display=["patch","unused"];
+export const groups={"Demo":["patch","unused"]};
+export const commands=[...geometryCommands,...boundaryCommands];
+export const p=point(1,0,0);
+export const q=point(1,2,0);
+export const divider=line(p,q);
+export const unused=point(4,4,4);
+export const visibility={"":{"hide":["unused"],"show":["patch"]}};
+`;
+const run=(text:string)=>evaluate({...files,'project.ts':text});
+test('existing patch accepts newly drawn later prerequisites without reordering unrelated declarations',()=>{
+ const model=run(source),next=editPatchSource(source,model,'patch',['[outline, divider]','.000001']);
+ assert.equal(run(next).values.patch.members?.length,2);
+ const defs=definitions(next);assert(defs.get('p')!.from<defs.get('divider')!.from);assert(defs.get('divider')!.from<defs.get('patch')!.from);
+ assert(defs.get('unused')!.from>defs.get('patch')!.from);
+ assert.throws(()=>editPatchSource(source,model,'patch',['[outline, patch[0]]','.000001']),/curves|cycle/);
+ const selfEdge=[...dataReferences(model.values).refs.values()].find(r=>r.pick.name==='patch'&&r.value.kind==='curve')!;assert.throws(()=>editPatchSource(source,model,'patch',['[outline, '+selfEdge.expression+']','.000001']),/cycle/);
+ const withDependent=source+'\nexport const alias=patch[0];\n';
+ assert.throws(()=>editPatchSource(withDependent,run(withDependent),'patch',['[outline, alias]','.000001']),/curves|cycle/);
+});
+test('delete is source-backed, cleans bookkeeping and refuses generated or consumed objects',()=>{
+ const model=run(source),next=deleteBindings(source,model,[{name:'unused'}]),after=run(next);
+ assert(!after.values.unused);assert.deepEqual(after.display,['patch']);assert.deepEqual(after.groups.Demo,['patch']);assert.deepEqual(after.visibility?.[''].hide,[]);
+ assert.throws(()=>deleteBindings(source,model,[{name:'a'}]),/Still used by outline/);
+ assert.throws(()=>deleteBindings(source,model,[{name:'patch',member:'["0"]'}]),/Generated results/);
+ const removed=deleteBindings(source,model,[{name:'outline'},{name:'patch'}]);assert(!run(removed).values.patch);assert(!run(removed).values.outline)
+});

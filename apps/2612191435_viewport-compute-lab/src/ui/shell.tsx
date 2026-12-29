@@ -1,3 +1,4 @@
+import {PanelLeft,PanelRight,PanelBottom,Undo2,Redo2,Frame,SquareDashedMousePointer,Play,Save} from 'lucide-react';
 import {Button} from './shadcn/button';
 import {Input} from './shadcn/input';
 import {NativeSelect,NativeSelectOption} from './shadcn/native-select';
@@ -12,7 +13,6 @@ import {ResizablePanelGroup,ResizablePanel,ResizableHandle} from './shadcn/resiz
 import {createRef,useEffect,useState,type RefObject} from 'react';
 import type {PanelImperativeHandle} from 'react-resizable-panels';
 type Panels={commands:RefObject<PanelImperativeHandle|null>;inspector:RefObject<PanelImperativeHandle|null>;source:RefObject<PanelImperativeHandle|null>};
-const toggle=(ref:RefObject<PanelImperativeHandle|null>)=>{const p=ref.current;if(p)p.isCollapsed()?p.expand():p.collapse()};
 // Stock resizable handle, styled with workspace tokens and a larger invisible resting gap.
 function WorkspaceDivider({id}:{id:string}){return <ResizableHandle id={id} className="w-2 bg-muted hover:bg-border focus-visible:ring-2 dark:bg-background dark:hover:bg-border aria-[orientation=horizontal]:h-2"/>}
 
@@ -21,24 +21,22 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:720px)').matches);
  useEffect(()=>{const m=matchMedia('(max-width:720px)');const change=()=>setMobile(m.matches);m.addEventListener('change',change);return()=>m.removeEventListener('change',change)},[]);
  return <>
-  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1.5 bg-muted px-3 py-2 dark:bg-background">
-   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Viewport Compute Lab</h1>
-   <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
-   <Button id="run" size="sm">Run</Button>
-   <Button variant="ghost" size="sm" id="undo">Undo</Button><Button variant="ghost" size="sm" id="redo">Redo</Button>
+  <header className="flex min-w-0 flex-wrap items-center md:flex-nowrap md:overflow-x-auto gap-1 sm:gap-1.5 bg-muted px-2 sm:px-3 py-2 dark:bg-background">
+   <h1 className="mr-2 shrink-0 text-sm font-semibold max-sm:hidden">Archbook Prototype 03</h1>
+   <NativeSelect id="representation" aria-label="Active representation" size="sm" className="w-36 max-sm:w-24 shrink-0"><NativeSelectOption value="">Model</NativeSelectOption></NativeSelect>
+   <Button id="run" size="sm" aria-label="Run" className="max-sm:w-7 max-sm:px-0"><Play className="sm:hidden"/><span className="hidden sm:inline">Run</span></Button>
+   <Button variant="ghost" size="icon-sm" id="undo" aria-label="Undo"><Undo2/></Button><Button variant="ghost" size="icon-sm" id="redo" aria-label="Redo"><Redo2/></Button>
+   <Button variant="outline" size="sm" id="save" aria-label="Save project" className="max-sm:w-7 max-sm:px-0"><Save className="sm:hidden"/><span className="hidden sm:inline">Save</span></Button><span className="grow"/>
+   <Button variant="ghost" size="icon-sm" id="zoom" aria-label="Zoom" title="Frame selection or fit visible geometry (F)"><Frame/></Button>
+   <Button variant="ghost" size="icon-sm" id="show-inputs" aria-label="Show inputs" title="Show inputs (Tab)"><SquareDashedMousePointer/></Button>
    <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden"/>
-   <Button variant="outline" size="sm" id="new" aria-label="New project">New<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="open" aria-label="Open project">Open<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="save" aria-label="Save project">Save<span className="hidden sm:inline"> project</span></Button><Button variant="outline" size="sm" id="export" aria-label="Export project">Export<span className="hidden sm:inline"> project</span></Button>
-   <span className="grow max-sm:hidden"/>
-   <Button variant="ghost" size="sm" id="zoom" title="Frame selection or fit visible geometry (F)">Zoom</Button>
-   <Button variant="ghost" size="sm" id="focus-mode" aria-pressed="false" title="Edit upstream construction (E)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Edit</Button>
-   <Button variant="ghost" size="sm" id="isolate-mode" aria-pressed="false" title="Isolate selection (I)" className="aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-border">Isolate</Button>
-   <Button variant="outline" size="sm" id="source-toggle" onClick={()=>toggle(panels.source)}>Source</Button><Button variant="outline" size="sm" id="command" onClick={()=>toggle(panels.commands)}>Commands</Button><Button variant="outline" size="sm" id="inspector-toggle" onClick={()=>toggle(panels.inspector)}>Inspector</Button>
+   <Button variant="outline" size="icon-sm" id="command" aria-label="Commands"><PanelLeft/></Button><Button variant="outline" size="icon-sm" id="source-toggle" aria-label="Source"><PanelBottom/></Button><Button variant="outline" size="icon-sm" id="inspector-toggle" aria-label="Inspector"><PanelRight/></Button>
   </header>
   <ResizablePanelGroup id="stage" className="bg-muted px-2 pb-2 dark:bg-background" orientation={mobile?'vertical':'horizontal'}>
    <ResizablePanel id="commands-panel" panelRef={panels.commands} defaultSize={mobile?'0%':'230px'} minSize={mobile?'80px':'155px'} collapsible className="min-w-0 min-h-0">
    <section id="palette" className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto rounded-lg bg-card p-3">
     <h2 className="text-sm font-semibold">Commands</h2>
-    <Input id="filter" placeholder="Find command" aria-label="Find command"/>
+    <div className="flex gap-1"><Input id="filter" placeholder="Find command" aria-label="Find command"/><Button id="repeat-command" variant="outline" size="sm" title="Repeat last command (R)" disabled>Repeat</Button></div>
     <div id="choices" className="grid gap-3"/>
    </section>
    </ResizablePanel>
@@ -49,11 +47,6 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
     <div id="viewport" className="rounded-lg">
      <Badge variant="secondary" className="pointer-events-none absolute top-2 left-2 z-2">Perspective</Badge>
      <div id="pickbar" className="flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden/>
-     <div id="focus-bar" className="mode-bar rounded-lg border bg-popover p-2 shadow-sm" hidden>
-      <div className="flex flex-wrap items-center gap-2"><strong id="focus-target" className="text-sm"/><span className="grow"/><Button variant="outline" size="sm" id="focus-selected">Edit selected</Button><Button variant="ghost" size="sm" id="focus-exit">Exit Edit (Esc)</Button></div>
-      <div id="focus-info" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1" title="Selected output"><span className="size-2 rounded-full bg-[var(--focus)]"/>Blue: selected</span><span className="flex items-center gap-1" title="Editable geometry handles and Inspector inputs"><span className="size-2 rounded-full bg-[var(--focus-editable)]"/>Orange: editable</span><span className="flex items-center gap-1" title="Non-editable derived upstream results"><span className="size-2 rounded-full bg-[var(--focus-derived)] opacity-60"/>Green: derived</span><span className="flex items-center gap-1" id="focus-context-legend" title="Outside known edit scope is not selectable"><span className="size-2 rounded-full bg-muted-foreground opacity-40"/>Gray: context</span><span id="focus-note"/></div>
-     </div>
-     <div id="isolation-bar" className="mode-bar flex items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm" hidden><Badge variant="secondary">Isolation active</Badge><Button variant="ghost" size="sm" id="exit-isolate" title="Exit isolation (Esc)">Exit isolation</Button></div>
      <Badge variant="secondary" id="viewport-hint" className="pointer-events-none absolute bottom-2 left-2 z-2 max-w-[calc(100%-1rem)] whitespace-normal">Click a result to inspect it. Orbit with drag.</Badge>
     </div>
     <section id="review" className="rounded-lg bg-card p-4" hidden/>
@@ -89,7 +82,7 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
    </ResizablePanelGroup></aside></ResizablePanel>
   </ResizablePanelGroup>
   <footer className="flex min-w-0 items-center gap-2 bg-muted px-3 text-xs dark:bg-background text-muted-foreground"><span className="font-medium">Project</span><span id="status" role="status" className="truncate"/><span className="grow"/><span id="attached-folder" className="truncate" aria-label="Project folder">No folder</span></footer>
-  <div id="sync-host" hidden/>
+  <div id="sync-host" hidden/><div id="publish-host" hidden/>
  </>
 }
 export function mountWorkspace(root:HTMLElement,onVisibleOnly:(visible:boolean)=>void,onSourceTab:(graph:boolean)=>void){const panels:Panels={commands:createRef(),inspector:createRef(),source:createRef()};renderRegion(root,<WorkspaceShell panels={panels} onVisibleOnly={onVisibleOnly} onSourceTab={onSourceTab}/>);return panels}
