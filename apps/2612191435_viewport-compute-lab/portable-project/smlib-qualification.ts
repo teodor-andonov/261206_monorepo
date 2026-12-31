@@ -104,3 +104,18 @@ export function nativeSplitStudy(x=.1,quality='coarse',reverse=false):Value{
   return {kind:'collection',members:Array.from(cells).map((c,i)=>({id:'piece'+i,kind:'native-trimmed-study',geometry:facePreview(c,quality==='coarse'?.001:.00025,quality==='coarse'?10:5),properties:{area:c.area/mm**2,exchange:'STEP verified; native 3DM trims unsupported'},source:'canopy synthetic STEP'})),geometry:Array.from(cuts).flatMap(e=>edgePreview(e)),properties:{x,status:'split',cutCount:cuts.length,ends,lengths:cuts.map(e=>e.length/mm),cellCount:cells.length,edgeCounts:cells.map(c=>c.edges().length),loopCounts:cells.map(c=>c.wires().length),sourceArea,area,boundaryResidual,normalDot:dot,roundTripArea,roundTripCount:readBack.bodies.length,exchange:'Native STEP; 3DM trim codec restricted'}};
  });
 }
+
+// 24 independently evaluated native cell faces for the lifetime gate.
+// Timings belong to the benchmark output, not model parameters.
+export function nativeGridStudy(width=6,columns=12,rows=2):Value{
+ if(width<=0||!Number.isFinite(width)||!Number.isInteger(columns)||!Number.isInteger(rows)||columns*rows>24||columns<1||rows<1)throw Error('Qualification grid requires 1–24 positive cells');
+ let constructionMs=0,tessellationMs=0;
+ const members=Array.from({length:columns*rows},(_,i)=>cad.scope(()=>{
+  const started=performance.now();
+  const cell=cad.Rectangle(width*mm/columns,2000).translate([((i%columns)+.5)*width*mm/columns,(Math.floor(i/columns)+.5)*2000,0]);
+  const area=cell.area/mm**2;constructionMs+=performance.now()-started;
+  const meshing=performance.now(),geometry=facePreview(cell,.025,15);tessellationMs+=performance.now()-meshing;
+  return {id:'cell'+i,kind:'native-cell-study',geometry,properties:{area}};
+ }));
+ return {kind:'collection',members,properties:{count:members.length,area:members.reduce((sum,m)=>sum+m.properties.area,0),constructionMs,tessellationMs}};
+}

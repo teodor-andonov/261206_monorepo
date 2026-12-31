@@ -6,6 +6,23 @@ export type Files=Record<string,string>;
 export type CompileCache=Map<string,{source:string;code:string}>;
 const boundaryCaches=new WeakMap<CompileCache,{source:string;cache:Map<string,import('../portable-project/core.ts').Primitive[]>}>();
 export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>={},interactivePreview=false,engine?:Smlib):Evaluation{
+ const run=()=>evaluateProject(files,compiledCache,assets,interactivePreview,engine);
+ if(!engine)return run();
+ // Free native intermediates even when an authored function forgets to scope
+ // them. All returned values must be transferable plain design data.
+ return engine.scope(()=>{
+  const result=run(),seen=new WeakSet<object>();
+  const visit=(v:unknown)=>{
+   if(!v||typeof v!=='object'||seen.has(v))return;seen.add(v);
+   const proto=Object.getPrototypeOf(v);
+   if(ArrayBuffer.isView(v)||v instanceof ArrayBuffer)return;
+   if(proto!==Object.prototype&&proto!==Array.prototype&&proto!==null)throw Error('Native objects must stay inside evaluation; return plain data and preview buffers');
+   for(const child of Object.values(v))visit(child);
+  };
+  visit(result);return result;
+ });
+}
+function evaluateProject(files:ProjectFiles,compiledCache:CompileCache|undefined,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>,interactivePreview:boolean,engine?:Smlib):Evaluation{
  const cache=new Map<string,{exports:Record<string,unknown>}>();
  const load=(name:string):Record<string,unknown>=>{
   if(typeof files[name]!=='string'||!name.endsWith('.ts'))throw Error('Missing local module: '+name);

@@ -381,7 +381,7 @@ function dragEvaluate(next:Files):Promise<Evaluation>{
  return new Promise((resolve,reject)=>{
   const w=dragWorker??=new Worker(new URL('./portable-worker.ts',import.meta.url),{type:'module'});
   const timeout=window.setTimeout(()=>{finishWorker();w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error('Preview timed out'))},12000);
-  w.onmessage=e=>{finishWorker();clearTimeout(timeout);if(e.data.error)reject(Error(e.data.error));else resolve(e.data.result)};
+  w.onmessage=e=>{finishWorker();clearTimeout(timeout);if(e.data.error){if(e.data.restartRequired){w.terminate();if(dragWorker===w)dragWorker=undefined}reject(Error(e.data.error))}else resolve(e.data.result)};
   w.onerror=e=>{finishWorker();clearTimeout(timeout);w.terminate();if(dragWorker===w)dragWorker=undefined;reject(Error(e.message))};
   w.postMessage({preview:true,files:Object.fromEntries(Object.entries(next).filter(([name])=>!name.endsWith('.ttf')))});
  });
