@@ -9,7 +9,7 @@ import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type Placement
  type CornerMode='sharp'|'smooth'|'radius';
  export type CornerControl={index:number;position:V;mode:CornerMode;radius:number;detail?:string;step:number;action:(phase:'tap'|'start'|'preview'|'end'|'cancel',value:number)=>void};
 
-export type Gizmo={detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
+export type Gizmo={direct?:boolean;detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 import {type Pick,pickContains} from '../portable-project/occurrence.ts';
 export {type Pick,pickContains,picksOverlap} from '../portable-project/occurrence.ts';
 type Hit=Pick & {handle?:number};
@@ -281,7 +281,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       appearance(edgesMesh.object,selected?selectionBlue:new T.Color(color).multiplyScalar(.56),selected?Math.min(.88,opacity+.22):Math.min(1,opacity+(ghost?.08:.3)),!upstream,opacity===1&&!upstream,upstream?3:0,opacity<.92);put(edgesMesh.object)
     }
     controls=rules;const handleColor=editableOrange;
-    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
+    // A direct point already has a selectable marker at the grip position.
+    rules.forEach((g,i)=>{if(g.direct&&g.mode==='point')return;if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
     // Temporary hide/reveal reuses buffers within a revision. On evaluation change, discard
     // absent resources; cap retained hidden entries so repeated context switches stay bounded.
     for(const [key,entry] of cache)if(!used.has(key)&&(revisionChanged||cache.size>used.size+2000)){release(entry);cache.delete(key)}

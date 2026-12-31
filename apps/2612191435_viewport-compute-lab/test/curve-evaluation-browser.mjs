@@ -29,7 +29,7 @@ try{
  await create('Evaluate curve frame',{Parameter:.25},{Curve:'rail1','Up direction':'vector1'});
  await create('Line through points',{}, {Start:'point1',End:'point3'});await row('line1').click();await create('Orient',{}, {'Source plane':'plane1','Target plane':'evaluateCurveFrame1.frame'});
  await create('Curve length',{}, {Curve:'rail1'});await create('Divide curve by count',{'Parameter segments':4},{Curve:'rail1'});
- await page.getByRole('tab',{name:'Graph',exact:true}).click();assert((await page.getByRole('button',{name:'vectorLine1 input Origin',exact:true}).innerText()).includes('evaluateCurveAt1.point'));assert((await page.getByRole('button',{name:'vectorLine1 input Direction',exact:true}).innerText()).includes('evaluateCurveAt1.tangent'));await page.getByRole('tab',{name:'Script',exact:true}).click();
+ await page.getByRole('tab',{name:'Graph',exact:true}).click();assert((await page.getByRole('button',{name:'vectorLine1 input Origin',exact:true}).innerText()).includes('evaluateCurveAt1.point'));assert((await page.getByRole('button',{name:'vectorLine1 input Direction',exact:true}).innerText()).includes('evaluateCurveAt1.tangent'));await page.getByRole('tab',{name:'List',exact:true}).click();
  const before=await source();assert.match(before,/orient\(\[line1\], plane1, evaluateCurveFrame1.frame\)/);
  await click('Save project');await page.getByRole('status').filter({hasText:'Saved ordinary project files'}).waitFor();const initial=await runSaved();near(initial.evaluateCurveAt1.members.find(m=>m.id==='point').p,[.5,.75,0]);near(initial.evaluateCurveFrame1.members.find(m=>m.id==='frame').p,[.5,.75,0]);
  await row('point2').click();await field('Y',3,inspect);await valid();

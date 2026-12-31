@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {chooseOutput,outputRow} from './output-tree-helpers.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(20000);page.on('dialog',d=>d.accept());const errors=[];page.on('pageerror',e=>errors.push(e.message));
-const click=n=>page.getByRole(['Graph','Script'].includes(n)?'tab':'button',{name:n,exact:true}).click(),valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
+const click=n=>page.getByRole(['Graph','List'].includes(n)?'tab':'button',{name:n,exact:true}).click(),valid=()=>page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
 const row=n=>page.locator('[data-name='+JSON.stringify(n)+'] .entry'),inspect=page.locator('#inspect'),canvas=page.locator('#viewport canvas');
 const address=()=>inspect.locator('.output-address').innerText();
@@ -32,7 +32,7 @@ try{
  assert.equal(await page.locator('#code').getAttribute('data-selected-address'),'movedCurves[1]');assert.equal(await page.locator('.cm-selected-binding').getAttribute('title'),'Selected output: movedCurves[1]');
  await outputRow(page,['0']).click();assert.equal(await address(),'movedCurves[0]');assert.match(await page.locator('#viewport .labels .strong').first().innerText(),/movedCurves\[0\]/);
  await click('Graph');assert.equal(await page.locator('[data-node=movedCurves]').getAttribute('data-selected-ref'),'movedCurves[0]');assert((await page.locator('#graph-hint').innerText()).includes('movedCurves[0]'));
- await click('Script');await page.screenshot({path:join(tmpdir(),'bobi-219-moved-inspector.png')});
+ await click('List');await page.screenshot({path:join(tmpdir(),'bobi-219-moved-inspector.png')});
  await row('movedCurves').click();assert.equal(await address(),'movedCurves');await click('Loft between curves');
  // No modifier is required while a typed command requests an individual curve.
  await pick(...hits['movedCurves[0]']);assert.equal(await page.getByLabel('First curve',{exact:true}).inputValue(),'movedCurves[0]');

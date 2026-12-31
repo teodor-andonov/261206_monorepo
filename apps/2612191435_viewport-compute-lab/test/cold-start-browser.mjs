@@ -14,7 +14,7 @@ const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=()=>pa
 const row=n=>page.locator('[data-name="'+n+'"] .entry');
 const inspect=page.locator('#inspect'),form=page.locator('#command-form');
 const graph=async()=>page.getByRole('tab',{name:'Graph',exact:true}).click();
-const script=async()=>page.getByRole('tab',{name:'Script',exact:true}).click();
+const listView=async()=>page.getByRole('tab',{name:'List',exact:true}).click();
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
 const editSource=async s=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(s);await click('Run');await valid()};
 const field=async(label,value,host=inspect)=>{const input=host.getByLabel(label,{exact:true});await input.fill(String(value));await input.press('Tab')};
@@ -61,7 +61,7 @@ try{
  await row('loft1').click();await click('Zoom');await shot('01-created-loft');
  await graph();assert((await page.getByRole('button',{name:'loft1 input First curve',exact:true}).innerText()).includes(first));
  assert((await page.getByRole('button',{name:'loft1 input Second curve',exact:true}).innerText()).includes(second));
- await script();await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
+ await listView();await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
  await row('point1').click();await click('Zoom');
  await field('X',-4);await valid();assert.match(await source(),/point1 = point\(-4, 0, 0\)/);await shot('02-upstream-edit');
  await sourceHistory(page);assert.equal(await source(),loftSource);await page.keyboard.press('Escape');
@@ -70,7 +70,7 @@ try{
  await create('Offset point',{Offset:7});await row('offsetPoint1').click();await field('Offset',8);await valid();assert.match(await source(),/offsetPoint1 = offsetPoint\(8\)/);
  await row('bays').click();await chooseOutput(page,'0');await chooseOutput(page,'depth');assert.match(await inspect.innerText(),/5/);
  await row('opaquePoint').click();assert((await inspect.innerText()).includes('Computed or unsupported expression'));assert(await inspect.getByRole('button',{name:'Open Offset expression in Script',exact:true}).isVisible());
- await graph();assert(await page.locator('[data-node=opaquePoint] .graph-partial').count());await script();
+ await graph();assert(await page.locator('[data-node=opaquePoint] .graph-partial').count());await listView();
  // Explicit authoring: named guide tables and ordinary reusable operations, no prewired facade.
  await addGuideTable('b',13);await addGuideTable('d',3);
  await create('Subdivide surface by guide sets',{}, {Surface:'loft1','Bay data':'data1','Division data':'data2'});

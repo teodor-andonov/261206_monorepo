@@ -180,7 +180,11 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert.deepEqual(byName.get('movedCurves')!.outputs.map(r=>r.expression),['movedCurves']);
  assert(byName.get('depthView')!.partial);
  assert(!graph.some(n=>n.name.includes('F/b0/')));
- const layout=graphLayout(graph);assert(layout.edges.some(e=>e.from==='movedCurves[0]'&&e.to==='movedLoft'));
+ const layout=graphLayout(graph);
+ assert.deepEqual(layout.nodes.map(n=>[n.name,n.x,n.y]),graphLayout(graph).nodes.map(n=>[n.name,n.x,n.y]));
+ const positions=new Map(layout.nodes.map(n=>[n.name,n]));
+ for(const edge of layout.edges)assert(positions.get(edge.owner)!.y<positions.get(edge.to)!.y);
+ assert(layout.edges.some(e=>e.from==='movedCurves[0]'&&e.to==='movedLoft'));
  const changed=editArgument(files['project.ts'],'movedLoft',0,'lower'),b=evaluate({...files,'project.ts':changed});
  assert.equal(computeGraph(changed,b).find(n=>n.name==='movedLoft')!.inputs[0].refs[0].expression,'lower');
  const scope=computeGraph(files['project.ts'],e,'02 Curves and collections');assert(scope.some(n=>n.name==='trVector')&&scope.some(n=>n.name==='division'));

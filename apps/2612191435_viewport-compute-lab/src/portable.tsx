@@ -21,7 +21,7 @@ import {syntaxHighlighting,HighlightStyle} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
 import {dataReferences,referenceCandidates,pickKey,compatibleValue,resolveOccurrence} from './data-references.ts';
 import {visibilityRules,visibleAt,rootsForVisibility,type VisibilityOverride} from './visibility.ts';
-import {computeGraph,graphLayout,type PendingWire} from './compute-graph.ts';
+import {computeGraph,graphLayout,type GraphNode} from './compute-graph.ts';
 import type {DataReference} from './data-references.ts';
 import {renderGraph as drawGraph} from './ui/graph-view';
 import {upstreamFocus,contextOccurrences,type ContextRole,type FocusPlan} from './focus-model.ts';
@@ -102,7 +102,7 @@ function syncSourceMarker(){
    const exploring=trail.length,markers=[...selectedMarkers];if(exploring&&filename==='project.ts')for(const [name,d] of defs){const role=visibleRole({name});if(role)markers.push({from:d.from,address:name,role})}
   const id=JSON.stringify([markers,sourceRevision,filename]);
   code.dataset.selectedAddress=selectedMarkers[0]?.address??'';code.dataset.selectedAddresses=JSON.stringify(selectedMarkers.map(m=>m.address));
-  if(id!==markerIdentity){markerIdentity=id;const effects:StateEffect<unknown>[]=[setSourceMarker.of(markers)];if(selectedMarkers[0]&&!graphActive&&!editor.hasFocus)effects.push(EditorView.scrollIntoView(selectedMarkers[0].from,{y:'nearest'}));editor.dispatch({effects})}
+  if(id!==markerIdentity){markerIdentity=id;const effects:StateEffect<unknown>[]=[setSourceMarker.of(markers)];if(selectedMarkers[0]&&!editor.hasFocus)effects.push(EditorView.scrollIntoView(selectedMarkers[0].from,{y:'nearest'}));editor.dispatch({effects})}
  })
 }
 function selectSourceAt(position:number){if(filename!=='project.ts'||draft||pickTarget||!ready||busy)return;
@@ -196,7 +196,7 @@ function choose(p:Pick,additive=false,explicit=false){if(busy||!p.name||activity
  const address=refForPick(p);if(address&&compatible(address,port)){onPickReference(address);return}status('Choose a compatible '+port.label,true);return}
 
  if(additive){rangeAnchor=p.name;const list=selectedPicks(),at=list.findIndex(x=>samePick(x,p));if(at>=0)list.splice(at,1);else list.push(p);selection=list[0]??{name:''};multi=list.slice(1);revealed=new Set([...revealed].filter(ref=>{const q=references.resolve(ref)?.pick;return q&&selectedPicks().some(p=>picksOverlap(p,q))}))}
- else{selection=p;multi=[];rangeAnchor=p.name;revealed.clear();showPath(p);if(graphActive&&graphScope&&!computeGraph(source(),model,graphScope).some(n=>n.name===p.name))graphScope=Object.entries(model.groups).find(([,names])=>names.includes(p.name))?.[0]??''}
+ else{selection=p;multi=[];rangeAnchor=p.name;revealed.clear();showPath(p);}
  if(explicit&&selectedPicks().some(q=>samePick(q,p)))previewHidden(p);
  activeHandle=0;movePoint=false;render();$('#entry-list').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
 
@@ -282,7 +282,7 @@ function scopedMarks(draw:Mark[],candidates?:Set<string>){
   return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick};
  })
 }
-type HandlePlan=Gizmo&{target:string;direct?:boolean;rewrite:(p:V,d:V)=>string};
+type HandlePlan=Gizmo&{target:string;rewrite:(p:V,d:V)=>string};
 let dragRevision=0,activeHandle=0,dragPreview:Evaluation|undefined,dragGeneration=0,dragPlan:HandlePlan|undefined;
 const numeric=(n:number)=>String(Number(n.toFixed(4)));
 function handles():HandlePlan[]{return handlePlans(selection,definitions(source()),multi.length>0).filter(h=>!trail.length||h.direct||!revealed.has(h.target))}
@@ -444,7 +444,7 @@ async function commitReference(text:string,name:string){
 }
 function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>(p.kind==='reference'||p.kind==='objects')&&!portReady(p,draft!.args[i]));if(i>=0)captureReference({port:draft.descriptor.ports[i],index:i});else{pickTarget=undefined;referenceBefore=undefined;referenceArgBefore=undefined;referencePendingBefore=undefined}}
 let previewTimer=0,previewGeneration=0,draftError:string|undefined;
-function invalidatePreviews(){draftError=undefined;cancelActivity();clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined}
+function invalidatePreviews(){graphOutput=undefined;draftError=undefined;cancelActivity();clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined}
 type SourceRevision={revision:number;files:Files};
 function captureSource():SourceRevision{return {revision:sourceRevision,files:{...files}}}
 function requireCurrent(snapshot:SourceRevision){if(snapshot.revision!==sourceRevision)throw Error('Source changed during operation - newer text retained. Run or retry.')}
@@ -477,7 +477,7 @@ function planCommand(c:Command){
  }
  return plan
 }
-function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;if(matchMedia('(max-width:720px)').matches)workspacePanels.commands.current?.collapse();workspacePanels.inspector.current?.expand();const plan=planCommand(c);activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:plan.args,pending:{}};
+function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;if(matchMedia('(max-width:720px)').matches)workspacePanels.commands.current?.collapse();workspacePanels.inspector.current?.expand();const plan=planCommand(c);activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:plan.args,pending:{}};
  if(repeatDefaults)for(const [i,port] of c.ports.entries())if((port.kind==='number'||port.kind==='string')&&repeatDefaults[i]!==undefined)draft.args[i]=repeatDefaults[i];
  const previousPoint=draftAddresses().map(name=>current(name) as Point|undefined).filter(p=>p?.kind==='point').at(-1);if(previousPoint)placementAnchor=previousPoint.p;
  preview=undefined;draftError=undefined;nextPick();render();queuePreview()
@@ -628,7 +628,6 @@ function inspectorContent(){
  <code className="output-address block break-all rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">{address}</code><p className="text-xs text-muted-foreground">{shapeLabel(member??v)}</p>
  {geometry&&<p className="text-xs text-muted-foreground" id="selection-visibility">{isPreviewed(selection)&&shown?"Temporary preview (not saved)":savedVisible(selection)?"Shown in saved view":shown?"Temporarily shown":"Hidden in saved view"}</p>}
  {member&&geometry&&<Choice name={"Show "+address+" in view"} checked={visibleAt(actualVisibleRules(),selection)} disabled={disabled||current(representation)?.kind==="page"} onChange={show=>toggleVisibility(selection,show)}>Visible in view</Choice>}
- {graphActive&&references.pick(selection)&&<Action onClick={()=>{graphOutput=references.pick(selection);graphWire=undefined;renderGraphPanel()}}>Use as graph output</Action>}
  {alternatives.size>0&&<div className="grid gap-1"><Label htmlFor="shared-address">Shared geometry addresses</Label><NativeSelect id="shared-address" aria-label="Shared geometry addresses" value="" onChange={e=>{const p=alternatives.get(e.target.value);if(p)choose(p,false,true)}}><NativeSelectOption value="">Other output addresses ({alternatives.size})</NativeSelectOption>{[...alternatives].map(([key,p])=><NativeSelectOption key={key} value={key}>{refForPick(p)}</NativeSelectOption>)}</NativeSelect></div>}
 
  {scope&&<div className="grid gap-2 text-xs">
@@ -683,63 +682,92 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
 
  function renderExplorer(){
   const list=$('#entry-list'),oldScroll=list.scrollTop,query=$<HTMLInputElement>('#explorer-filter').value.trim().toLowerCase(),only=visibleOnly,defs=definitions(source()),rules=actualVisibleRules(),grouped=new Set<string>(),groups:ExplorerGroup[]=[];
-  const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n)),chosen=visualPicks();
+  const history=filteredHistory(),ordered=history.map(n=>n.name),chosen=visualPicks();
   const hasSavedVisible=(p:Pick)=>visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick));
   const temporary=!!trail.length;
-  const hasVisible=hasSavedVisible;
   $('#explorer-mode-note').textContent='Calls and data · saved visibility';
-  const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
+  const matches=(name:string)=>!!current(name)&&(!only||hasSavedVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
+  explorerNodes=history.filter(n=>matches(n.name));
+  if(graphActive){renderGraphPanel();return}
   const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=visibleRole(p),visible=visibleAt(rules,p);
    return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:isDrawn(p)&&isPreviewed(p),selectDisabled:false,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!!activity||!ready||busy||current(representation)?.kind==='page',
-    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await (toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
+    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await toggleVisibilityMany([p],show)}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
   const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length)groups.push({name:'Data and calls',rows:rest.map(row)});
   renderRegion(list,<ExplorerView groups={groups}/>);list.scrollTop=oldScroll;
  }
-let graphActive=false,graphScope='',graphZoom=.88,graphOutput:DataReference|undefined,graphWire:PendingWire|undefined;
+let graphActive=false,graphScope='',graphZoom=.88,graphOutput:DataReference|undefined,relatedAnchor='';
+let explorerNodes:GraphNode[]=[];
+function filteredHistory(){
+ const scope=$<HTMLSelectElement>('#graph-scope');
+ const groups=Object.keys(model.groups);
+ if(graphScope&&!groups.includes(graphScope))graphScope='';
+ if(scope.dataset.groups!==JSON.stringify(groups)){
+  scope.replaceChildren(new Option('All groups',''),...groups.map(g=>new Option(g,g)));
+  scope.dataset.groups=JSON.stringify(groups);
+ }
+ scope.value=graphScope;
+ const all=computeGraph(source(),model);
+ if(!current(relatedAnchor))relatedAnchor='';
+ const related=$('#related');related.setAttribute('aria-pressed',String(!!relatedAnchor));
+ related.title=relatedAnchor?'Show all · currently related to '+relatedAnchor:'Show direct inputs and consumers';
+ (related as HTMLButtonElement).disabled=!relatedAnchor&&!selection.name;
+ if(!relatedAnchor)return computeGraph(source(),model,graphScope);
+ const keep=new Set([relatedAnchor]);
+ for(const node of all)for(const input of node.inputs)for(const ref of input.refs){
+  if(node.name===relatedAnchor)keep.add(ref.pick.name);
+  if(ref.pick.name===relatedAnchor)keep.add(node.name)
+ }
+ return all.filter(node=>keep.has(node.name))
+}
 function focusSource(name:string,index?:number,reveal=false){
  const definition=definitions(source()).get(name);if(!definition)return;
  if(filename!=='project.ts'){filename='project.ts';fileSelect.value=filename;updateEditor(source())}
  const span=index===undefined?(reveal?definition.value:definition):definition.callee?definition.args[index]:definition.value;
  if(!span)return;
- if(reveal){workspacePanels.source.current?.expand();$('#script-tab').click()}
+ if(reveal)workspacePanels.source.current?.expand();
  editor.dispatch({selection:{anchor:span.from,head:span.to},effects:EditorView.scrollIntoView(span.from)});if(reveal)editor.focus();
 }
 function renderGraphPanel(){
  if(!graphActive)return;
- const scope=$<HTMLSelectElement>('#graph-scope');scope.replaceChildren();const all=el('option','All calls and data');all.value='';scope.append(all);
- for(const group of Object.keys(model.groups)){const option=el('option',group);option.value=group;scope.append(option)}if(graphScope&&!Object.hasOwn(model.groups,graphScope))graphScope='';scope.value=graphScope;
  if(graphOutput)graphOutput=references.resolve(graphOutput.expression);
- const nodes=computeGraph(source(),model,graphScope,selection);
- const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphWire?graphWire.from.expression+' → '+graphWire.to+(graphWire.index+1):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Pick an output port, then an input';
- $('#graph-apply').hidden=!graphWire;$('#graph-cancel').hidden=!graphOutput&&!graphWire;
- drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,selectedOutput:graphOutput,wire:graphWire,canEdit:ready&&!busy&&!activity,roleFor:name=>visibleRole({name}),onNode:name=>{if(pickTarget){choose({name});return}if(activity)return;choose({name},false,true)},onOutput:r=>{if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;graphWire=undefined;choose(r.pick,false,true)},onInput:(node,input)=>{
+ const nodes=explorerNodes;
+ const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Pick an output port, then an input';
+ $('#graph-cancel').hidden=!graphOutput;
+ drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,exactOutput:r=>references.pick(r),selectedOutput:graphOutput,canEdit:ready&&!busy&&!activity,roleFor:name=>visibleRole({name}),onNode:name=>{graphOutput=undefined;if(pickTarget){choose({name});return}if(activity)return;choose({name},false,true)},onOutput:r=>{if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;choose(r.pick,false,true)},onInput:(node,input)=>{
   if(activity)return;
   if(input.partial){choose({name:node.name});focusSource(node.name,input.index,true);return}
   if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
-   graphWire={from:graphOutput,to:node.name,index:input.index};renderGraphPanel();
-  }else if(input.refs.length===1&&!graphOutput){followInput(input.refs[0].expression)}
+   const output=graphOutput;
+   try{graphOutput=undefined;replaceInput(node.name,input.index,output.expression)}
+   catch(error){status(String(error),true)}
+   renderGraphPanel();
+  }else if(input.refs.length===1&&!graphOutput){followInput(input.refs[0].expression);centerGraphSelection()}
   else {choose({name:node.name});if(graphOutput)status('Choose a compatible, directly editable reference input.',true)}
  }});
 }
 function setGraph(active:boolean){
- graphActive=active;$('#code').hidden=active;$('#graph-panel').hidden=!active;fileSelect.hidden=active;$('#download-file').hidden=active;
- if(active){if(!graphScope)graphScope=Object.entries(model.groups).find(([,names])=>names.includes(selection.name))?.[0]??'';renderGraphPanel()}else{graphOutput=undefined;graphWire=undefined;markerIdentity='';syncSourceMarker();}
- renderCommands()
+ graphActive=active;$('#entry-list').hidden=active;$('#graph-panel').hidden=!active;
+ graphOutput=undefined;renderExplorer();renderCommands();
+ if(active)centerGraphSelection()
 }
-$<HTMLSelectElement>('#graph-scope').onchange=()=>{graphScope=$<HTMLSelectElement>('#graph-scope').value;renderGraphPanel();$('#graph-scroll').scrollTo(0,0)};
-function graphZoomOut(){graphZoom=Math.max(.28,graphZoom-.15);renderGraphPanel()}
-function graphZoomIn(){graphZoom=Math.min(1.6,graphZoom+.15);renderGraphPanel()}
-function graphFit(){const layout=graphLayout(computeGraph(source(),model,graphScope,selection));const host=$('#graph-scroll');graphZoom=Math.max(.12,Math.min(1,host.clientWidth/layout.width,host.clientHeight/layout.height));renderGraphPanel();host.scrollTo(0,0)}
+$<HTMLSelectElement>('#graph-scope').onchange=()=>{graphScope=$<HTMLSelectElement>('#graph-scope').value;relatedAnchor='';renderExplorer();$('#graph-scroll').scrollTo(0,0)};
+function centerGraphSelection(){
+ $('#graph-scroll').querySelector('.selected')?.scrollIntoView({block:'center',inline:'center'})
+}
+$('#related').onclick=()=>{relatedAnchor=relatedAnchor?'':selection.name;renderExplorer();if(graphActive)centerGraphSelection()};
+$('#script-tab').onclick=()=>editor.focus();
+function graphZoomOut(){graphZoom=Math.max(.005,graphZoom/1.3);renderGraphPanel()}
+function graphZoomIn(){graphZoom=Math.min(2.8,graphZoom*1.3);renderGraphPanel()}
+function graphFit(){const layout=graphLayout(explorerNodes);const host=$('#graph-scroll');graphZoom=Math.min(1,host.clientWidth/layout.width,host.clientHeight/layout.height);renderGraphPanel();host.scrollTo(0,0)}
 const graphHost=$('#graph-scroll');
- graphHost.addEventListener('wheel',e=>{if(!graphActive)return;e.preventDefault();const b=graphHost.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,worldX=(graphHost.scrollLeft+x)/graphZoom,worldY=(graphHost.scrollTop+y)/graphZoom;graphZoom=clamp(graphZoom*Math.exp(-e.deltaY*.0015),.12,2.8);renderGraphPanel();graphHost.scrollTo(worldX*graphZoom-x,worldY*graphZoom-y)},{passive:false});
+ graphHost.addEventListener('wheel',e=>{if(!graphActive)return;e.preventDefault();const b=graphHost.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,worldX=(graphHost.scrollLeft+x)/graphZoom,worldY=(graphHost.scrollTop+y)/graphZoom;graphZoom=clamp(graphZoom*Math.exp(-e.deltaY*.0015),.005,2.8);renderGraphPanel();graphHost.scrollTo(worldX*graphZoom-x,worldY*graphZoom-y)},{passive:false});
  let graphPan:{id:number;x:number;y:number;left:number;top:number}|undefined;
  graphHost.onpointerdown=e=>{if(e.button===1||e.button===0&&(e.altKey||!(e.target as HTMLElement).closest('button,.graph-node'))){e.preventDefault();graphPan={id:e.pointerId,x:e.clientX,y:e.clientY,left:graphHost.scrollLeft,top:graphHost.scrollTop};graphHost.setPointerCapture(e.pointerId);graphHost.classList.add('panning')}};
  graphHost.onpointermove=e=>{if(graphPan?.id===e.pointerId)graphHost.scrollTo(graphPan.left+graphPan.x-e.clientX,graphPan.top+graphPan.y-e.clientY)};
  const stopPan=()=>{graphPan=undefined;graphHost.classList.remove('panning')};graphHost.onpointerup=stopPan;graphHost.onpointercancel=stopPan;
- $('#graph-cancel').onclick=()=>{graphOutput=undefined;graphWire=undefined;renderGraphPanel()};
-$('#graph-apply').onclick=async()=>{if(!graphWire||!ready||busy||activity)return;const w=graphWire;graphWire=undefined;graphOutput=undefined;try{const text=connectedSource(source(),model,w.to,w.index,w.from.expression);await commit(text,{name:w.to});focusSource(w.to)}catch(e){status(String(e),true)}renderGraphPanel()};
+ $('#graph-cancel').onclick=()=>{graphOutput=undefined;renderGraphPanel()};
 let commandCursor=0;
 const commandSearch=$<HTMLInputElement>('#filter');
 function designCommands():Command[]{return model.commands}
@@ -814,7 +842,7 @@ function render(){
  const rules=handles();const gizmo=movePoint&&!activity&&ready?rules[activeHandle]:undefined;
  draw=explorationMarks(draw);
  draw=selectionMarks(scopedMarks(draw,candidates),drawModel);recordDrawn(pageActive?[]:draw);
- renderExplorer();renderInspector();syncSourceMarker();renderGraphPanel();renderCommands();
+ renderExplorer();renderInspector();syncSourceMarker();renderCommands();
  if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,!activity&&ready?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setCornerControls(cornerControls());viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else{viewport.setPointPlacement();viewport.setCornerControls([])}
  reportFocusMarks(draw);
  $('#viewport').dataset.revealedInputs=JSON.stringify([...revealed]);
@@ -879,7 +907,7 @@ function folderPicker(){
 }
 async function applyFiles(next:Files,reset:boolean,submitted:SourceRevision){
  const validated=validateProject(next);const result=await runFiles(validated);requireCurrent(submitted);
- if(reset){clearFocus();undoStack=[];redoStack=[];graphOutput=undefined;graphWire=undefined;graphScope='';collapsedGroups.clear();rangeAnchor='';representation='';selection={name:''};multi=[];revealed.clear();placementSelection=undefined}
+ if(reset){clearFocus();undoStack=[];redoStack=[];graphOutput=undefined;graphScope='';relatedAnchor='';collapsedGroups.clear();rangeAnchor='';representation='';selection={name:''};multi=[];revealed.clear();placementSelection=undefined}
  else{undoStack.push({source:submitted.files});redoStack=[]}
  draft=undefined;pickTarget=undefined;preview=undefined;movePoint=false;setFiles(validated,'project.ts');lastRun={...files};showResult(result,reset)
 }
@@ -1027,7 +1055,7 @@ const actions:ActionCommand[]=[
  {name:'save',label:'Save project',category:'Project operations',icon:'Save',controls:['save'],terms:'sync folder',enabled:idle,run:()=>folder?syncProject():copyProject(true)},
  {name:'export',label:'Export project',category:'Project operations',icon:'Download',terms:'source folder copy',enabled:idle,run:()=>copyProject(false)},
  {name:'publish',label:'Publish',category:'Project operations',icon:'FileText',terms:'export PDF PNG SVG CSV JSON artifacts',enabled:designIdle,run:publishSelected},
- {name:'downloadSource',label:'Download file',category:'Project operations',icon:'Download',controls:['download-file'],terms:'download source',enabled:()=>!graphActive,run:downloadSource},
+ {name:'downloadSource',label:'Download file',category:'Project operations',icon:'Download',controls:['download-file'],terms:'download source',enabled:()=>true,run:downloadSource},
  {name:'referenceRhino',label:'Reference 3DM',category:'Project operations',icon:'Upload',terms:'Rhino reference',enabled:designIdle,run:()=>referenceRhino()},
  {name:'refreshRhino',label:'Refresh 3DM',category:'Project operations',icon:'RotateCw',terms:'Rhino refresh reference',enabled:()=>designIdle()&&typeof (memberFor(selection)??current(selection.name))?.properties?.asset==='string',run:refreshRhino},
  {name:'importRhino',label:'Import 3DM selection',category:'Project operations',icon:'Upload',terms:'Rhino import native',enabled:()=>designIdle()&&hasSelection(),run:()=>importSelectedRhino(false)},
