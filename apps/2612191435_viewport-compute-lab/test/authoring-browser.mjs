@@ -38,7 +38,7 @@ try{
  await page.locator('.cm-content').focus();await page.keyboard.press('Control+a');await page.keyboard.insertText(changed);await click('Run');await valid();
  assert.equal(await source(),changed);await click('Undo');await valid();assert.equal(await source(),baseline);
  await page.getByRole('tab',{name:'Graph',exact:true}).click();
- await click('Graph output line1');await click('loft1 input First curve');
+ await click('Graph node line1');await click('Graph output line1');await click('loft1 input First curve');
  await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();
  assert.equal(await source(),baseline);await apply();assert.equal(await source(),changed);
  // Return to the original moved curve through the exact member port.

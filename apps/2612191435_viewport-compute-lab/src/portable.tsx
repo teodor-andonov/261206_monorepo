@@ -51,7 +51,7 @@ let visibleOnly=false;
 const workspacePanels=mountWorkspace(root,v=>{visibleOnly=v;renderExplorer()},active=>setGraph(active));
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
-type Draft={edit?:boolean;insert?:{consumer:string;index:number};change?:{text:string;label:string;pick:Pick};descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
+type Draft={ambiguous?:string[];edit?:boolean;insert?:{consumer:string;index:number};change?:{text:string;label:string;pick:Pick};descriptor:Command;name:string;args:string[];pending:Record<string,PendingPoint>};
 type PickTarget={port:Port;index:number;edit?:string;path?:number[]};
 let representation='';
 let focusCached:{model:Evaluation;source:string;name:string;plan:FocusPlan}|undefined;
@@ -472,12 +472,12 @@ function planCommand(c:Command){
  const keys=c.ports.findIndex(p=>p.kind==='memberKeys');
  if(keys>=0&&selection.name&&compatible(selection.name,c.ports[0])){
   const own=picks.filter(q=>q.name===selection.name);
-  plan.args[0]=selection.name;plan.args[keys]=JSON.stringify(own.flatMap(q=>q.member?[keyPath(q.member)]:[]));
+  plan.ambiguous=[];plan.missing=[];plan.args[0]=selection.name;plan.args[keys]=JSON.stringify(own.flatMap(q=>q.member?[keyPath(q.member)]:[]));
   plan.unused=refs.filter(r=>rootForRef(r)!==selection.name);plan.used=own.length;plan.rank=plan.unused.length?1:3;
  }
  return plan
 }
-function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;if(matchMedia('(max-width:720px)').matches)workspacePanels.commands.current?.collapse();workspacePanels.inspector.current?.expand();const plan=planCommand(c);activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:plan.args,pending:{}};
+function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;if(matchMedia('(max-width:720px)').matches)workspacePanels.commands.current?.collapse();workspacePanels.inspector.current?.expand();const plan=planCommand(c);activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:plan.args,ambiguous:plan.ambiguous,pending:{}};
  if(repeatDefaults)for(const [i,port] of c.ports.entries())if((port.kind==='number'||port.kind==='string')&&repeatDefaults[i]!==undefined)draft.args[i]=repeatDefaults[i];
  const previousPoint=draftAddresses().map(name=>current(name) as Point|undefined).filter(p=>p?.kind==='point').at(-1);if(previousPoint)placementAnchor=previousPoint.p;
  preview=undefined;draftError=undefined;nextPick();render();queuePreview()
@@ -593,7 +593,7 @@ function inspectorContent(){
   {draftError&&<p role="alert">{draftError}</p>}
   <Action disabled={!preview||busy} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action>
  </div>;
- if(draft){const d=draft,unused=unusedPicks();return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.edit?'Edit '+d.descriptor.label:d.descriptor.label}</h2>{!!unused.length&&<p className="break-all text-xs text-muted-foreground">Unused selection · {unused.join(", ")}</p>}{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}{d.edit?<code>{d.name}</code>:<><Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{if(busy)return;d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/></>}{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,cornerClosed:d.args[1]===JSON.stringify('closed')||d.args[1]==="'closed'",memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}{d.descriptor.name==='discoverPatches'&&preview&&<span className="text-xs text-muted-foreground">{preview.values[d.name]?.members?.length??0} patches found</span>}<Action variant="default" disabled={busy||!!draftError||(!!d.insert||d.descriptor.name==='discoverPatches')&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft,unused=unusedPicks(),missing=d.descriptor.ports.filter((p,i)=>(p.kind==="reference"||p.kind==="objects")&&!portReady(p,d.args[i]));return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.edit?'Edit '+d.descriptor.label:d.descriptor.label}</h2>{!!missing.length&&<p className="text-xs text-muted-foreground">Still needed · {missing.map(p=>p.label).join(", ")}</p>}{!!d.ambiguous?.length&&<p className="text-xs text-muted-foreground">Multiple matches for {d.ambiguous.join(", ")}. Check the suggested order.</p>}{!!unused.length&&<p className="break-all text-xs text-muted-foreground">Unused selection · {unused.join(", ")}</p>}{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}{d.edit?<code>{d.name}</code>:<><Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{if(busy)return;d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/></>}{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,cornerClosed:d.args[1]===JSON.stringify('closed')||d.args[1]==="'closed'",memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}{d.descriptor.name==='discoverPatches'&&preview&&<span className="text-xs text-muted-foreground">{preview.values[d.name]?.members?.length??0} patches found</span>}<Action variant="default" disabled={busy||!!draftError||(!!d.insert||d.descriptor.name==='discoverPatches')&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
@@ -691,7 +691,7 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   if(graphActive){renderGraphPanel();return}
   const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=visibleRole(p),visible=visibleAt(rules,p);
    return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:isDrawn(p)&&isPreviewed(p),selectDisabled:false,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!!activity||!ready||busy||current(representation)?.kind==='page',
-    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await toggleVisibilityMany([p],show)}catch(e){status(String(e),true);renderExplorer()}}}
+    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await toggleVisibility(p,show)}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
   const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length)groups.push({name:'Data and calls',rows:rest.map(row)});
@@ -733,9 +733,9 @@ function renderGraphPanel(){
  if(!graphActive)return;
  if(graphOutput)graphOutput=references.resolve(graphOutput.expression);
  const nodes=explorerNodes;
- const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Pick an output port, then an input';
+ const hint=$('#graph-hint');hint.textContent=draft?'Draft inputs: '+draftAddresses().slice(0,8).join(', ')+(draftAddresses().length>8?' …':''):graphOutput?'Choose a compatible input':selection.name?'Selected: '+(refForPick(selection)??selection.name):'Select a node to see its ports';
  $('#graph-cancel').hidden=!graphOutput;
- drawGraph($('#graph-scroll'),nodes,{zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,exactOutput:r=>references.pick(r),selectedOutput:graphOutput,canEdit:ready&&!busy&&!activity,roleFor:name=>visibleRole({name}),onNode:name=>{graphOutput=undefined;if(pickTarget){choose({name});return}if(activity)return;choose({name},false,true)},onOutput:r=>{if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;choose(r.pick,false,true)},onInput:(node,input)=>{
+ drawGraph($('#graph-scroll'),nodes,{picking:!!pickTarget,zoom:graphZoom,selection,selections:visualPicks(),addressFor:refForPick,exactOutput:r=>references.pick(r),selectedOutput:graphOutput,canEdit:ready&&!busy&&!activity,roleFor:name=>visibleRole({name}),onNode:name=>{graphOutput=undefined;if(pickTarget){choose({name});return}if(activity)return;choose({name},false,true);centerGraphSelection()},onOutput:r=>{if(pickTarget){choose(r.pick);return}if(activity)return;graphOutput=r;choose(r.pick,false,true)},onInput:(node,input)=>{
   if(activity)return;
   if(input.partial){choose({name:node.name});focusSource(node.name,input.index,true);return}
   if(graphOutput&&ready&&!busy&&input.editable&&input.port&&compatibleValue(graphOutput.value,input.port.accept)&&graphOutput.pick.name!==node.name){
@@ -760,7 +760,7 @@ $('#related').onclick=()=>{relatedAnchor=relatedAnchor?'':selection.name;renderE
 $('#script-tab').onclick=()=>editor.focus();
 function graphZoomOut(){graphZoom=Math.max(.005,graphZoom/1.3);renderGraphPanel()}
 function graphZoomIn(){graphZoom=Math.min(2.8,graphZoom*1.3);renderGraphPanel()}
-function graphFit(){const layout=graphLayout(explorerNodes);const host=$('#graph-scroll');graphZoom=Math.min(1,host.clientWidth/layout.width,host.clientHeight/layout.height);renderGraphPanel();host.scrollTo(0,0)}
+function graphFit(){const layout=graphLayout(explorerNodes,selection.name,graphOutput,!!pickTarget);const host=$('#graph-scroll');graphZoom=Math.min(1,host.clientWidth/layout.width,host.clientHeight/layout.height);renderGraphPanel();host.scrollTo(0,0)}
 const graphHost=$('#graph-scroll');
  graphHost.addEventListener('wheel',e=>{if(!graphActive)return;e.preventDefault();const b=graphHost.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,worldX=(graphHost.scrollLeft+x)/graphZoom,worldY=(graphHost.scrollTop+y)/graphZoom;graphZoom=clamp(graphZoom*Math.exp(-e.deltaY*.0015),.005,2.8);renderGraphPanel();graphHost.scrollTo(worldX*graphZoom-x,worldY*graphZoom-y)},{passive:false});
  let graphPan:{id:number;x:number;y:number;left:number;top:number}|undefined;
@@ -782,10 +782,12 @@ function commandGroups():[string,CatalogueEntry[]][]{
   const plans=new Map(designCommands().map(c=>[c.name,planCommand(c)]));
   const suggested=entries.filter(e=>e.kind==='design'&&plans.get(e.name)?.used)
    .sort((a,b)=>plans.get(b.name)!.rank-plans.get(a.name)!.rank||plans.get(b.name)!.used-plans.get(a.name)!.used)
-   .slice(0,4).map(e=>({...e,accessibleLabel:'Suggested '+e.label}));
+   .slice(0,4);
   if(suggested.length)categories.set('Suggested for selection',suggested);
  }
+ const pinned=new Set(categories.get('Suggested for selection'));
  for(const c of entries){
+  if(pinned.has(c))continue;
   const category=c.kind==='design'?'Design · '+c.category:c.category;
   const a=categories.get(category)??[];a.push(c);categories.set(category,a)
  }

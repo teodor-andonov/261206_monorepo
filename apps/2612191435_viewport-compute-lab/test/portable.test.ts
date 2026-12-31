@@ -314,7 +314,10 @@ test('direct reference edits preserve declaration order, types and other uses',(
 import {assemble,guideGrid,makePanels} from '../portable-project/commands.ts';
 import {collectValues} from '../portable-project/core.ts';
 test('domain kinds preserve data addresses and assemblies reject ambiguous paths',()=>{
- const bay={kind:'bay',depth:5},refs=dataReferences(collectValues({bay,list:[bay],keyed:{'0':bay}}));
+ const bay={kind:'bay',properties:{finish:'glass'},depth:5},refs=dataReferences(collectValues({bay,list:[bay],keyed:{'0':bay},simple:{kind:'bay',depth:5}}));
+ assert.equal(refs.resolve('simple.depth')?.value.properties?.value,5);
+ assert.equal(refs.resolve('bay.kind')?.value.properties?.value,'bay');
+ assert.equal(refs.resolve('list[0].properties.finish')?.value.properties?.value,'glass');
  for(const expr of ['bay.depth','list[0].depth','keyed["0"].depth'])assert.equal(refs.resolve(expr)?.value.properties?.value,5);
  const part=(i:number)=>({kind:'collection',members:[{id:'A',kind:'panel',properties:{i},geometry:[]}]});
  assert.throws(()=>assemble([part(1),part(2)]),/A.*parts\[0\].*parts\[1\]/);

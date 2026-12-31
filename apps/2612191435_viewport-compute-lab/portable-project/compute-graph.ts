@@ -42,9 +42,9 @@ function buildGraph(source:string,evaluation:Evaluation):GraphNode[]{
  }
  return nodes
 }
-const WIDTH=230,ROW=25,HEADER=36,GAP=48;
-export type Placed=GraphNode&{x:number;y:number;height:number};
-export function graphLayout(nodes:GraphNode[]){
+const ROW=25,HEADER=32,GAP=40;
+export type Placed=GraphNode&{x:number;y:number;width:number;height:number;visibleInputs:GraphInput[];showOutput:boolean};
+export function graphLayout(nodes:GraphNode[],selected='',wire?:DataReference,picking=false){
  const byName=new Map(nodes.map(n=>[n.name,n])),depths=new Map<string,number>();
  function depth(name:string,visiting=new Set<string>()):number{
   if(depths.has(name))return depths.get(name)!;if(visiting.has(name))return 0;
@@ -74,22 +74,29 @@ export function graphLayout(nodes:GraphNode[]){
   }
  }
  sweep(layers,parents);sweep([...layers].reverse(),children);sweep(layers,parents);
- const widest=Math.max(0,...layers.map(row=>row.length)),placed:Placed[]=[];
+ const rows=layers.map(layer=>layer.map(n=>{
+  const expanded=n.name===selected;
+  const visibleInputs=expanded?n.inputs:wire&&wire.pick.name!==n.name?
+   n.inputs.filter(i=>i.editable&&compatibleValue(wire.value,i.port?.accept)):[];
+  const showOutput=expanded||picking;
+  const width=showOutput||visibleInputs.length?204:128;
+  const height=HEADER+ROW*(visibleInputs.length+(showOutput?n.outputs.length:0))+2;
+  return {...n,width,height,visibleInputs,showOutput}
+ }));
+ const widths=rows.map(row=>row.reduce((sum,n)=>sum+n.width+14,0)-14);
+ const width=Math.max(0,...widths)+28,placed:Placed[]=[];
  let top=16;
- for(const row of layers){
-  let tallest=0;
-  row.forEach((n,i)=>{
-   const height=HEADER+ROW*(n.inputs.length+n.outputs.length)+4;
-   placed.push({...n,x:14+(i+(widest-row.length)/2)*(WIDTH+24),y:top,height});tallest=Math.max(tallest,height)
-  });
-  top+=tallest+GAP
- }
+ rows.forEach((row,i)=>{
+  let x=(width-widths[i])/2;
+  for(const n of row){placed.push({...n,x,y:top});x+=n.width+14}
+  top+=Math.max(...row.map(n=>n.height))+GAP
+ });
  const map=new Map(placed.map(n=>[n.name,n]));
  const edges=placed.flatMap(n=>n.inputs.flatMap((input,i)=>input.refs.flatMap(ref=>{
   const owner=map.get(ref.pick.name);if(!owner||owner.name===n.name)return [];
-  const x1=owner.x+WIDTH/2,y1=owner.y+owner.height,x2=n.x+WIDTH*(i+1)/(n.inputs.length+1),y2=n.y;
+  const x1=owner.x+owner.width/2,y1=owner.y+owner.height,x2=n.x+n.width*(i+1)/(n.inputs.length+1),y2=n.y;
   const mid=(y1+y2)/2;
   return [{owner:owner.name,from:ref.expression,to:n.name,index:input.index,x:x2,y:y2-8,path:'M '+x1+' '+y1+' C '+x1+' '+mid+', '+x2+' '+mid+', '+x2+' '+y2}]
  })));
- return {nodes:placed,edges,width:Math.max(300,...placed.map(n=>n.x+WIDTH+16)),height:Math.max(100,...placed.map(n=>n.y+n.height+16)),nodeWidth:WIDTH}
+ return {nodes:placed,edges,width,height:Math.max(100,...placed.map(n=>n.y+n.height+16))}
 }
