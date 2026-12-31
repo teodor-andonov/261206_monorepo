@@ -1,5 +1,14 @@
 # Executable command examples
-Run with Node.js 26: `node run.ts` or `npm run run` in this directory. No install or browser globals are required. Shared types and geometry helpers live in core.ts, public and custom design functions in commands.ts, and design invocations in project.ts. These are ordinary local modules. Only run trusted source.
+Run with Node.js 26: `node run.ts` or `npm run run` in this directory. Projects without dependencies run directly. If package.json lists dependencies, run `npm install` in the exported folder first. Shared types and geometry helpers live in core.ts, public and custom design functions in commands.ts, and design invocations in project.ts. These are ordinary local modules. Only run trusted source.
+
+## Native geometry in new projects
+
+The first native command adds the function import and pins SMLib 0.6.2 and rhino3dm 8.35.0 in the exported package. The editor loads the kernel in the evaluation worker. Existing project folders keep their own commands.
+
+- **NURBS from control points** uses ordered Point calls. Set degree 2 or 3, full clamped knots and one positive weight per control. Empty arrays give uniform clamped knots and unit weights. Use the existing cubic spline command for fit points. Edge parameters are fractions of arc length. For a unit quarter circle use (1,0,0), (1,1,0), (0,1,0), degree 2, knots [0,0,0,1,1,1] and weights [1,0.7071067811865476,1].
+- **Smooth loft through open sections** takes three cubic Bézier curves. The three reversal flags follow input order and affect only this loft. Closed seams and refitting are unsupported. UV uses normalized fractions of the native face domain. Inspect the fit residual in metres and sampled normal gap in radians. Preview quality affects tessellation only. The existing two-curve and ordered-section lofts remain ruled.
+- **Trimmed canopy sheet** loads the synthetic canopy with an opening. Zoom to the sheet, pick it for **Intersect canopy with vertical plane**, then use **Split canopy at intersection**. Only the center cut at X = 0.1 m is qualified. A miss or unsupported cut leaves no split faces. Undo restores the prior source. Inspect south and north intersections, west and east faces and their trim edges in Outputs. Edge numbers apply only to the evaluated face.
+- Native 3DM supports the rational curves and verified untrimmed loft. The pinned codec cannot write the canopy trims. Keep the executable project to reproduce the split.
 
 ## Rhino reference (optional)
 Reference 3DM copies original bytes into assets/<name>.3dm and stores explicit GUIDs in project.ts. Lab coordinates are metres, Z-up. Refresh Rhino reference replaces only the project copy, retaining GUID addresses and reporting removed objects. Original native geometry stays in the 3DM. Points, polylines and meshes preview directly; other curves are sampled, B-reps use existing render meshes or sampled edges, standalone surfaces are sampled. Unavailable previews are flagged.

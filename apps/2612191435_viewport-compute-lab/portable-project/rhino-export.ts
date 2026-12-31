@@ -57,6 +57,7 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
   let attributes:Native,native:Native;
   try{
    if(!value)throw Error('Missing occurrence');
+   if(['canopy-sheet','trimmed-face','trim-edge'].includes(value.kind)&&request.fidelity==='native-only')throw Error('Native 3DM trims are unsupported by Rhino 8.35.0. The underlying surface omits the opening.');
    if(value.kind.startsWith('rhino-'))throw Error('Reference only; import a deliberate copy before exporting');
    attributes=new r.ObjectAttributes();attributes.name=name;attributes.layerIndex=layerIndex(layer);
    const original=props.rhino as Record<string,unknown>|undefined;
@@ -76,7 +77,8 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
    else if(value.kind==='point'&&'p' in value){tag('native-exact','Point');guid=table.addPoint(p(value.p as V),attributes)}
    else if(value.kind==='curve'){
     const def=curveDefinition(value as Curve);attributes.setUserString('Lab::definition',stringify(def));
-    if(def.type==='line'){native=new r.LineCurve(p(def.start),p(def.end));tag('native-exact','Line');guid=table.addCurve(native,attributes)}
+    if(def.type==='nurbs-curve'){native=writeRhinoStudy(r,def,scale);tag('native-exact','Clamped NURBS');guid=table.addCurve(native,attributes)}
+    else if(def.type==='line'){native=new r.LineCurve(p(def.start),p(def.end));tag('native-exact','Line');guid=table.addCurve(native,attributes)}
     else if(def.type==='polyline'){tag('native-exact','Polyline');guid=table.addPolyline([...def.vertices,...(def.closed?[def.vertices[0]]:[])].map(p),attributes)}
     else if(def.type==='bezier'&&[3,4].includes(def.controls.length)){native=r.Curve.createControlPointCurve(def.controls.map(p),def.controls.length-1);if(!native?.isValid)throw Error('Rhino rejected Bézier');tag('native-exact','Single-span nonrational Bézier');guid=table.addCurve(native,attributes)}
     else if(def.type==='arc'){
@@ -85,7 +87,8 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
     }else{tag('tessellated',fallback('Sampled polyline, configured tolerance '+q.curveToleranceMetres+' m; up to '+q.curveMaxSegments+' segments; cap may limit accuracy'));guid=table.addPolyline(tessellateCurve(def,{tolerance:q.curveToleranceMetres,maxSegments:q.curveMaxSegments}).map(p),attributes)}
    }else if(value.kind==='plane'||value.kind==='surface'){
     const def=surfaceDefinition(value as SurfaceInput);attributes.setUserString('Lab::definition',stringify(def));
-    if(def.type==='plane'){
+    if(def.type==='nurbs-surface'){native=writeRhinoStudy(r,def,scale);tag('native-exact','Untrimmed smooth loft');guid=table.addSurface(native,attributes)}
+    else if(def.type==='plane'){
      const corners=[[0,0],[1,0],[1,1],[0,1],[0,0]].map(([u,v])=>p(evaluateSurface(def,u,v)));const boundary=new r.PolylineCurve(corners);
      try{native=r.Brep.createTrimmedPlane({origin:p(def.frame.origin),xAxis:def.frame.x,yAxis:def.frame.y,zAxis:def.frame.z},boundary)}finally{dispose(boundary)}
      if(!native?.isValid)throw Error('Rhino rejected bounded plane');tag('native-exact','Bounded planar B-rep');guid=table.addBrep(native,attributes);

@@ -156,6 +156,13 @@ export const extraGeometryCommands:Command[]=[
 ];
 export type {GuideGrid,Edge};
 
+export const nativeCommands:Command[]=([
+ {name:'canopySheet',icon:'Layers',label:'Trimmed canopy sheet',category:'Geometry',ports:[]},
+ {name:'intersectCanopy',icon:'Spline',label:'Intersect canopy with vertical plane',category:'Geometry',ports:[ref('Trimmed sheet','canopy-sheet'),num('Cutter X (m)',.1)]},
+ {name:'splitCanopy',icon:'Layers',label:'Split canopy at intersection',category:'Geometry',ports:[ref('Intersection','canopy-intersection')]},
+ {name:'smoothLoft',icon:'Layers',label:'Smooth loft through open sections',category:'Geometry',ports:[{label:'Three cubic sections',kind:'objects',accept:['curve'],default:[],ordered:true,minItems:3},{label:'Reverse each section',kind:'json',default:[false,false,false]},{label:'Preview quality',kind:'string',options:['coarse','fine'],default:'coarse'}]},
+ {name:'nurbsCurve',icon:'Spline',label:'NURBS from control points',category:'Geometry',ports:[{label:'Ordered controls',kind:'objects',accept:['point'],default:[],ordered:true,minItems:3},num('Degree',2),{label:'Full knots ([] uniform)',kind:'json',default:[]},{label:'Weights ([] unit)',kind:'json',default:[]}],orderedHandles:{argument:0,label:'Move control'}},
+] satisfies Command[]).map(command=>({...command,native:true}));
 export const geometryCommands:Command[]=[
  {name:'point',icon:'CircleDot',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
  {name:'line',icon:'Minus',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
@@ -340,13 +347,19 @@ function scaledProperties(p:Record<string,unknown>|undefined,s:number){
 }
 function mapPrimitives(p:Primitive[]|undefined,m:Mapping){return p?.map(g=>({...g,points:g.points.map(m.point)}))}
 function mapCellShape(c:Cell,m:Mapping){return {corners:c.corners.map(m.point) as Quad,normal:unit(m.direction(c.normal)),...(c.faceNormal?{faceNormal:unit(m.direction(c.faceNormal))}:{}),...(c.surfacePoint?{surfacePoint:m.point(c.surfacePoint)}:{}),...(c.surfaceFrame?{surfaceFrame:frame(m.point(c.surfaceFrame.origin),m.direction(c.surfaceFrame.x),m.direction(c.surfaceFrame.y))}:{})}}
+function checkTransform(v:Value){
+ // These cuts are qualified only in the fixture's original coordinate system.
+ if(['canopy-sheet','canopy-intersection','trimmed-face','trim-edge'].includes(v.kind))throw Error('Transforming canopy trims is unsupported. Select an intersection curve to transform it independently.');
+}
 function mapMember(v:Member,m:Mapping):Member{
+ checkTransform(v);
  if(v.kind==='curve'||v.kind==='surface'||v.kind==='plane'||v.kind==='cap')return {...v,...mapValue(v,m)} as Member;
  const result={...v,geometry:mapPrimitives(v.geometry,m)!,properties:scaledProperties(v.properties,m.scale)!,members:v.members?.map(x=>mapMember(x,m))};
  if('corners' in v && 'normal' in v){const cell=v as Cell;return {...result,...mapCellShape(cell,m)} as Cell}
  return result;
 }
 function mapValue(v:Value,m:Mapping):Value{
+ checkTransform(v);
  if(isMemberSelection(v))return {kind:'collection',properties:{count:v.paths.length,unresolved:v.properties?.unresolved??[]},members:selectionEntries(v).map(({member,path})=>({...mapMember(member,m),id:pathKey(path),source:pathKey(path)}))};
  if(!geometryKinds.includes(v.kind)&&!v.geometry?.length&&!v.members?.length)throw Error('Choose geometric results.');
  if(v.kind==='point'){const p=v as Point;const mapped=point(...m.point(p.p));return {...v,...mapped,properties:{...v.properties,...mapped.properties}}}

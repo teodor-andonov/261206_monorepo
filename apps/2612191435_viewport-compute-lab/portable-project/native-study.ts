@@ -1,5 +1,5 @@
 import type {V,Value} from './core.ts';
-// Plain metre-based interchange for the opt-in SMLib qualification.
+// Plain metre-based interchange for the qualified SMLib operations.
 // Full knots, Euclidean control positions, separate positive weights.
 export type NativeCurveStudy={type:'nurbs-curve';degree:number;knots:number[];points:V[];weights:number[]|null};
 export type NativeSurfaceStudy={type:'nurbs-surface';degrees:[number,number];knots:[number[],number[]];points:V[][];weights:number[][]|null};

@@ -344,7 +344,9 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
     const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion);
     fitWide=true;if(host.clientWidth&&host.clientHeight)fitProjection(host.clientWidth,host.clientHeight);
     const vertical=2*Math.atan(Math.tan(camera.fov*Math.PI/360)/camera.zoom),horizontal=2*Math.atan(Math.tan(vertical/2)*camera.aspect);
-    let dist=4;
+    // Fit small bounded selections such as the 200 mm canopy. Keep working
+    // room for point grips and preserve the full-scene camera default.
+    let dist=picks.length&&size.length()>1e-6?camera.near*2:4;
     for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
      const delta=new T.Vector3(x,y,z).sub(center);
      dist=Math.max(dist,delta.dot(back)+1.22*Math.max(Math.abs(delta.dot(right))/Math.tan(horizontal/2),Math.abs(delta.dot(up))/Math.tan(vertical/2))+camera.near);

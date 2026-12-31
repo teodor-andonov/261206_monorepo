@@ -6,9 +6,10 @@ import {decodeAssets,browserRhino} from './rhino-browser.ts';
 import {export3dm,type ExportRequest} from '../portable-project/rhino-export.ts';
 import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
+import {SMLIB_PACKAGE,SMLIB_VERSION} from './smlib-host.ts';
 import {starterProjectFiles,newProjectFiles,boundaryProjectFiles,smlibProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
-import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
+import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,ensureNamedImport,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
 import {renderPage,AddressedTable} from './ui/page-view';
 import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem,type HandleMode} from '../portable-project/core.ts';
@@ -217,7 +218,7 @@ function pointConfig(draw:Mark[]=[]):PointPlacement|undefined{
   if(ref.value.kind==='point'){const value=ref.value as Point;if(value.p)snaps.push({point:value.p,reference:ref.expression,kind:'point',preferred:selected,visible})}
   else if(ref.value.kind==='curve'&&supportsCommand('pointOnCurve')){
    const value=ref.value as Curve;if(!value.definition)continue;
-   for(const snap of snapParameters(value.definition))snaps.push({point:sample(value,snap.parameter),reference:ref.expression,kind:snap.kind,parameter:snap.parameter,preferred:selected,visible})
+   for(const snap of snapParameters(value.definition))snaps.push({point:value.definition.type==='nurbs-curve'?value.definition.points[snap.parameter===0?0:value.definition.points.length-1]:sample(value,snap.parameter),reference:ref.expression,kind:snap.kind,parameter:snap.parameter,preferred:selected,visible})
   }
  }
  for(const [name,p] of Object.entries(usedPending(draft)))snaps.push({point:p.point,reference:name,kind:'point'});
@@ -870,9 +871,22 @@ async function evaluate(frame=false,record=false){
  try{const result=await runFiles(submitted.files);requireCurrent(submitted);busy=false;acceptEvaluation(submitted,result,frame,record);return true}
  catch(e){busy=false;status(String(e),true);render();return false}
 }
+function candidateFiles(base:Files,text:string):Files{
+ const next={...base,'project.ts':text};
+ if(base['native.ts']&&/from\s*['"]\.\/native\.ts['"]/.test(text)){
+  const pkg=JSON.parse(base['package.json'] as string);
+  pkg.dependencies??={};
+  if(!pkg.dependencies[SMLIB_PACKAGE]){
+   pkg.dependencies[SMLIB_PACKAGE]=SMLIB_VERSION;
+   pkg.dependencies.rhino3dm??='8.35.0';
+   return {...next,'package.json':JSON.stringify(pkg,null,2)};
+  }
+ }
+ return next;
+}
 async function commit(next:string,select=selection,accept?:()=>boolean){
  if(busy||!ready){status('Run the source before editing',true);return false}if(next===source())return true;
- const submitted=captureSource(),changed={...submitted.files,'project.ts':next};busy=true;status('Evaluating edit.');
+ const submitted=captureSource(),changed=candidateFiles(submitted.files,next);busy=true;status('Evaluating edit.');
  try{const result=await runFiles(changed);requireCurrent(submitted);if(accept&&!accept()){busy=false;render();return false}undoStack.push({source:submitted.files});redoStack=[];const changedSelection=!samePick(selection,select);setFiles(changed,'project.ts');lastRun={...changed};if(changedSelection)multi=[];selection=select;busy=false;showResult(result);return true}
  catch(e){busy=false;status(String(e),true);render();return false}
 }
@@ -880,15 +894,17 @@ function draftSource(){
  const d=draft!;
  if(d.edit)return editPatchSource(source(),model,d.name,d.args);
  if(d.insert)return connectedSource(source(),model,d.insert.consumer,d.insert.index,d.args[0],{name:d.name,vector:d.args[1]});
- return d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
+ const text=d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d));
+ return d.descriptor.native?ensureNamedImport(text,d.descriptor.name,'./native.ts'):text;
+}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
-async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
+async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles(candidateFiles(submitted.files,draftSource()));if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
 async function applyDraft(){if(!draft||busy||!ready||draftError||draft.descriptor.name==='discoverPatches'&&!preview||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change||draft.insert||draft.edit){
   if(!preview)return;
   const d=draft,generation=previewGeneration,pick=d.change?.pick??{name:d.edit?d.name:d.insert!.consumer};
   await commit(draftSource(),pick,()=>{if(draft!==d||generation!==previewGeneration)return false;finishActivity();return true});return
  }
- try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);const generation=++previewGeneration;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d||generation!==previewGeneration){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=replacedPicks(d);const names=[...shownNames().filter(n=>!replaced.some(p=>pickContains(p,pickForRef(n)))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced.length||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||generation!==previewGeneration||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
+ try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);const generation=++previewGeneration;busy=true;status('Preparing command…');const trial=await runFiles(candidateFiles(submitted.files,raw));requireCurrent(submitted);if(draft!==d||generation!==previewGeneration){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=replacedPicks(d);const names=[...shownNames().filter(n=>!replaced.some(p=>pickContains(p,pickForRef(n)))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced.length||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||generation!==previewGeneration||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
 async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
  const submitted=captureSource(),next=from.at(-1)!;
  busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');

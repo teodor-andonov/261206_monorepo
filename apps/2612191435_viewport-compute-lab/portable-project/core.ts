@@ -31,7 +31,16 @@ export function hasGeometry(v:Value|Member):boolean{
  return !!v.geometry?.length||!!v.members?.some(hasGeometry);
 }
 export type Point = Value & {kind:'point';p:V};
+import type {NativeCurveStudy,NativeSurfaceStudy} from './native-study.ts';
+type CurveEngine={
+ sample:(def:NativeCurveStudy,t:number)=>V;
+ derivative:(def:NativeCurveStudy,t:number)=>V;
+ length:(def:NativeCurveStudy)=>number;
+};
+let native:CurveEngine;
+export function installCurveEngine(engine:CurveEngine){native=engine}
 export type CurveDefinition =
+ | NativeCurveStudy
  | {readonly type:'line';readonly start:V;readonly end:V}
  | {readonly type:'polyline';readonly vertices:readonly V[];readonly closed:boolean}
  | {readonly type:'bezier';readonly controls:readonly V[]}
@@ -42,7 +51,14 @@ export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition
 export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
+type SurfaceEngine={
+ position:(def:NativeSurfaceStudy,u:number,v:number)=>V;
+ preview:(def:NativeSurfaceStudy)=>Primitive[];
+};
+let nativeSurface:SurfaceEngine;
+export function installSurfaceEngine(engine:SurfaceEngine){nativeSurface=engine}
 export type SurfaceDefinition=
+ | NativeSurfaceStudy
  | BoundaryDefinition
  | {readonly type:'plane';readonly frame:Frame;readonly width:number;readonly height:number}
  | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]}
@@ -56,7 +72,7 @@ export type Cell=Member&{corners:Quad;normal:V;faceNormal?:V;surfacePoint?:V;sur
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
 export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];collectionOf?:string[];options?:string[];default?:number|string|object;ordered?:boolean;orderMatters?:boolean;repeat?:boolean;minItems?:number;perReference?:'corner'|'edge'};
 export type HandleMode='point'|'vector'|'length'|'radius'|'planeWidth'|'planeHeight'|'frameOffsetX'|'frameOffsetY';
-export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:HandleMode;argument:number}[];inputHandles?:{argument:number;value:string;modes?:HandleMode[]};replaceDisplayArgument?:number;orderedHandles?:{argument:number;label:string}};
+export type Command={name:string;native?:boolean;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:HandleMode;argument:number}[];inputHandles?:{argument:number;value:string;modes?:HandleMode[]};replaceDisplayArgument?:number;orderedHandles?:{argument:number;label:string}};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
 export const mul=(a:V,s:number):V=>a.map(n=>n*s) as V;
@@ -99,6 +115,10 @@ function pieceAt(def:Extract<CurveDefinition,{type:'pieces'}>,t:number){
  const span=def.breaks[i+1]-def.breaks[i];return {i,span,u:Math.max(0,Math.min(1,(t-def.breaks[i])/span))};
 }
 function reversedDefinition(def:CurveDefinition):CurveDefinition{
+ if(def.type==='nurbs-curve'){
+  const sum=def.knots[0]+def.knots.at(-1)!;
+  return {...def,points:[...def.points].reverse(),weights:def.weights?[...def.weights].reverse():null,knots:[...def.knots].reverse().map(x=>sum-x)}
+ }
  if(def.type==='line')return {...def,start:def.end,end:def.start};
  if(def.type==='polyline')return {...def,vertices:def.closed?[def.vertices[0],...def.vertices.slice(1).reverse()]:[...def.vertices].reverse()};
  if(def.type==='bezier')return {...def,controls:[...def.controls].reverse()};
@@ -108,6 +128,7 @@ function reversedDefinition(def:CurveDefinition):CurveDefinition{
 }
 export function evaluateCurve(def:CurveDefinition,t:number):V{
  t=normalizedParameter(t);
+ if(def.type==='nurbs-curve')return native.sample(def,t);
  if(def.type==='pieces'){const {i,u}=pieceAt(def,t);return evaluateCurve(def.segments[i],u)}
  if(def.type==='line')return mix(def.start,def.end,t);
  if(def.type==='polyline'){const {a,b,u}=pathSegment(pathVertices(def),t);return mix(a,b,u)}
@@ -120,6 +141,7 @@ export function evaluateCurve(def:CurveDefinition,t:number):V{
 // Polyline corners/seams deliberately do not invent a single tangent.
 export function curveDerivative(def:CurveDefinition,t:number):V|undefined{
  t=normalizedParameter(t);
+ if(def.type==='nurbs-curve')return native.derivative(def,t);
  if(def.type==='pieces'){
   const {i,u,span}=pieceAt(def,t),d=curveDerivative(def.segments[i],u);
   if(!d)return;
@@ -142,6 +164,7 @@ export function curveDerivative(def:CurveDefinition,t:number):V|undefined{
 export const curveLengthTolerance=1e-6;
 export function curveLength(def:CurveDefinition,tolerance=curveLengthTolerance):number{
  if(!Number.isFinite(tolerance)||tolerance<=0)throw Error('Length tolerance must be positive');
+ if(def.type==='nurbs-curve')return native.length(def);
  if(def.type==='pieces')return def.segments.reduce((sum,segment)=>sum+curveLength(segment,tolerance/def.segments.length),0);
  if(def.type==='line'||def.type==='polyline')return pathLength(pathVertices(def));
  if(def.type==='arc')return def.radius*Math.abs(def.sweep);
@@ -222,6 +245,7 @@ export function mixedCurve(points:Point[],closure:'open'|'closed'='open',corners
 }
 export function chord(c:Curve):Curve{return line(point(...sample(c,0)),point(...sample(c,1)))}
 export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):CurveDefinition{
+ if(def.type==='nurbs-curve')return {...def,points:def.points.map(transform)};
  if(def.type==='pieces')return {...def,segments:def.segments.map(c=>mapCurveDefinition(c,transform))};
  if(def.type==='line')return {type:'line',start:transform(def.start),end:transform(def.end)};
  if(def.type==='polyline')return {...def,vertices:def.vertices.map(transform)};
@@ -232,6 +256,7 @@ export function mapCurveDefinition(def:CurveDefinition,transform:(p:V)=>V):Curve
 }
 export function reverseCurve(c:Curve):Curve{
  const def=curveDefinition(c);
+ if(def.type==='nurbs-curve')return definedCurve(reversedDefinition(def));
  if(def.type==='pieces')return definedCurve(reversedDefinition(def),'reversed mixed curve');
  if(def.type==='line')return definedCurve({type:'line',start:copyPoint(def.end),end:copyPoint(def.start)},'reversed line');
  if(def.type==='polyline'){const vertices=def.closed?[def.vertices[0],...def.vertices.slice(1).reverse()]:[...def.vertices].reverse();return definedCurve({...def,vertices},'reversed polyline')}
@@ -296,6 +321,7 @@ function loftInterval(def:Extract<SurfaceDefinition,{type:'loft'}>,v:number){
 }
 export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
  u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='nurbs-surface')return nativeSurface.position(def,u,v);
  if(def.type==='boundary')return boundaryPoint(def,u,v);
  if(def.type==='plane')return add(def.frame.origin,add(mul(def.frame.x,(u-.5)*def.width),mul(def.frame.y,(v-.5)*def.height)));
  if(def.type==='extrusion')return add(evaluateCurve(def.profile,u),mul(def.displacement,v));
@@ -309,6 +335,13 @@ export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
 export type SurfacePartials={u?:V;v?:V;diagnostics:string[]};
 export function surfacePartials(def:SurfaceDefinition,u:number,v:number):SurfacePartials{
  u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='nurbs-surface'){
+  const partial=(t:number,at:(t:number)=>V)=>{
+   const a=Math.max(0,t-1e-5),b=Math.min(1,t+1e-5);
+   return mul(sub(at(b),at(a)),1/(b-a));
+  };
+  return {u:partial(u,t=>evaluateSurface(def,t,v)),v:partial(v,t=>evaluateSurface(def,u,t)),diagnostics:[]};
+ }
  if(def.type==='boundary')return boundaryPartials(def,u,v);
  if(def.type==='plane')return {u:mul(def.frame.x,def.width),v:mul(def.frame.y,def.height),diagnostics:[]};
  if(def.type==='extrusion'){
@@ -341,6 +374,7 @@ export function curveBreaks(def:CurveDefinition):number[]{
 }
 const orderedParameters=(values:number[])=>[...values].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-10);
 export function tessellateSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ if(def.type==='nurbs-surface')return nativeSurface.preview(def);
  if(def.type==='boundary')return boundaryTessellation(def,quality);
  const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??(def.type==='coons'?16:1);
  if(!Number.isInteger(nu)||nu<1||nu>128||!Number.isInteger(nv)||nv<1||nv>64)throw Error('Use U segments 1-128 and V subdivisions 1-64 per station interval');
@@ -367,6 +401,7 @@ export function multiSectionLoft(sections:Curve[],stations:number[]=[]):Loft{
 }
 export function loft(lower:Curve,upper:Curve):Loft{return multiSectionLoft([lower,upper])}
 export function mapSurfaceDefinition(def:SurfaceDefinition,mapPoint:(p:V)=>V,mapDirection:(p:V)=>V,scale:number):SurfaceDefinition{
+ if(def.type==='nurbs-surface')return {...def,points:def.points.map(row=>row.map(mapPoint))};
  if(def.type==='boundary')return {...def,edges:def.edges.map(c=>mapCurveDefinition(c,mapPoint)),center:mapPoint(def.center),planar:def.planar?{...def.planar,frame:frame(mapPoint(def.planar.frame.origin),mapDirection(def.planar.frame.x),mapDirection(def.planar.frame.y)),min:def.planar.min.map(x=>x*scale) as DomainPoint,size:def.planar.size.map(x=>x*scale) as DomainPoint}:undefined,ribbons:def.ribbons?.map(r=>r?{...r,otherCenter:mapPoint(r.otherCenter)}:null),tolerance:def.tolerance*scale};
  if(def.type==='plane')return {...def,frame:frame(mapPoint(def.frame.origin),mapDirection(def.frame.x),mapDirection(def.frame.y)),width:def.width*scale,height:def.height*scale};
  if(def.type==='loft')return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]};
@@ -550,6 +585,7 @@ function insideOutline(poly:readonly DomainPoint[],q:DomainPoint,tol=1e-9){
 }
 function curveControls(def:CurveDefinition):V[]{
  switch(def.type){
+ case 'nurbs-curve':return def.points;
  case 'line':return [def.start,def.end];
  case 'polyline':return [...def.vertices];
  case 'bezier':return [...def.controls];
@@ -892,6 +928,7 @@ function sliceCurve(def:CurveDefinition,a:number,b:number):CurveDefinition{
    const {p,q,m,k}=splineSegment(def.fit,(i+.5)/n);return {type:'bezier',controls:[p,add(p,mul(m,1/3)),sub(q,mul(k,1/3)),q]}
   });return sliceCurve({type:'pieces',segments,breaks:Array.from({length:n+1},(_,i)=>i/n),closed:false},a,b)
  }
+ if(def.type==='nurbs-curve')throw Error('Partial native boundary curves are not qualified');
  const segments:CurveDefinition[]=[],breaks=[0];
  for(let i=0;i<def.segments.length;i++){
   const lo=def.breaks[i],hi=def.breaks[i+1],start=Math.max(a,lo),end=Math.min(b,hi);
