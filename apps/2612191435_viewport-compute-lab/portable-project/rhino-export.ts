@@ -76,7 +76,8 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
    else if(value.kind==='point'&&'p' in value){tag('native-exact','Point');guid=table.addPoint(p(value.p as V),attributes)}
    else if(value.kind==='curve'){
     const def=curveDefinition(value as Curve);attributes.setUserString('Lab::definition',stringify(def));
-    if(def.type==='line'){native=new r.LineCurve(p(def.start),p(def.end));tag('native-exact','Line');guid=table.addCurve(native,attributes)}
+    if(def.type==='nurbs-curve'){native=writeRhinoStudy(r,def,scale);tag('native-exact','Clamped NURBS');guid=table.addCurve(native,attributes)}
+    else if(def.type==='line'){native=new r.LineCurve(p(def.start),p(def.end));tag('native-exact','Line');guid=table.addCurve(native,attributes)}
     else if(def.type==='polyline'){tag('native-exact','Polyline');guid=table.addPolyline([...def.vertices,...(def.closed?[def.vertices[0]]:[])].map(p),attributes)}
     else if(def.type==='bezier'&&[3,4].includes(def.controls.length)){native=r.Curve.createControlPointCurve(def.controls.map(p),def.controls.length-1);if(!native?.isValid)throw Error('Rhino rejected Bézier');tag('native-exact','Single-span nonrational Bézier');guid=table.addCurve(native,attributes)}
     else if(def.type==='arc'){

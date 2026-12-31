@@ -1,3 +1,4 @@
+import nativeSource from '../portable-project/native.ts?raw';
 import boundaryDemo from '../portable-project/boundary-demo.ts?raw';
 import smlibDemo from '../portable-project/smlib-demo.ts?raw';
 import smlibQualification from '../portable-project/smlib-qualification.ts?raw';
@@ -39,7 +40,7 @@ export function newProjectFiles():ProjectFiles{
  const imports=starterFiles['project.ts'].split('\n').filter(line=>line.startsWith('import ')).join('\n');
  const commandRegistry=starterFiles['project.ts'].split('\n').find(line=>line.startsWith('export const commands ='));
  if(!commandRegistry)throw Error('Missing default command catalogue');
- return {...starterProjectFiles,'project.ts':imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry.replace('...geometryCommands','...geometryCommands,...boundaryCommands')+'\n'};
+ return {...starterProjectFiles,'native.ts':nativeSource,'project.ts':"import {nativeCommands} from './commands.ts';\n"+imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry.replace('...geometryCommands','...geometryCommands,...boundaryCommands,...nativeCommands')+'\n'};
 }
 
 export function boundaryProjectFiles():ProjectFiles{

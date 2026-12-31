@@ -156,6 +156,9 @@ export const extraGeometryCommands:Command[]=[
 ];
 export type {GuideGrid,Edge};
 
+export const nativeCommands:Command[]=[
+ {name:'nurbsCurve',icon:'Spline',label:'NURBS from control points',category:'Geometry',ports:[{label:'Ordered controls',kind:'objects',accept:['point'],default:[],ordered:true,minItems:3},num('Degree',2),{label:'Full knots ([] uniform)',kind:'json',default:[]},{label:'Weights ([] unit)',kind:'json',default:[]}],orderedHandles:{argument:0,label:'Move control'}},
+];
 export const geometryCommands:Command[]=[
  {name:'point',icon:'CircleDot',label:'Point',category:'Geometry',ports:[num('X'),num('Y'),num('Z')],handle:'point'},
  {name:'line',icon:'Minus',label:'Line through points',category:'Geometry',ports:[ref('Start','point'),ref('End','point')],handles:[{label:'Move start',mode:'point',argument:0},{label:'Move end',mode:'point',argument:1}]},
