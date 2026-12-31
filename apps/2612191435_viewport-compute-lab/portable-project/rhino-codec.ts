@@ -1,4 +1,5 @@
 import {length,sub,evaluateCurve,type Primitive,type V,type CurveDefinition} from './core.ts';
+import {readRhinoStudy,type NativeStudy} from './native-study.ts';
 import type {RhinoAsset,RhinoMember,RhinoConversion} from './rhino-reference.ts';
 // All Rhino native objects remain within this optional exchange adapter.
 type Native=any;
@@ -38,7 +39,11 @@ export function decode3dm(r:Native,path:string,bytes:Uint8Array):RhinoAsset{
  else if(g instanceof r.Brep){const faces=g.faces(),edges=g.edges();try{for(let j=0;j<faces.count;j++){const face=faces.get(j),m=face.getMesh(r.MeshType.Render);try{if(m)geometry.push(...mesh(m))}finally{dispose(m);dispose(face)}}if(geometry.length)status='Existing render mesh proxy (not native B-rep)';else{for(let j=0;j<edges.count;j++){const edge=edges.get(j);try{geometry.push(curve(edge))}finally{dispose(edge)}}status='Sampled B-rep edges; no render mesh'}}finally{dispose(faces);dispose(edges)}}
  else if(g instanceof r.Surface){const u=g.domain(0),v=g.domain(1),grid=Array.from({length:17},(_,j)=>Array.from({length:17},(_,k)=>p(g.pointAt(u[0]+(u[1]-u[0])*k/16,v[0]+(v[1]-v[0])*j/16))));for(let j=0;j<16;j++)for(let k=0;k<16;k++)geometry.push({type:'quad',points:[grid[j][k],grid[j][k+1],grid[j+1][k+1],grid[j+1][k]]});status='Sampled untrimmed surface proxy (16×16)'}
  }catch(e){geometry=[];status='Preview unavailable: '+String(e)}
- objects[a.id]={id:a.id,kind:'rhino-reference',geometry,properties:{...properties,status,conversionAvailable:conversion?'exact':'reference only'},conversion,source:path+'#'+a.id};
+ let nativeStudy:NativeStudy|undefined;
+ try{nativeStudy=readRhinoStudy(r,g,factor)}catch(e){properties.nativeStudyStatus=String(e)}
+ if(nativeStudy)properties.nativeStudyStatus='Exact clamped NURBS; opt-in SMLib study';
+ else if(g instanceof r.Brep)properties.nativeStudyStatus='B-rep trims not exposed by pinned 8.35.0 codec; retain original';
+ objects[a.id]={nativeStudy,id:a.id,kind:'rhino-reference',geometry,properties:{...properties,status,conversionAvailable:conversion?'exact':'reference only'},conversion,source:path+'#'+a.id};
  }finally{dispose(a);dispose(g);dispose(obj)}}}finally{/* Tables are owned by the File3dm document. */}
  return {path,objects,units:name,factorToMetres:factor};
  }finally{dispose(doc)}

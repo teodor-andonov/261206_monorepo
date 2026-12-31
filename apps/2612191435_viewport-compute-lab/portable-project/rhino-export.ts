@@ -1,4 +1,5 @@
 import {memberAt,selectionEntries,isMemberSelection,curveDefinition,evaluateCurve,tessellateCurve,surfaceDefinition,evaluateSurface,tessellateSurface,cross,sub,length,type Curve,type CurveDefinition,type SurfaceInput,type Value,type Member,type Primitive,type V} from './core.ts';
+import {writeRhinoStudy,type NativeStudy} from './native-study.ts';
 type Native=any;
 export type Occurrence={binding:string;path:string[]};
 export type ExportRequest={occurrences:Occurrence[];units:'meters'|'millimeters'|'feet';fidelity:'native-only'|'native-or-tessellated';quality?:{curveToleranceMetres:number;curveMaxSegments:number;uSegments:number;vSegments:number}};
@@ -66,7 +67,13 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
    if(original)attributes.setUserString('Lab::originalRhino',stringify(original));
    let guid:string;
    const tag=(quality:ExportRow['quality'],detail:string)=>{row.quality=quality;row.detail=detail;attributes.setUserString('Lab::fidelity',quality);attributes.setUserString('Lab::detail',detail)};
-   if(value.kind==='point'&&'p' in value){tag('native-exact','Point');guid=table.addPoint(p(value.p as V),attributes)}
+   if('nativeStudy' in value && value.nativeStudy && (value.kind==='native-curve-study'||value.kind==='native-face-study')){
+    const study=value.nativeStudy as NativeStudy;
+    native=writeRhinoStudy(r,study,scale);
+    tag('native-exact',study.type==='nurbs-curve'?'Qualified clamped NURBS curve':'Qualified untrimmed NURBS surface');
+    guid=study.type==='nurbs-curve'?table.addCurve(native,attributes):table.addSurface(native,attributes);
+   }
+   else if(value.kind==='point'&&'p' in value){tag('native-exact','Point');guid=table.addPoint(p(value.p as V),attributes)}
    else if(value.kind==='curve'){
     const def=curveDefinition(value as Curve);attributes.setUserString('Lab::definition',stringify(def));
     if(def.type==='line'){native=new r.LineCurve(p(def.start),p(def.end));tag('native-exact','Line');guid=table.addCurve(native,attributes)}

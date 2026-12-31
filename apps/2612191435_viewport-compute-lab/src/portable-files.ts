@@ -1,4 +1,8 @@
 import boundaryDemo from '../portable-project/boundary-demo.ts?raw';
+import smlibDemo from '../portable-project/smlib-demo.ts?raw';
+import smlibQualification from '../portable-project/smlib-qualification.ts?raw';
+import qualificationCanopy from '../portable-project/qualification-canopy.ts?raw';
+import {SMLIB_PACKAGE,SMLIB_VERSION} from './smlib-host.ts';
 import publish_pdf from '../portable-project/publish-pdf.ts?raw';
 import publish_set from '../portable-project/publish-set.ts?raw';
 import publish_drawings from '../portable-project/publish-drawings.ts?raw';
@@ -19,6 +23,7 @@ import rhinoExport from '../portable-project/rhino-export.ts?raw';
 import export3dm from '../portable-project/export-3dm.ts?raw';
 import rhinoReference from '../portable-project/rhino-reference.ts?raw';
 import rhinoCodec from '../portable-project/rhino-codec.ts?raw';
+import nativeStudy from '../portable-project/native-study.ts?raw';
 import core from '../portable-project/core.ts?raw';
 import commands from '../portable-project/commands.ts?raw';
 import project from '../portable-project/project.ts?raw';
@@ -26,7 +31,7 @@ import run from '../portable-project/run.ts?raw';
 import pkg from '../portable-project/package.json?raw';
 import readme from '../portable-project/README.md?raw';
 import type {Files,ProjectFiles} from './portable-eval.ts';
-export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec,'load-project.ts':loadProject,'rhino-export.ts':rhinoExport,'portable-source.ts':portable_source,'data-references.ts':data_references,'compute-graph.ts':compute_graph,'visibility.ts':visibility,'occurrence.ts':occurrence,'publication-model.ts':publication_model,'publish-data.ts':publish_data,'publish.ts':publish,'assets/NotoSans-LICENSE.md':fontLicense,'portable-page.ts':portable_page,'drawing.ts':drawing,'publish-drawings.ts':publish_drawings,'publish-set.ts':publish_set,'publish-pdf.ts':publish_pdf,'export-3dm.ts':export3dm}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
+export const starterFiles:Files=Object.fromEntries(Object.entries({'core.ts':core,'commands.ts':commands,'project.ts':project,'run.ts':run,'package.json':pkg,'README.md':readme,'rhino-reference.ts':rhinoReference,'rhino-codec.ts':rhinoCodec,'native-study.ts':nativeStudy,'load-project.ts':loadProject,'rhino-export.ts':rhinoExport,'portable-source.ts':portable_source,'data-references.ts':data_references,'compute-graph.ts':compute_graph,'visibility.ts':visibility,'occurrence.ts':occurrence,'publication-model.ts':publication_model,'publish-data.ts':publish_data,'publish.ts':publish,'assets/NotoSans-LICENSE.md':fontLicense,'portable-page.ts':portable_page,'drawing.ts':drawing,'publish-drawings.ts':publish_drawings,'publish-set.ts':publish_set,'publish-pdf.ts':publish_pdf,'export-3dm.ts':export3dm}).map(([n,v])=>[n,v.replace(/\r\n/g,'\n')])) as Files;
 
 
 export const starterProjectFiles:ProjectFiles={...starterFiles,'assets/NotoSans-Regular.ttf':new Uint8Array(await (await fetch(fontURL)).arrayBuffer())};
@@ -39,4 +44,11 @@ export function newProjectFiles():ProjectFiles{
 
 export function boundaryProjectFiles():ProjectFiles{
  return {...newProjectFiles(),'project.ts':boundaryDemo.replace(/\r\n/g,'\n')};
+}
+
+export function smlibProjectFiles():ProjectFiles{
+ const manifest=JSON.parse(pkg);
+ manifest.dependencies[SMLIB_PACKAGE]=SMLIB_VERSION;
+ manifest.dependencies.rhino3dm='8.35.0';
+ return {...starterProjectFiles,'project.ts':smlibDemo,'smlib-qualification.ts':smlibQualification,'qualification-canopy.ts':qualificationCanopy,'package.json':JSON.stringify(manifest,null,2)};
 }
