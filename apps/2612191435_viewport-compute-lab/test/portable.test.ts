@@ -320,8 +320,8 @@ test('guide changes keep overrides unresolved until the exact key returns',()=>{
  const surface=loft(line(point(0,0,0),point(3,0,0)),line(point(0,0,3),point(3,0,3)));
  const a={at:0},b={at:1},key='F/a/b/a/b';
  const build=(guides:Record<string,{at:number}>)=>makePanels(guideGrid(surface,guides,{a,b}),200,{[key]:350});
- for(const changed of [{a,c:b},{a,b,m:{at:.5}}]){
-  const panels=build(changed);assert.deepEqual(panels.properties?.unresolved,[key]);
+ for(const panels of [build({a,c:b}),build({a,b,m:{at:.5}})]){
+ assert.deepEqual(panels.properties?.unresolved,[key]);
   assert(panels.members?.every(x=>x.properties.depthMm===200));
  }
  assert.equal(build({b,a}).members?.[0].properties.depthMm,350);

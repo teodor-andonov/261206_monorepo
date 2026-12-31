@@ -170,7 +170,7 @@ function visualPicks(){return draft?.change?[draft.change.pick]:draft?draftAddre
 function clearSelection(){if(busy||activity)return;clearFocus();rangeAnchor='';selection={name:''};multi=[];movePoint=false;revealed.clear();render()}
 function visibleRole(p:Pick):ContextRole|undefined{
  if(!trail.length||activity)return;
- return samePick(p,selection)?'target':isPreviewed(p)?dependencyPlan(selection).roles.get(p.name)==='handles'?'handles':'derived':'context'
+ return samePick(p,selection)?'target':isPreviewed(p)?dependencyPlan(selection).roles.get(p.name)==='handles'?'handles':'derived':dependencyPlan(selection).roles.get(p.name)==='downstream'?'downstream':'context'
 }
 function referenceRole(ref:string){const r=references.resolve(ref);return r?visibleRole(r.pick):undefined}
 function recordDrawn(draw:Mark[]){drawnByName=new Map();drawnSources=new Set();drawnSelected=[];const seen=new Set<string>(),selected=new Set<string>();for(const m of draw){drawnSources.add(m.sourcePrimitive??m.primitive);const key=pickKey(m.pick);if(m.selected&&!selected.has(key)){selected.add(key);drawnSelected.push(m.pick)}for(const p of markOccurrences(m)){const k=pickKey(p);if(seen.has(k))continue;seen.add(k);const items=drawnByName.get(p.name)??[];items.push(p);drawnByName.set(p.name,items)}}}
@@ -277,7 +277,8 @@ function scopedMarks(draw:Mark[],candidates?:Set<string>){
   // Explicitly selected hidden aliases remain pickable without changing saved visibility.
   const chosen=(m.provenance??[]).filter(p=>selected.some(q=>pickContains(q,p)));
   const occurrences=[...projected,...chosen].sort((a,b)=>candidates?Number(visibleAt(rules,b))-Number(visibleAt(rules,a)):0);
-  const preferred=[...selected,...selected.flatMap(q=>occurrences.filter(p=>pickContains(q,p)))];const pick=resolveOccurrence(occurrences,preferred,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
+  const inputs=trail.length&&!candidates?occurrences.filter(p=>isPreviewed(p)&&p.name!==selection.name):[];
+  const preferred=[...selected,...inputs,...selected.flatMap(q=>occurrences.filter(p=>pickContains(q,p)))];const pick=resolveOccurrence(occurrences,preferred,p=>!candidates||candidates.has(pickKey(p))||candidates.has(p.name)&&!!p.member);
   return {...m,pick:pick??m.pick,occurrences:projected,selectable:!!pick};
  })
 }
@@ -368,7 +369,8 @@ function showInputs(){
  const inputs=node?.inputs.flatMap(i=>i.refs)??[];
  if(!inputs.length){status(node?.partial?'No traceable inputs. Open the expression in Script.':'No referenced inputs');return}
  if(!samePick(trail.at(-1)?.selected[0]??{name:''},selection))trail.push(captureSession());
- revealed=new Set(inputs.map(r=>r.expression));movePoint=false;activeHandle=0;previewHidden(selection);render()
+ revealed=new Set(inputs.map(r=>r.expression));
+ movePoint=false;activeHandle=0;previewHidden(selection);render()
 }
 function explorationMarks(draw:Mark[]):Mark[]{
  if(!trail.length||activity)return draw;
@@ -668,12 +670,12 @@ const collapsedGroups=new Set<string>();let rangeAnchor='';
   const ordered=[...defs.keys(),...Object.keys(model.values).filter(n=>!defs.has(n))].filter(n=>current(n)),chosen=visualPicks();
   const hasSavedVisible=(p:Pick)=>visibleAt(rules,p)||rules.some(r=>r.shown&&pickContains(p,r.pick)&&visibleAt(rules,r.pick));
   const temporary=!!trail.length;
-  const hasVisible=(p:Pick)=>isAddressDrawn(p);
+  const hasVisible=hasSavedVisible;
   $('#explorer-mode-note').textContent='Calls and data · saved visibility';
   const matches=(name:string)=>!!current(name)&&(!only||hasVisible({name}))&&(!query||(name+' '+(defs.get(name)?.callee??'')+' '+current(name)!.kind).toLowerCase().includes(query));
   const row=(name:string):ExplorerRow=>{const value=current(name)!,p={name},selected=chosen.some(s=>s.name===name),role=visibleRole(p),visible=visibleAt(rules,p);
    return {name,kind:value.kind,callee:defs.get(name)?.callee,command:model.commands.find(c=>c.name===defs.get(name)?.command),shape:shapeLabel(value),selected,role,temporary,previewed:isDrawn(p)&&isPreviewed(p),selectDisabled:false,hasGeometry:hasGeometry(value),visible,indeterminate:!visible&&hasSavedVisible(p)||visible&&rules.some(r=>!r.shown&&pickContains(p,r.pick)),disabled:!!activity||!ready||busy||current(representation)?.kind==='page',
-    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await (selected?toggleVisibilityMany(chosen,show):toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
+    onSelect:e=>chooseExplorer(name,e.nativeEvent),onDouble:()=>showInputs(),onVisibility:async show=>{try{await (toggleVisibilityMany([p],show))}catch(e){status(String(e),true);renderExplorer()}}}
   };
   for(const [group,names] of Object.entries(model.groups)){if(!Array.isArray(names))continue;const candidates=ordered.filter(n=>!grouped.has(n)&&names.includes(n)&&matches(n));if(!candidates.length)continue;const closed=collapsedGroups.has(group)&&!query;candidates.forEach(n=>grouped.add(n));groups.push({name:group,closed,rows:closed?[]:candidates.map(row),onToggle:()=>{if(closed)collapsedGroups.delete(group);else collapsedGroups.add(group);renderExplorer()}})}
   const rest=ordered.filter(n=>!grouped.has(n)&&matches(n));if(rest.length)groups.push({name:'Data and calls',rows:rest.map(row)});
@@ -777,7 +779,7 @@ function render(){
  const candidates=pickTarget?new Set(owner?[owner]:eligibleRefs.map(r=>pickKey(r.pick))):undefined;
  const candidateRoots=owner?[owner]:eligibleRefs.map(r=>r.pick.name);
  const selected=visualPicks().flatMap(expandedPick),drawModel=(draft?.change||draft?.insert||draft?.edit)&&preview?preview:dragPreview??model;
- const extra=[...(draft?.edit&&preview?[draft.name]:[]),...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
+ const extra=[...trail.flatMap(step=>step.selected.map(refForPick).filter((x):x is string=>!!x)),...(draft?.edit&&preview?[draft.name]:[]),...(owner?[owner]:[]),...(draft||pickTarget?related:[]),...candidateRoots];
  let draw=normalScene(drawModel,[...revealed,...extra]);
  if(preview&&draft?.insert){const name=draft.insert.consumer;draw=draw.map<Mark>(m=>m.pick.name===name?{...m,focusRole:'downstream'}:m).concat(marks(preview,[draft.name],true))}
  else if(preview&&draft&&!draft.change&&!draft.edit){const projected=viewSettings(preview.values[draft.name],draft.name),replaced=replacedPicks(draft);draw=projected?viewMarks(preview,projected):draw.filter(m=>!replaced.some(p=>pickContains(p,m.pick))).concat(marks(preview,[...Object.keys(usedPending(draft)),draft.name]))}
@@ -788,6 +790,7 @@ function render(){
  renderExplorer();renderInspector();syncSourceMarker();renderGraphPanel();renderCommands();
  if(!pageActive){viewport.drawPrimitives(selectedLabels(draw,selected),selected[0],candidates,!activity&&ready?rules:[],movePoint?activeHandle:undefined,selected.slice(1),preview??drawModel);viewport.useGizmo(gizmo);viewport.setCornerControls(cornerControls());viewport.setPointPlacement(pointConfig(draw));$('#viewport').dataset.projectionMetrics=JSON.stringify(projectionMetrics)}else{viewport.setPointPlacement();viewport.setCornerControls([])}
  reportFocusMarks(draw);
+ $('#viewport').dataset.revealedInputs=JSON.stringify([...revealed]);
  $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':trail.length?'Inputs shown · Esc goes back':revealed.size?'Temporary preview · clear selection to hide':'Click result · Alt for overlap · Tab to show inputs';
  const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}<Action onClick={cancel}>Cancel</Action></>);
 }
