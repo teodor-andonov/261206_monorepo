@@ -41,7 +41,7 @@ export function newProjectFiles():ProjectFiles{
  const imports=starterFiles['project.ts'].split('\n').filter(line=>line.startsWith('import ')).join('\n');
  const commandRegistry=starterFiles['project.ts'].split('\n').find(line=>line.startsWith('export const commands ='));
  if(!commandRegistry)throw Error('Missing default command catalogue');
- return {...starterProjectFiles,'native-geometry.ts':nativeGeometry,'native.ts':nativeSource,'project.ts':"import {nativeCommands} from './commands.ts';\n"+imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry.replace('...geometryCommands','...geometryCommands,...boundaryCommands,...nativeCommands')+'\n'};
+ return {...starterProjectFiles,'native-geometry.ts':nativeGeometry,'native.ts':nativeSource,'qualification-canopy.ts':qualificationCanopy,'project.ts':"import {nativeCommands} from './commands.ts';\n"+imports+'\n\nexport const display:string[]=[];\nexport const groups:Record<string,string[]>={};\n'+commandRegistry.replace('...geometryCommands','...geometryCommands,...boundaryCommands,...nativeCommands')+'\n'};
 }
 
 export function boundaryProjectFiles():ProjectFiles{

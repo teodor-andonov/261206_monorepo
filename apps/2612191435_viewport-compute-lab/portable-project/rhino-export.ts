@@ -57,6 +57,7 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
   let attributes:Native,native:Native;
   try{
    if(!value)throw Error('Missing occurrence');
+   if(['canopy-sheet','trimmed-face','trim-edge'].includes(value.kind)&&request.fidelity==='native-only')throw Error('Native 3DM trims are unsupported by Rhino 8.35.0. The underlying surface omits the opening.');
    if(value.kind.startsWith('rhino-'))throw Error('Reference only; import a deliberate copy before exporting');
    attributes=new r.ObjectAttributes();attributes.name=name;attributes.layerIndex=layerIndex(layer);
    const original=props.rhino as Record<string,unknown>|undefined;

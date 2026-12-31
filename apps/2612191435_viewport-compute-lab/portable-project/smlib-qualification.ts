@@ -1,7 +1,7 @@
 // Qualification only: native handles never leave these synchronous scopes.
 import * as cad from '@classcad/smlibwasm';
 import type {Primitive,V,Value} from './core.ts';
-import type {NativeCurveStudy,NativeSurfaceStudy,NativeStudy,NativeStudyValue} from './native-study.ts';
+import type {NativeStudy,NativeStudyValue} from './native-study.ts';
 import type {RhinoMember} from './rhino-reference.ts';
 import {canopyStep} from './qualification-canopy.ts';
 const mm=1000;

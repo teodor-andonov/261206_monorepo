@@ -23,7 +23,7 @@ test('ordinary rational controls, validation, reversal and exact Rhino metadata'
 });
 
 import {cubicBezier,surfaceCell} from '../portable-project/core.ts';
-import {evaluateSurfaceAt} from '../portable-project/commands.ts';
+import {evaluateSurfaceAt,move,vector} from '../portable-project/commands.ts';
 import {smoothLoft} from '../portable-project/native.ts';
 
 const profiles=[0,3,6].map(y=>cubicBezier(point(0,y,0),point(2,y,y===3?2:1),point(4,y,y===3?2:1),point(6,y,0)));
@@ -44,4 +44,28 @@ test('open smooth sections, per-use direction, native UV, frames and Rhino readb
  assert.ok(g instanceof r.NurbsSurface);
  assert.ok(Math.abs(g.pointAt(.5,.5)[2]-1.5)<1e-8);
  g.delete();doc.delete();
+});
+
+import {canopySheet,intersectCanopy,splitCanopy} from '../portable-project/native.ts';
+
+test('bounded canopy split preserves only real edges, loops, area and orientation',()=>{
+ const sheet=canopySheet(),cut=intersectCanopy(sheet),split=splitCanopy(cut);
+ assert.equal(sheet.properties.loops,2);
+ assert.throws(()=>move(sheet,vector(1,0,0)),/Transforming canopy/);
+ assert.throws(()=>move(cut,vector(1,0,0)),/Transforming canopy/);
+ assert.deepEqual(cut.members.map(m=>m.id),['south','north']);
+ assert.ok(cut.members.every(m=>Math.abs(Number(m.properties.length)-.06)<1e-8));
+ assert.deepEqual(split.members?.map(m=>m.id),['west','east']);
+ for(const face of split.members!){
+  assert.equal(face.properties.loops,1);
+  assert.ok(face.geometry.every(p=>p.type==='triangle'&&p.showEdges===false));
+  assert.ok(face.members!.every(e=>e.kind==='trim-edge'&&e.geometry[0].type==='line'));
+ }
+ assert.ok(Math.abs(Number(split.properties?.area)-sheet.properties.area)<1e-8);
+ assert.ok(Number(split.properties?.normalDot)>.999999);
+ assert.ok(Number(split.properties?.boundaryResidual)<1e-7);
+ for(const x of [0,.3,.12])assert.match(String(splitCanopy(intersectCanopy(sheet,x)).properties?.status),/Unresolved/);
+ assert.throws(()=>intersectCanopy(smoothLoft(profiles)),/Only the trimmed/);
+ const out=export3dm(r,{split},{occurrences:[{binding:'split',path:['west']}],units:'meters',fidelity:'native-only'});
+ assert.ok(out.report.objects.every(row=>row.quality==='rejected'&&row.detail.includes('trims')));
 });

@@ -9,7 +9,7 @@ import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,
 import {SMLIB_PACKAGE,SMLIB_VERSION} from './smlib-host.ts';
 import {starterProjectFiles,newProjectFiles,boundaryProjectFiles,smlibProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
-import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
+import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,ensureNamedImport,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
 import {renderPage,AddressedTable} from './ui/page-view';
 import {length,add,sub,unit,mul,dot,sample,memberAt,memberEntries,pathKey,keyPath,hasGeometry,isMemberSelection,selectionEntries,type Member,type Value,type Command,type Port,type Primitive,type V,type Point,type Curve,type Plane,type Frame,type PageItem,type HandleMode} from '../portable-project/core.ts';
@@ -873,7 +873,7 @@ async function evaluate(frame=false,record=false){
 }
 function candidateFiles(base:Files,text:string):Files{
  const next={...base,'project.ts':text};
- if(base['native.ts']&&text.includes("from './native.ts'")){
+ if(base['native.ts']&&/from\s*['"]\.\/native\.ts['"]/.test(text)){
   const pkg=JSON.parse(base['package.json'] as string);
   pkg.dependencies??={};
   if(!pkg.dependencies[SMLIB_PACKAGE]){
@@ -895,9 +895,7 @@ function draftSource(){
  if(d.edit)return editPatchSource(source(),model,d.name,d.args);
  if(d.insert)return connectedSource(source(),model,d.insert.consumer,d.insert.index,d.args[0],{name:d.name,vector:d.args[1]});
  const text=d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d));
- const name=d.descriptor.name;
- return files['native.ts']&&['nurbsCurve','smoothLoft'].includes(name)&&!text.includes("import {"+name+"} from './native.ts'")?
-  "import {"+name+"} from './native.ts';\n"+text:text;
+ return d.descriptor.native?ensureNamedImport(text,d.descriptor.name,'./native.ts'):text;
 }
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles(candidateFiles(submitted.files,draftSource()));if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}

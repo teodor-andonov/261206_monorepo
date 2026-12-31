@@ -72,7 +72,7 @@ export type Cell=Member&{corners:Quad;normal:V;faceNormal?:V;surfacePoint?:V;sur
 export type Grid=Omit<Value,'members'>&{kind:'collection';members:Cell[]};
 export type Port={label:string;kind:'number'|'string'|'reference'|'json'|'references'|'placements'|'guides'|'objects'|'memberKeys';accept?:string[];collectionOf?:string[];options?:string[];default?:number|string|object;ordered?:boolean;orderMatters?:boolean;repeat?:boolean;minItems?:number;perReference?:'corner'|'edge'};
 export type HandleMode='point'|'vector'|'length'|'radius'|'planeWidth'|'planeHeight'|'frameOffsetX'|'frameOffsetY';
-export type Command={name:string;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:HandleMode;argument:number}[];inputHandles?:{argument:number;value:string;modes?:HandleMode[]};replaceDisplayArgument?:number;orderedHandles?:{argument:number;label:string}};
+export type Command={name:string;native?:boolean;label:string;category:string;icon?:string;ports:Port[];memberOverride?:{argument:number;property:string;label:string};handle?:'point'|'vector';handles?:{label:string;mode:HandleMode;argument:number}[];inputHandles?:{argument:number;value:string;modes?:HandleMode[]};replaceDisplayArgument?:number;orderedHandles?:{argument:number;label:string}};
 export const add=(a:V,b:V):V=>a.map((n,i)=>n+b[i]) as V;
 export const sub=(a:V,b:V):V=>a.map((n,i)=>n-b[i]) as V;
 export const mul=(a:V,s:number):V=>a.map(n=>n*s) as V;

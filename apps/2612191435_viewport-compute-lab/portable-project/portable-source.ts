@@ -53,11 +53,13 @@ export function appendCommand(source:string,name:string,command:string,args:stri
 }
 
 
-function ensureMemberImport(source:string,text:string){
- if(!text.includes('memberAt('))return source;
+export function ensureNamedImport(source:string,name:string,path:string){
  const f=ts.createSourceFile('project.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
- const imported=f.statements.some(st=>ts.isImportDeclaration(st)&&st.importClause?.namedBindings&&ts.isNamedImports(st.importClause.namedBindings)&&st.importClause.namedBindings.elements.some(e=>e.name.text==='memberAt'));
- return imported?source:"import {memberAt} from './core.ts';\n"+source;
+ const imported=f.statements.some(st=>ts.isImportDeclaration(st)&&ts.isStringLiteral(st.moduleSpecifier)&&st.moduleSpecifier.text===path&&st.importClause?.namedBindings&&ts.isNamedImports(st.importClause.namedBindings)&&st.importClause.namedBindings.elements.some(e=>e.name.text===name));
+ return imported?source:"import {"+name+"} from '"+path+"';\n"+source;
+}
+function ensureMemberImport(source:string,text:string){
+ return text.includes('memberAt(')?ensureNamedImport(source,'memberAt','./core.ts'):source;
 }
 
 export function editVisibility(source:string,value:Record<string,unknown>){

@@ -1,3 +1,4 @@
+import {chooseOutput} from './output-tree-helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {r} from './rhino-fixture.mjs';
@@ -15,13 +16,12 @@ const dir=mkdtempSync(join(tmpdir(),'archbook-smlib-'));
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(15000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const failed=[];page.on('response',r=>{if(r.status()>=400)failed.push([r.status(),r.url()])});
  await page.addInitScript(()=>{
   window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle('smlib-export',{create:true})};
   const post=Worker.prototype.postMessage;const seen=new WeakSet();
   Worker.prototype.postMessage=function(input,...rest){if(!seen.has(this)){seen.add(this);this.addEventListener('message',e=>{if(e.data?.result?.values)window.qualificationResult=e.data.result;if(e.data?.error)window.qualificationError=e.data.error})}
   if(input?.['project.ts']||input?.files?.['project.ts'])window.qualificationFiles=input.files??input;
-  if(window.qualificationDelay)setTimeout(()=>post.call(this,input,...rest),500);else return post.call(this,input,...rest)};
+  return post.call(this,input,...rest)};
  });
  const url='http://127.0.0.1:'+server.address().port+prefix;
  page.on('dialog',d=>d.accept());
@@ -37,7 +37,7 @@ try{
  await page.goto(url);await valid();await click('New project');await status('New executable project');
  const blank=await page.evaluate(()=>window.qualificationFiles['project.ts']);
  const run=async text=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(text);await click('Run');await valid()};
- await run(blank+'\nexport const a=point(1,0,0), b=point(1,1,0), c=point(0,1,0);'.replaceAll(', ', ';\nexport const '));
+ await run(blank+'\nexport const a=point(1,0,0);\nexport const b=point(1,1,0);\nexport const c=point(0,1,0);');
  await select('a','b','c');await click('NURBS from control points');
  const weights='Weights ([] unit)';
  await field(form,weights,'[1,2,1]');await status('Preview only');
@@ -70,7 +70,24 @@ try{
  await drag();await page.mouse.up();await valid();const after=await source();assert.notEqual(after,before);
  await click('Undo');await valid();assert.equal(await source(),before);
  await click('Redo');await valid();assert.equal(await source(),after);
+ await click('Trimmed canopy sheet');await apply();await click('Zoom');await page.waitForTimeout(350);
+ await page.keyboard.press('Escape');await click('Intersect canopy with vertical plane');
+ const sheet=form.getByLabel('Trimmed sheet',{exact:true});
+ for(const dx of [65,-65,110,-110]){
+  await page.mouse.click(x+dx,y);await page.waitForTimeout(200);
+  if(await sheet.inputValue())break;
+ }
+ assert.equal(await form.getByLabel('Trimmed sheet',{exact:true}).inputValue(),'canopySheet1');
+ await apply();await click('Split canopy at intersection');await apply();
+ await chooseOutput(page,'west');await chooseOutput(page,'edge1');
+ assert.equal(await page.locator('#inspector-outputs').getAttribute('data-selected-path'),'["west","edge1"]');
+ await select('splitCanopy1');await chooseOutput(page,'east');
+ await click('Export 3DM native');await status('0 written');
+ await select('intersectCanopy1');await field(page.locator('#inspect'),'Cutter X (m)','0.3');await valid();
+ assert.match((await result()).splitCanopy1.properties.status,/Unresolved/);
+ await click('Undo');await valid();
  const values=await result();
+ assert.equal(values.splitCanopy1.members.length,2);
  await page.getByRole('button',{name:'Export project',exact:true}).click();
  await page.getByRole('status').filter({hasText:'Exported runnable'}).waitFor();
  const files=await page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),folder=await root.getDirectoryHandle('smlib-export'),result={};async function scan(dir,prefix=''){for await(const item of dir.values()){if(item.kind==='file'){if(!item.name.endsWith('.ttf'))result[prefix+item.name]=await(await item.getFile()).text()}else await scan(item,prefix+item.name+'/')}}await scan(folder);return result});
@@ -78,9 +95,23 @@ try{
  const npm=spawnSync(process.platform==='win32'?'npm.cmd':'npm',['install','--offline','--ignore-scripts','--no-audit','--no-fund'],{cwd:dir,encoding:'utf8',shell:process.platform==='win32'});assert.equal(npm.status,0,npm.stderr||npm.error);
  const node=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(node.status,0,node.stderr);const external=JSON.parse(node.stdout);
 
+ assert.deepEqual(external.splitCanopy1.properties,values.splitCanopy1.properties);
+ assert.deepEqual(external.intersectCanopy1.members,values.intersectCanopy1.members);
  assert.deepEqual(external.smoothLoft1.definition,values.smoothLoft1.definition);
  assert.deepEqual(external.nurbsCurve1.definition,values.nurbsCurve1.definition);
  assert.deepEqual(external.nurbsCurve1.points,values.nurbsCurve1.points);
+ await click('Open project');await status('Opened project folder');
+ assert.equal(await source(),files['project.ts']);
+ await select('nurbsCurve1','smoothLoft1');
+ const download=page.waitForEvent('download');await click('Export 3DM native');await status('2 written');
+ const doc=r.File3dm.fromByteArray(new Uint8Array(readFileSync(await(await download).path())));
+ const objects=[0,1].map(i=>doc.objects().get(i));
+ const curve=objects.find(o=>o.geometry() instanceof r.NurbsCurve);
+ assert.ok(Math.abs(curve.geometry().pointAt(.5)[0]-Math.SQRT1_2)<1e-8);
+ assert.deepEqual(JSON.parse(curve.attributes().getUserString('Lab::definition')),external.nurbsCurve1.definition);
+ const surface=objects.find(o=>o.geometry() instanceof r.NurbsSurface);
+ assert.deepEqual(JSON.parse(surface.attributes().getUserString('Lab::definition')),external.smoothLoft1.definition);
+ doc.delete();
  assert.deepEqual(errors,[]);
  console.log('Native authoring passed');
  }catch(e){console.log(errors,await page.getByRole('status').allTextContents(),await form.allTextContents(),await page.evaluate(()=>window.qualificationError));throw e}

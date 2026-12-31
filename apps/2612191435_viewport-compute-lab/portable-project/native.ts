@@ -1,12 +1,11 @@
 import * as cad from '@classcad/smlibwasm';
-import {definedCurve,installCurveEngine,mul,type Point,type V} from './core.ts';
-import type {NativeCurveStudy} from './native-study.ts';
+import {definedCurve,installCurveEngine,installSurfaceEngine,curveDefinition,mul,type Point,type V,type Curve,type Surface,type Value,type Member} from './core.ts';
+import type {NativeCurveStudy,NativeSurfaceStudy} from './native-study.ts';
+import {canopyStep} from './qualification-canopy.ts';
+import {metres,edgePreview,facePreview,curveData,surfaceData} from './native-geometry.ts';
 
 const mm=1000;
 const scaled=(p:V)=>mul(p,mm);
-import {metres,facePreview,surfaceData} from './native-geometry.ts';
-import {installSurfaceEngine,curveDefinition,type Curve,type Surface} from './core.ts';
-import type {NativeSurfaceStudy} from './native-study.ts';
 const edgeOf=(def:NativeCurveStudy)=>cad.Edge.fromNurbs({...def,points:def.points.map(scaled)});
 
 // SMLib edge fractions run along arc length. Keep all native handles inside scope.
@@ -66,5 +65,69 @@ export function smoothLoft(sections:Curve[],reverse=[false,false,false],quality=
   if(copy.faces().length!==1||Math.abs(copy.area-shell.area)>shell.area*1e-9||[0,.3,1].some(a=>[0,.5,1].some(b=>distance(face.positionAt(a,b),other.positionAt(a,b))>1e-8))||normal(u).dot(other.normalAt(other.positionAt(u,v)))<.999999)throw Error('Loft cannot be represented by one oriented untrimmed surface');
   const fine=quality==='fine';
   return {kind:'surface',definition,geometry:facePreview(shell,fine?.005:.025,fine?5:15),properties:{method:'Smooth open loft',area:shell.area/mm**2,sectionResidual,normalGapRadians,continuity:'Tangent agreement sampled at middle section',middleUV:[u,v],domains:definition.knots.map(k=>[k[0],k.at(-1)])}};
+ });
+}
+
+const trimExchange='Native 3DM trims unsupported. Keep the project source.';
+function canopy(){
+ const body=cad.fromStep(canopyStep);
+ if(!(body instanceof cad.Shell||body instanceof cad.Part)||body.faces().length!==1||body.faces()[0].wires().length!==2)throw Error('Expected one canopy face with an opening');
+ return body;
+}
+function trimmedFace(face:cad.Face){
+ const geometry=facePreview(face,.001,10).filter(p=>p.type==='triangle');
+ // These addresses describe this evaluated face only. No native topology ID survives.
+ const members=Array.from(face.edges(),(edge,i)=>({
+  id:'edge'+(i+1),kind:'trim-edge',geometry:edgePreview(edge),
+  properties:{length:edge.length/mm,start:metres(edge.start),end:metres(edge.end),scope:'current face revision'}
+ }));
+ return {geometry,members,properties:{area:face.area/mm**2,loops:face.wires().length,edges:members.length,exchange:trimExchange}};
+}
+export function canopySheet(){
+ return cad.scope(()=>({kind:'canopy-sheet' as const,...trimmedFace(canopy().faces()[0])}));
+}
+
+function verticalCuts(base:cad.Shell|cad.Part,x:number){
+ const line=cad.Line([x*mm,-10,-10],[x*mm,160,-10]);
+ const cutter=cad.extrude(line,31,{direction:[0,0,1]});
+ return Array.from(base.intersectionCurves(cutter)).sort((a,b)=>a.center().y-b.center().y);
+}
+type Intersection=Value&{kind:'canopy-intersection';x:number;members:Member[];properties:{status:string;cutCount:number}};
+export function intersectCanopy(sheet:Value,x=.1):Intersection{
+ if(sheet.kind!=='canopy-sheet')throw Error('Only the trimmed canopy sheet is qualified for intersection');
+ if(!Number.isFinite(x))throw Error('Finite cutter X required');
+ return cad.scope(()=>{
+  if(x<0||x>.2)return {kind:'canopy-intersection',x,members:[],properties:{status:'Cutter misses the canopy',cutCount:0}};
+  const cuts=verticalCuts(canopy(),x);
+  const result=(status:string,members:Member[]=[]):Intersection=>({kind:'canopy-intersection',x,members,properties:{status,cutCount:cuts.length}});
+  if(!cuts.length)return result('Cutter misses the canopy');
+  if(x!==.1||cuts.length!==2)return result('Unsupported or ambiguous cut. Use the qualified center plane at X = 0.1 m.');
+  const members=cuts.map((edge,i)=>{
+   const def=curveData(edge),copy=edgeOf(def);
+   if([0,.5,1].some(t=>copy.pointAt(t).sub(edge.pointAt(t)).length/mm>1e-8))throw Error('Intersection trim does not match the returned curve');
+   const curve=definedCurve(def,'Native intersection');
+   return {...curve,id:i?'north':'south',geometry:curve.geometry!,properties:curve.properties!};
+  });
+  return result('Two bounded intersections',members);
+ });
+}
+
+export function splitCanopy(intersection:Intersection):Value{
+ if(intersection?.kind!=='canopy-intersection')throw Error('Use a canopy intersection');
+ const unresolved=(reason:string)=>({kind:'collection',members:[],properties:{status:'Unresolved split: '+reason}});
+ if(intersection.x!==.1||intersection.members.length!==2)return unresolved(intersection.properties.status);
+ return cad.scope(()=>{
+  // Rebuild from the same recipe to keep the cut and target in one native scope.
+  const base=canopy(),face=base.faces()[0],cuts=verticalCuts(base,intersection.x);
+  if(cuts.length!==2)return unresolved('Expected two bounded cuts');
+  const cells=Array.from(face.split(cuts)).sort((a,b)=>a.center().x-b.center().x);
+  if(cells.length!==2||cells.some(c=>c.wires().length!==1))return unresolved('Expected two single-loop faces');
+  const sourceArea=face.area/mm**2,area=cells.reduce((sum,c)=>sum+c.area/mm**2,0);
+  const perimeter=(edges:cad.Edge[])=>edges.reduce((sum,e)=>sum+e.length/mm,0);
+  const boundaryResidual=Math.abs(perimeter(cells.flatMap(c=>c.edges()))-perimeter(face.edges())-2*perimeter(cuts));
+  const normalDot=Math.min(...cells.map(c=>c.normalAt(c.center()).dot(face.normalAt(c.center()))));
+  if(!(Math.abs(area-sourceArea)<1e-8&&boundaryResidual<1e-7&&normalDot>.999999))return unresolved('Trim area, perimeter or orientation failed');
+  return {kind:'collection',members:cells.map((cell,i)=>({id:i?'east':'west',kind:'trimmed-face',...trimmedFace(cell)})),
+   properties:{status:'Split',sourceArea,area,boundaryResidual,normalDot,exchange:trimExchange}};
  });
 }
