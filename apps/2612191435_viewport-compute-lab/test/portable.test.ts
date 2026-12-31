@@ -306,3 +306,23 @@ test('direct reference edits preserve declaration order, types and other uses',(
  const expr=text.replace('loft(movedCurves[0],','loft(true ? lower : upper,');
  assert.throws(()=>connectedSource(expr,model,'movedLoft',0,'upper'),/computed/);
 });
+
+import {assemble,guideGrid,makePanels} from '../portable-project/commands.ts';
+import {collectValues} from '../portable-project/core.ts';
+test('domain kinds preserve data addresses and assemblies reject ambiguous paths',()=>{
+ const bay={kind:'bay',depth:5},refs=dataReferences(collectValues({bay,list:[bay],keyed:{'0':bay}}));
+ for(const expr of ['bay.depth','list[0].depth','keyed["0"].depth'])assert.equal(refs.resolve(expr)?.value.properties?.value,5);
+ const part=(i:number)=>({kind:'collection',members:[{id:'A',kind:'panel',properties:{i},geometry:[]}]});
+ assert.throws(()=>assemble([part(1),part(2)]),/A.*parts\[0\].*parts\[1\]/);
+ assert.equal(evaluate(files).values.assembly.members?.length,99);
+});
+test('guide changes keep overrides unresolved until the exact key returns',()=>{
+ const surface=loft(line(point(0,0,0),point(3,0,0)),line(point(0,0,3),point(3,0,3)));
+ const a={at:0},b={at:1},key='F/a/b/a/b';
+ const build=(guides:Record<string,{at:number}>)=>makePanels(guideGrid(surface,guides,{a,b}),200,{[key]:350});
+ for(const changed of [{a,c:b},{a,b,m:{at:.5}}]){
+  const panels=build(changed);assert.deepEqual(panels.properties?.unresolved,[key]);
+  assert(panels.members?.every(x=>x.properties.depthMm===200));
+ }
+ assert.equal(build({b,a}).members?.[0].properties.depthMm,350);
+});
