@@ -5,7 +5,7 @@ import {evaluate,type ProjectFiles} from '../src/portable-eval.ts';
 import {declaredEngine,SMLIB_VERSION,SMLIB_PACKAGE} from '../src/smlib-host.ts';
 const root=new URL('../portable-project/',import.meta.url);
 const read=(name:string)=>readFileSync(new URL(name,root),'utf8');
-export function qualificationFiles():ProjectFiles{return {'project.ts':read('smlib-demo.ts'),'core.ts':read('core.ts'),'smlib-qualification.ts':read('smlib-qualification.ts'),'package.json':JSON.stringify({type:'module',dependencies:{[SMLIB_PACKAGE]:SMLIB_VERSION}})}}
+export function qualificationFiles():ProjectFiles{return {'project.ts':read('smlib-demo.ts'),'core.ts':read('core.ts'),'smlib-qualification.ts':read('smlib-qualification.ts'),'qualification-canopy.ts':read('qualification-canopy.ts'),'package.json':JSON.stringify({type:'module',dependencies:{[SMLIB_PACKAGE]:SMLIB_VERSION}})}}
 test('declared SMLib stays inside the evaluator and produces plain values',async()=>{
  const files=qualificationFiles();
  await assert.rejects(declaredEngine(files,async()=>{throw Error('test unavailable')}),/SMLib startup failed/);

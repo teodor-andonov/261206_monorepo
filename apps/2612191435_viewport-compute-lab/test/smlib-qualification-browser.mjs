@@ -33,20 +33,22 @@ try{
  for(const [name,value] of Object.entries(files)){const path=join(dir,name);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,value)}
  const npm=spawnSync(process.platform==='win32'?'npm.cmd':'npm',['install','--offline','--ignore-scripts','--no-audit','--no-fund'],{cwd:dir,encoding:'utf8',shell:process.platform==='win32'});assert.equal(npm.status,0,npm.stderr||npm.error);
  const node=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(node.status,0,node.stderr);const external=JSON.parse(node.stdout);
+ for(const [name,keys] of Object.entries({smoothSkin:['area','sectionResidual','normalGapRadians','triangleCount'],ruledSkin:['area','normalGapRadians'],canopySplit:['area','sourceArea','roundTripArea','normalDot','cellCount','cutCount']}))for(const key of keys)assert.ok(Math.abs(external[name].properties[key]-result.values[name].properties[key])<1e-8,name+'.'+key);
  for(const name of ['rail','sheet']){assert.equal(external[name].properties.units,result.values[name].properties.units);assert.deepEqual(external[name].properties.bounds,result.values[name].properties.bounds);for(const key of ['area','length'])if(key in external[name].properties)assert.ok(Math.abs(external[name].properties[key]-result.values[name].properties[key])<1e-9)}
  await page.locator('[data-name=rationalCurve] .entry').click();
  await page.locator('[data-name=rationalSurface] .entry').click({modifiers:['Control']});
+ await page.locator('[data-name=smoothSkin] .entry').click({modifiers:['Control']});
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export 3DM native',exact:true}).click();
- const downloaded=await download;await page.getByRole('status').filter({hasText:'3DM export: 2 written; 0 rejected'}).waitFor();
+ const downloaded=await download;await page.getByRole('status').filter({hasText:'3DM export: 3 written; 0 rejected'}).waitFor();
  const fromBrowser=r.File3dm.fromByteArray(new Uint8Array(readFileSync(await downloaded.path())));
- const req={occurrences:['rationalCurve','rationalSurface'].map(binding=>({binding,path:[]})),units:'meters',fidelity:'native-only'};
+ const req={occurrences:['rationalCurve','rationalSurface','smoothSkin'].map(binding=>({binding,path:[]})),units:'meters',fidelity:'native-only'};
  writeFileSync(join(dir,'request.json'),JSON.stringify(req));
  const exportNode=spawnSync(process.execPath,['export-3dm.ts','request.json','result.3dm'],{cwd:dir,encoding:'utf8'});assert.equal(exportNode.status,0,exportNode.stderr);
  const fromNode=r.File3dm.fromByteArray(new Uint8Array(readFileSync(join(dir,'result.3dm'))));
- assert.equal(fromBrowser.objects().count,2);assert.equal(fromNode.objects().count,2);
+ assert.equal(fromBrowser.objects().count,3);assert.equal(fromNode.objects().count,3);
  const report=x=>JSON.parse(x.strings().getvalue('Lab::manifest')).objects.map(({guid,...rest})=>rest);
  assert.deepEqual(report(fromBrowser),report(fromNode));
- for(let i=0;i<2;i++){const g=fromBrowser.objects().get(i).geometry(),h=fromNode.objects().get(i).geometry();assert.equal(g.constructor.name,h.constructor.name);assert.equal(g.isRational,true);assert.equal(h.isRational,true);const x=g instanceof r.Curve?g.pointAt(3.5):g.pointAt(3.5,1),y=h instanceof r.Curve?h.pointAt(3.5):h.pointAt(3.5,1);assert.ok(Math.hypot(...x.map((a,i)=>a-y[i]))<1e-8);g.delete();h.delete()}
+ for(let i=0;i<3;i++){const g=fromBrowser.objects().get(i).geometry(),h=fromNode.objects().get(i).geometry();assert.equal(g.constructor.name,h.constructor.name);assert.equal(g.isRational,h.isRational);const x=g instanceof r.Curve?g.pointAt(3.5):g.pointAt(g.domain(0)[0]+(g.domain(0)[1]-g.domain(0)[0])*.5,g.domain(1)[0]+(g.domain(1)[1]-g.domain(1)[0])*.5),y=h instanceof r.Curve?h.pointAt(3.5):h.pointAt(h.domain(0)[0]+(h.domain(0)[1]-h.domain(0)[0])*.5,h.domain(1)[0]+(h.domain(1)[1]-h.domain(1)[0])*.5);assert.ok(Math.hypot(...x.map((a,i)=>a-y[i]))<1e-8);g.delete();h.delete()}
  fromBrowser.delete();fromNode.delete();
  await page.locator('[data-name=sheet] .entry').click();const field=page.getByLabel('Height',{exact:true});await field.fill('5');await field.press('Tab');await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
  const next=await page.evaluate(()=>window.qualificationResult);assert.ok(Math.abs(next.values.sheet.properties.area-30)<1e-9);

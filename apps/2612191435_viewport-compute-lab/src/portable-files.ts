@@ -1,6 +1,7 @@
 import boundaryDemo from '../portable-project/boundary-demo.ts?raw';
 import smlibDemo from '../portable-project/smlib-demo.ts?raw';
 import smlibQualification from '../portable-project/smlib-qualification.ts?raw';
+import qualificationCanopy from '../portable-project/qualification-canopy.ts?raw';
 import {SMLIB_PACKAGE,SMLIB_VERSION} from './smlib-host.ts';
 import publish_pdf from '../portable-project/publish-pdf.ts?raw';
 import publish_set from '../portable-project/publish-set.ts?raw';
@@ -49,5 +50,5 @@ export function smlibProjectFiles():ProjectFiles{
  const manifest=JSON.parse(pkg);
  manifest.dependencies[SMLIB_PACKAGE]=SMLIB_VERSION;
  manifest.dependencies.rhino3dm='8.35.0';
- return {...starterProjectFiles,'project.ts':smlibDemo,'smlib-qualification.ts':smlibQualification,'package.json':JSON.stringify(manifest,null,2)};
+ return {...starterProjectFiles,'project.ts':smlibDemo,'smlib-qualification.ts':smlibQualification,'qualification-canopy.ts':qualificationCanopy,'package.json':JSON.stringify(manifest,null,2)};
 }
