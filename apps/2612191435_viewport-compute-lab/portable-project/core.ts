@@ -31,7 +31,7 @@ export function hasGeometry(v:Value|Member):boolean{
  return !!v.geometry?.length||!!v.members?.some(hasGeometry);
 }
 export type Point = Value & {kind:'point';p:V};
-import type {NativeCurveStudy} from './native-study.ts';
+import type {NativeCurveStudy,NativeSurfaceStudy} from './native-study.ts';
 type CurveEngine={
  sample:(def:NativeCurveStudy,t:number)=>V;
  derivative:(def:NativeCurveStudy,t:number)=>V;
@@ -51,7 +51,14 @@ export type Curve = Value & {kind:'curve';points:V[];definition?:CurveDefinition
 export const curveTolerance=1e-8;
 export type Frame={origin:V;x:V;y:V;z:V};
 export type Plane = Value & {kind:'plane';p:V;axis:'XY'|'XZ'|'YZ'|'oriented';frame:Frame;width:number;height:number};
+type SurfaceEngine={
+ position:(def:NativeSurfaceStudy,u:number,v:number)=>V;
+ preview:(def:NativeSurfaceStudy)=>Primitive[];
+};
+let nativeSurface:SurfaceEngine;
+export function installSurfaceEngine(engine:SurfaceEngine){nativeSurface=engine}
 export type SurfaceDefinition=
+ | NativeSurfaceStudy
  | BoundaryDefinition
  | {readonly type:'plane';readonly frame:Frame;readonly width:number;readonly height:number}
  | {readonly type:'loft';readonly sections:readonly CurveDefinition[];readonly stations:readonly number[]}
@@ -314,6 +321,7 @@ function loftInterval(def:Extract<SurfaceDefinition,{type:'loft'}>,v:number){
 }
 export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
  u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='nurbs-surface')return nativeSurface.position(def,u,v);
  if(def.type==='boundary')return boundaryPoint(def,u,v);
  if(def.type==='plane')return add(def.frame.origin,add(mul(def.frame.x,(u-.5)*def.width),mul(def.frame.y,(v-.5)*def.height)));
  if(def.type==='extrusion')return add(evaluateCurve(def.profile,u),mul(def.displacement,v));
@@ -327,6 +335,13 @@ export function evaluateSurface(def:SurfaceDefinition,u:number,v:number):V{
 export type SurfacePartials={u?:V;v?:V;diagnostics:string[]};
 export function surfacePartials(def:SurfaceDefinition,u:number,v:number):SurfacePartials{
  u=normalizedParameter(u);v=normalizedParameter(v);
+ if(def.type==='nurbs-surface'){
+  const partial=(t:number,at:(t:number)=>V)=>{
+   const a=Math.max(0,t-1e-5),b=Math.min(1,t+1e-5);
+   return mul(sub(at(b),at(a)),1/(b-a));
+  };
+  return {u:partial(u,t=>evaluateSurface(def,t,v)),v:partial(v,t=>evaluateSurface(def,u,t)),diagnostics:[]};
+ }
  if(def.type==='boundary')return boundaryPartials(def,u,v);
  if(def.type==='plane')return {u:mul(def.frame.x,def.width),v:mul(def.frame.y,def.height),diagnostics:[]};
  if(def.type==='extrusion'){
@@ -359,6 +374,7 @@ export function curveBreaks(def:CurveDefinition):number[]{
 }
 const orderedParameters=(values:number[])=>[...values].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-10);
 export function tessellateSurface(def:SurfaceDefinition,quality:SurfacePreviewQuality={}):Primitive[]{
+ if(def.type==='nurbs-surface')return nativeSurface.preview(def);
  if(def.type==='boundary')return boundaryTessellation(def,quality);
  const nu=quality.uSegments??(def.type==='plane'?1:32),nv=quality.vSegments??(def.type==='coons'?16:1);
  if(!Number.isInteger(nu)||nu<1||nu>128||!Number.isInteger(nv)||nv<1||nv>64)throw Error('Use U segments 1-128 and V subdivisions 1-64 per station interval');
@@ -385,6 +401,7 @@ export function multiSectionLoft(sections:Curve[],stations:number[]=[]):Loft{
 }
 export function loft(lower:Curve,upper:Curve):Loft{return multiSectionLoft([lower,upper])}
 export function mapSurfaceDefinition(def:SurfaceDefinition,mapPoint:(p:V)=>V,mapDirection:(p:V)=>V,scale:number):SurfaceDefinition{
+ if(def.type==='nurbs-surface')return {...def,points:def.points.map(row=>row.map(mapPoint))};
  if(def.type==='boundary')return {...def,edges:def.edges.map(c=>mapCurveDefinition(c,mapPoint)),center:mapPoint(def.center),planar:def.planar?{...def.planar,frame:frame(mapPoint(def.planar.frame.origin),mapDirection(def.planar.frame.x),mapDirection(def.planar.frame.y)),min:def.planar.min.map(x=>x*scale) as DomainPoint,size:def.planar.size.map(x=>x*scale) as DomainPoint}:undefined,ribbons:def.ribbons?.map(r=>r?{...r,otherCenter:mapPoint(r.otherCenter)}:null),tolerance:def.tolerance*scale};
  if(def.type==='plane')return {...def,frame:frame(mapPoint(def.frame.origin),mapDirection(def.frame.x),mapDirection(def.frame.y)),width:def.width*scale,height:def.height*scale};
  if(def.type==='loft')return {...def,sections:def.sections.map(c=>mapCurveDefinition(c,mapPoint)),stations:[...def.stations]};

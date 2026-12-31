@@ -51,6 +51,25 @@ try{
  await click('Undo');await valid();assert.ok(Math.abs(await length()-Math.PI/2)<1e-8);
  await click('Redo');await valid();assert.ok(await length()>1.6);
  await click('Undo');await valid();
+ const source=async()=>{const download=page.waitForEvent('download');await click('Download file');return readFileSync(await(await download).path(),'utf8')};
+ const profiles=[0,3,6].map(y=>{
+  const ids=[0,2,4,6].map(x=>'p'+x+y);
+  const controls=ids.map((id,i)=>'export const '+id+'=point('+[i*2,y,i===0||i===3?0:y===3?2:1]+');');
+  return [...controls,'export const section'+y+'=cubicBezier('+(y===3?ids.reverse():ids)+');'].join('\n');
+ });
+ await run(await source()+'\n'+profiles.join('\n'));
+ await select('section0','section3','section6');await click('Smooth loft through open sections');
+ await field(form,'Reverse each section','[false,true,false]');await apply();
+ const before=await source();
+ assert.ok((await result()).smoothLoft1.properties.sectionResidual<1e-8);
+ await select('p23');await click('Zoom');await click('Move point');await page.waitForTimeout(250);
+ const box=await page.locator('#viewport canvas').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+ const drag=async()=>{await page.mouse.move(x+24,y);await page.mouse.down();await page.mouse.move(x+60,y,{steps:8});await status('Live preview')};
+ await drag();await page.keyboard.press('Escape');await page.mouse.up();assert.equal(await source(),before);
+ await select('p23');await click('Zoom');await click('Move point');await page.waitForTimeout(250);
+ await drag();await page.mouse.up();await valid();const after=await source();assert.notEqual(after,before);
+ await click('Undo');await valid();assert.equal(await source(),before);
+ await click('Redo');await valid();assert.equal(await source(),after);
  const values=await result();
  await page.getByRole('button',{name:'Export project',exact:true}).click();
  await page.getByRole('status').filter({hasText:'Exported runnable'}).waitFor();
@@ -59,6 +78,7 @@ try{
  const npm=spawnSync(process.platform==='win32'?'npm.cmd':'npm',['install','--offline','--ignore-scripts','--no-audit','--no-fund'],{cwd:dir,encoding:'utf8',shell:process.platform==='win32'});assert.equal(npm.status,0,npm.stderr||npm.error);
  const node=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(node.status,0,node.stderr);const external=JSON.parse(node.stdout);
 
+ assert.deepEqual(external.smoothLoft1.definition,values.smoothLoft1.definition);
  assert.deepEqual(external.nurbsCurve1.definition,values.nurbsCurve1.definition);
  assert.deepEqual(external.nurbsCurve1.points,values.nurbsCurve1.points);
  assert.deepEqual(errors,[]);

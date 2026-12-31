@@ -86,7 +86,8 @@ export function export3dm(r:Native,values:Record<string,Value>,request:ExportReq
     }else{tag('tessellated',fallback('Sampled polyline, configured tolerance '+q.curveToleranceMetres+' m; up to '+q.curveMaxSegments+' segments; cap may limit accuracy'));guid=table.addPolyline(tessellateCurve(def,{tolerance:q.curveToleranceMetres,maxSegments:q.curveMaxSegments}).map(p),attributes)}
    }else if(value.kind==='plane'||value.kind==='surface'){
     const def=surfaceDefinition(value as SurfaceInput);attributes.setUserString('Lab::definition',stringify(def));
-    if(def.type==='plane'){
+    if(def.type==='nurbs-surface'){native=writeRhinoStudy(r,def,scale);tag('native-exact','Untrimmed smooth loft');guid=table.addSurface(native,attributes)}
+    else if(def.type==='plane'){
      const corners=[[0,0],[1,0],[1,1],[0,1],[0,0]].map(([u,v])=>p(evaluateSurface(def,u,v)));const boundary=new r.PolylineCurve(corners);
      try{native=r.Brep.createTrimmedPlane({origin:p(def.frame.origin),xAxis:def.frame.x,yAxis:def.frame.y,zAxis:def.frame.z},boundary)}finally{dispose(boundary)}
      if(!native?.isValid)throw Error('Rhino rejected bounded plane');tag('native-exact','Bounded planar B-rep');guid=table.addBrep(native,attributes);

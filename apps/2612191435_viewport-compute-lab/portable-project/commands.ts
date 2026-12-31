@@ -157,6 +157,7 @@ export const extraGeometryCommands:Command[]=[
 export type {GuideGrid,Edge};
 
 export const nativeCommands:Command[]=[
+ {name:'smoothLoft',icon:'Layers',label:'Smooth loft through open sections',category:'Geometry',ports:[{label:'Three cubic sections',kind:'objects',accept:['curve'],default:[],ordered:true,minItems:3},{label:'Reverse each section',kind:'json',default:[false,false,false]},{label:'Preview quality',kind:'string',options:['coarse','fine'],default:'coarse'}]},
  {name:'nurbsCurve',icon:'Spline',label:'NURBS from control points',category:'Geometry',ports:[{label:'Ordered controls',kind:'objects',accept:['point'],default:[],ordered:true,minItems:3},num('Degree',2),{label:'Full knots ([] uniform)',kind:'json',default:[]},{label:'Weights ([] unit)',kind:'json',default:[]}],orderedHandles:{argument:0,label:'Move control'}},
 ];
 export const geometryCommands:Command[]=[

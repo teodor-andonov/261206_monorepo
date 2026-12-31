@@ -896,7 +896,7 @@ function draftSource(){
  if(d.insert)return connectedSource(source(),model,d.insert.consumer,d.insert.index,d.args[0],{name:d.name,vector:d.args[1]});
  const text=d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d));
  const name=d.descriptor.name;
- return files['native.ts']&&['nurbsCurve'].includes(name)&&!text.includes("import {"+name+"} from './native.ts'")?
+ return files['native.ts']&&['nurbsCurve','smoothLoft'].includes(name)&&!text.includes("import {"+name+"} from './native.ts'")?
   "import {"+name+"} from './native.ts';\n"+text:text;
 }
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
