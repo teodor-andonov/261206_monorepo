@@ -473,7 +473,13 @@ export function extrudeQuad(corners:Quad,normal:V,depth:number,color:number):Pri
  positive(depth);const top=corners.map(p=>add(p,mul(normal,depth))) as Quad;
  return [{type:'quad',points:corners,color},{type:'quad',points:top,color},...corners.map((p,j):Primitive=>({type:'quad',points:[p,corners[(j+1)%4],top[(j+1)%4],top[j]],color}))];
 }
-export function isValue(value:unknown):value is Value{return !!value&&typeof value==='object'&&typeof (value as Value).kind==='string'}
+export function isValue(value:unknown):value is Value{
+ // A domain record may also have a kind. Look for a runtime payload.
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const v=value as Value;
+ return typeof v.kind==='string'&&(Array.isArray(v.geometry)||Array.isArray(v.members)||
+  !!v.properties&&typeof v.properties==='object'&&!Array.isArray(v.properties)||isMemberSelection(v));
+}
 
 // Adapt ordinary returned data for the editor/render adapter only. Project code keeps its real arrays and records.
 export function dataValue(v:unknown,ancestors:ReadonlySet<object>=new Set()):Value|undefined{

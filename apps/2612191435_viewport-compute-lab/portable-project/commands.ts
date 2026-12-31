@@ -253,8 +253,13 @@ export function capping(grid:GuideGrid,width:number):Value{
 }
 export function assemble(parts:Value[]):Value{
  if(!Array.isArray(parts)||!parts.length)throw Error('Choose assembly parts');
- const result=new Map<string,Member>();for(const part of parts)for(const member of part.members??[])result.set(member.id,member);
- return makeCollection([...result.values()]);
+ const origins=new Map<string,string>(),result:Member[]=[];
+ parts.forEach((part,i)=>part.members?.forEach((member,j)=>{
+  const origin='parts['+i+'].members['+j+']',previous=origins.get(member.id);
+  if(previous)throw Error('Duplicate member key '+JSON.stringify(member.id)+' in '+previous+' and '+origin);
+  origins.set(member.id,origin);result.push(member);
+ }));
+ return makeCollection(result);
 }
 export function measureFlatness(panels:Value):Value{
  const rows=memberEntries(panels).filter(({member})=>member.kind==='panel'&&member.properties.material==='glazed').map(({member,path})=>{

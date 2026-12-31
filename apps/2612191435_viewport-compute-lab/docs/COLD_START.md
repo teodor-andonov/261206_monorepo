@@ -2,6 +2,12 @@
 
 This is an authoring exercise, not a finished demo or a port of 4393. Start from **New project**; it has no named model outputs. The executable project files remain the source of truth.
 
+## Authoring comparison (spec #241)
+
+Run `node test/authoring-browser.mjs` with the same server as the cold-start check. With Script collapsed and Explorer in List, the Chromium run recorded 37 click events from New through the first applied rewire. This counts DOM clicks, excluding keyboard entry and programmatic select changes. There were no panel switches, repeat attempts, unintended targets or permanent mode changes. The route entered ten creation drafts, followed inputs twice, edited point2 (shared by line1 and vectorLine1), undid that edit and replaced just the first Loft input. Navigation revisited move1, its first member, point2 and loft1. The rewire deliberately picked line1 again. The test then opens Script and Graph and compares the resulting project source after each equivalent edit and Undo.
+
+The command-first Move collects line1 and line2 before Done and the vector. Loft starts with both exact members selected in Outputs. The complementary cold-start test preselects both original lines and picks the returned curves in the viewport during Loft. It verifies 24 m² and exported Node evaluation. The mode-transition test separately exercises shared P2 with cancellation, release and Undo.
+
 ## Repeat it in the UI
 
 1. Add four Points at (-3,0,0), (3,0,0), (-3,0,4), (3,0,4). Use **Line through points** twice, picking the two points of each line via the Explorer or Inspector. Add a **Vector** (12,0,0).

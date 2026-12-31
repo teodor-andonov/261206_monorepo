@@ -180,7 +180,11 @@ test('graph derives actual named calls and output ports, not a second model',()=
  assert.deepEqual(byName.get('movedCurves')!.outputs.map(r=>r.expression),['movedCurves']);
  assert(byName.get('depthView')!.partial);
  assert(!graph.some(n=>n.name.includes('F/b0/')));
- const layout=graphLayout(graph);assert(layout.edges.some(e=>e.from==='movedCurves[0]'&&e.to==='movedLoft'));
+ const layout=graphLayout(graph);
+ assert.deepEqual(layout.nodes.map(n=>[n.name,n.x,n.y]),graphLayout(graph).nodes.map(n=>[n.name,n.x,n.y]));
+ const positions=new Map(layout.nodes.map(n=>[n.name,n]));
+ for(const edge of layout.edges)assert(positions.get(edge.owner)!.y<positions.get(edge.to)!.y);
+ assert(layout.edges.some(e=>e.from==='movedCurves[0]'&&e.to==='movedLoft'));
  const changed=editArgument(files['project.ts'],'movedLoft',0,'lower'),b=evaluate({...files,'project.ts':changed});
  assert.equal(computeGraph(changed,b).find(n=>n.name==='movedLoft')!.inputs[0].refs[0].expression,'lower');
  const scope=computeGraph(files['project.ts'],e,'02 Curves and collections');assert(scope.some(n=>n.name==='trVector')&&scope.some(n=>n.name==='division'));
@@ -305,4 +309,24 @@ test('direct reference edits preserve declaration order, types and other uses',(
  assert.throws(()=>connectedSource(text,model,'reverseArc',0,'reverseArc'),/cycle/);
  const expr=text.replace('loft(movedCurves[0],','loft(true ? lower : upper,');
  assert.throws(()=>connectedSource(expr,model,'movedLoft',0,'upper'),/computed/);
+});
+
+import {assemble,guideGrid,makePanels} from '../portable-project/commands.ts';
+import {collectValues} from '../portable-project/core.ts';
+test('domain kinds preserve data addresses and assemblies reject ambiguous paths',()=>{
+ const bay={kind:'bay',depth:5},refs=dataReferences(collectValues({bay,list:[bay],keyed:{'0':bay}}));
+ for(const expr of ['bay.depth','list[0].depth','keyed["0"].depth'])assert.equal(refs.resolve(expr)?.value.properties?.value,5);
+ const part=(i:number)=>({kind:'collection',members:[{id:'A',kind:'panel',properties:{i},geometry:[]}]});
+ assert.throws(()=>assemble([part(1),part(2)]),/A.*parts\[0\].*parts\[1\]/);
+ assert.equal(evaluate(files).values.assembly.members?.length,99);
+});
+test('guide changes keep overrides unresolved until the exact key returns',()=>{
+ const surface=loft(line(point(0,0,0),point(3,0,0)),line(point(0,0,3),point(3,0,3)));
+ const a={at:0},b={at:1},key='F/a/b/a/b';
+ const build=(guides:Record<string,{at:number}>)=>makePanels(guideGrid(surface,guides,{a,b}),200,{[key]:350});
+ for(const panels of [build({a,c:b}),build({a,b,m:{at:.5}})]){
+ assert.deepEqual(panels.properties?.unresolved,[key]);
+  assert(panels.members?.every(x=>x.properties.depthMm===200));
+ }
+ assert.equal(build({b,a}).members?.[0].properties.depthMm,350);
 });

@@ -14,7 +14,7 @@ const click=n=>page.getByRole('button',{name:n,exact:true}).click(),valid=()=>pa
 const row=n=>page.locator('[data-name="'+n+'"] .entry');
 const inspect=page.locator('#inspect'),form=page.locator('#command-form');
 const graph=async()=>page.getByRole('tab',{name:'Graph',exact:true}).click();
-const script=async()=>page.getByRole('tab',{name:'Script',exact:true}).click();
+const listView=async()=>page.getByRole('tab',{name:'List',exact:true}).click();
 const source=async()=>{const d=page.waitForEvent('download');await click('Download file');return readFileSync(await(await d).path(),'utf8')};
 const editSource=async s=>{await page.locator('.cm-content').click();await page.keyboard.press('Control+a');await page.keyboard.insertText(s);await click('Run');await valid()};
 const field=async(label,value,host=inspect)=>{const input=host.getByLabel(label,{exact:true});await input.fill(String(value));await input.press('Tab')};
@@ -61,15 +61,16 @@ try{
  await row('loft1').click();await click('Zoom');await shot('01-created-loft');
  await graph();assert((await page.getByRole('button',{name:'loft1 input First curve',exact:true}).innerText()).includes(first));
  assert((await page.getByRole('button',{name:'loft1 input Second curve',exact:true}).innerText()).includes(second));
- await script();await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
+ await listView();await click('Show inputs');assert.match(await page.locator('#viewport-hint').innerText(),/Inputs shown/);
  await row('point1').click();await click('Zoom');
  await field('X',-4);await valid();assert.match(await source(),/point1 = point\(-4, 0, 0\)/);await shot('02-upstream-edit');
  await sourceHistory(page);assert.equal(await source(),loftSource);await page.keyboard.press('Escape');
  // This is the only scripted source extension; the initial model was authored by commands.
- await editSource((await source())+'\nfunction offsetPoint(x:number){return point(x,1,2)}\ncommands.push({name:"offsetPoint",label:"Offset point",category:"Project recipes",ports:[{label:"Offset",kind:"number",default:2}]});\nexport const opaquePoint=offsetPoint(2+3);\n');
+ await editSource((await source())+'\nfunction offsetPoint(x:number){return point(x,1,2)}\ncommands.push({name:"offsetPoint",label:"Offset point",category:"Project recipes",ports:[{label:"Offset",kind:"number",default:2}]});\nexport const opaquePoint=offsetPoint(2+3);\nexport const bay={kind:"bay",depth:5};\nexport const bays=[bay];\n');
  await create('Offset point',{Offset:7});await row('offsetPoint1').click();await field('Offset',8);await valid();assert.match(await source(),/offsetPoint1 = offsetPoint\(8\)/);
+ await row('bays').click();await chooseOutput(page,'0');await chooseOutput(page,'depth');assert.match(await inspect.innerText(),/5/);
  await row('opaquePoint').click();assert((await inspect.innerText()).includes('Computed or unsupported expression'));assert(await inspect.getByRole('button',{name:'Open Offset expression in Script',exact:true}).isVisible());
- await graph();assert(await page.locator('[data-node=opaquePoint] .graph-partial').count());await script();
+ await graph();assert(await page.locator('[data-node=opaquePoint] .graph-partial').count());await listView();
  // Explicit authoring: named guide tables and ordinary reusable operations, no prewired facade.
  await addGuideTable('b',13);await addGuideTable('d',3);
  await create('Subdivide surface by guide sets',{}, {Surface:'loft1','Bay data':'data1','Division data':'data2'});
@@ -100,6 +101,7 @@ try{
  const exported=await savedFiles('cold-export');assert.deepEqual(exported,saved);assert.equal(await page.locator('#attached-folder').innerText(),'cold-start');
  const run=runProject(exported);
  assert.deepEqual(run.point1.p,[-3,0,0]);assert.equal(run.move1.members.length,2);assert.equal(run.loft1.kind,'surface');const corners=run.loft1.geometry.flatMap(g=>g.points);assert.equal(run.loft1.geometry.length,32);assert.equal(Math.min(...corners.map(p=>p[0])),9);assert.equal(Math.max(...corners.map(p=>p[0])),15);assert.equal(Math.min(...corners.map(p=>p[2])),0);assert.equal(Math.max(...corners.map(p=>p[2])),4);assert.deepEqual(run.loft1.geometry,runProject({...exported,'project.ts':loftSource}).loft1.geometry);assert.equal(run.guideGrid1.properties.count,24);assert.equal(run.guideGrid1.members[0].properties.normalMethod,'evaluated UV center');assert(Math.abs(run.measureSurfaceArea1.members.find(m=>m.id==='areaM2').properties.value-24)<1e-8);assert.equal(run.evaluateCellCenter1.members.find(m=>m.id==='normal').kind,'vector');assert.equal(run.panelize1.members.length,24);assert(new Set(run.panelize1.members.map(p=>p.properties.depthMm)).size>1);
+ assert.equal(run.bays.members[0].members.find(m=>m.id==='depth').properties.value,5);
  assert.deepEqual(run.offsetPoint1.p,[8,1,2]);assert.deepEqual(run.opaquePoint.p,[5,1,2]);assert.equal(run.summarizePanels1.properties.rows.length,24);assert.equal(run.summarizePanels1.properties.totalDepthMm,4800);assert.equal(run.summarizePanels1.properties.totalDepthMm,run.makePanels1.members.reduce((sum,p)=>sum+p.properties.depthMm,0));
  await page.reload();await valid();await chooseFolder('cold-export');await click('Open project');await page.getByRole('status').filter({hasText:'Opened project folder'}).waitFor();assert.equal(await source(),exported['project.ts']);
  assert.deepEqual(errors,[]);console.log('Cold-start: actual UI points/lines/Move/viewport-pick Loft, Edit/Undo, custom descriptor/opaque expression, 12x2 named-guide fields, analysis, UV center normals, surface area, keyed warning vs resampled field, real folder API save/export and independent Node run passed.');

@@ -9,7 +9,7 @@ import {closestSnap,snapReason,fixedPlacement,type PointPlacement,type Placement
  type CornerMode='sharp'|'smooth'|'radius';
  export type CornerControl={index:number;position:V;mode:CornerMode;radius:number;detail?:string;step:number;action:(phase:'tap'|'start'|'preview'|'end'|'cancel',value:number)=>void};
 
-export type Gizmo={detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
+export type Gizmo={direct?:boolean;detail?:string;label:string;mode:'point'|'vector'|'length';position:V;direction?:V;measure?:{origin:V;factor:number;minimum:number}};
 import {type Pick,pickContains} from '../portable-project/occurrence.ts';
 export {type Pick,pickContains,picksOverlap} from '../portable-project/occurrence.ts';
 type Hit=Pick & {handle?:number};
@@ -126,22 +126,20 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
   function hitAt(clientX:number,clientY:number,alternate=false):Hit|undefined{
     const bounds=renderer.domElement.getBoundingClientRect(),x=clientX-bounds.left,y=clientY-bounds.top;
     camera.updateMatrixWorld();
-    let best:{hit:Hit;distance:number;depth:number;priority:number}|undefined;
-    const hits=new Map<string,Hit>();
-    const surfaces:T.Object3D[]=[];
+    type Candidate={hit:Hit;distance:number;depth:number;priority:number};
+    const hits=new Map<string,Candidate>(),surfaces:T.Object3D[]=[];
+    const compare=(a:Candidate,b:Candidate)=>b.priority-a.priority||a.distance-b.distance||a.depth-b.depth;
     const consider=(hit:Hit,distance:number,depth:number,priority:number)=>{
-      if(alternate)hits.set(pickKey(hit),hit);
-      const rank=(p:number,d:number)=>p===3?2:p===2&&d<=7?1:0;
-      const candidate={hit,distance,depth,priority};
-      if(!best){best=candidate;return}const r=rank(priority,distance)-rank(best.priority,best.distance);
-      if(r>0||r===0&&(Math.abs(distance-best.distance)>1.5?distance<best.distance:priority!==best.priority?priority>best.priority:depth<best.depth))best=candidate;
+      const key=hit.handle===undefined?pickKey(hit):'grip:'+hit.handle;
+      const candidate={hit,distance,depth,priority},previous=hits.get(key);
+      if(!previous||compare(candidate,previous)<0)hits.set(key,candidate);
     };
     for(const obj of targets){const hit=obj.userData.hit as Hit;if(!obj.visible||!allowed(candidates,hit))continue;
       if(obj.userData.priority===2){
         const p=projected(obj.position);if(!p)continue;const r=(obj as T.Mesh<T.SphereGeometry>).geometry.parameters.radius;
         const side=new T.Vector3(r,0,0).applyQuaternion(camera.quaternion).add(obj.position),q=projected(side);
         const tolerance=Math.max(9,q?Math.hypot(q.x-p.x,q.y-p.y):0),distance=Math.hypot(x-p.x,y-p.y);
-        if(distance<=tolerance)consider(hit,distance,p.z,hit.handle!==undefined?3:2);
+        if(distance<=tolerance)consider(hit,distance,p.z,hit.handle!==undefined?2:3);
       }else if(obj.userData.priority===1){
         const positions=(obj as T.Line).geometry.getAttribute('position');let a=projected(new T.Vector3().fromBufferAttribute(positions,0));
         for(let i=1;i<positions.count;i++){const b=projected(new T.Vector3().fromBufferAttribute(positions,i));
@@ -152,13 +150,14 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
         }
       }else surfaces.push(obj);
     }
-    if(best&&!alternate)return best.hit;
     pointer.set(2*x/bounds.width-1,1-2*y/bounds.height);ray.setFromCamera(pointer,camera);
-    const faces=ray.intersectObjects(surfaces,false);
-    const first=best?.hit??faces[0]?.object.userData.hit as Hit|undefined;
-    if(!first||!alternate)return first;
-    for(const face of faces){const h=face.object.userData.hit;hits.set(pickKey(h),h)}
-    return [...hits.values()].find(h=>pickKey(h)!==pickKey(first))??first;
+    for(const face of ray.intersectObjects(surfaces,false))consider(face.object.userData.hit,0,face.distance,0);
+    const ranked=[...hits.values()].sort(compare).map(c=>c.hit);
+    host.dataset.pickCandidates=JSON.stringify(ranked);
+    if(!alternate)return ranked[0];
+    const addresses=ranked.filter(h=>h.handle===undefined);
+    const index=addresses.findIndex(h=>lastHit&&pickKey(lastHit)===pickKey(h));
+    return addresses[(index<0?1:index+1)%addresses.length];
   }
   function clearPreselection(){preselection.hidden=true;delete host.dataset.preselection;renderer.domElement.style.cursor=''}
   let controls:Gizmo[]=[];
@@ -282,7 +281,8 @@ export function makeViewport(host:HTMLElement,onPick:(pick:Pick,additive?:boolea
       appearance(edgesMesh.object,selected?selectionBlue:new T.Color(color).multiplyScalar(.56),selected?Math.min(.88,opacity+.22):Math.min(1,opacity+(ghost?.08:.3)),!upstream,opacity===1&&!upstream,upstream?3:0,opacity<.92);put(edgesMesh.object)
     }
     controls=rules;const handleColor=editableOrange;
-    rules.forEach((g,i)=>{if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
+    // A direct point already has a selectable marker at the grip position.
+    rules.forEach((g,i)=>{if(g.direct&&g.mode==='point')return;if(i!==activeIndex&&!eligible&&pick)dot('handle:'+i,g.position,handleColor,{name:pick.name,handle:i},.105,decorations)});
     // Temporary hide/reveal reuses buffers within a revision. On evaluation change, discard
     // absent resources; cap retained hidden entries so repeated context switches stay bounded.
     for(const [key,entry] of cache)if(!used.has(key)&&(revisionChanged||cache.size>used.size+2000)){release(entry);cache.delete(key)}

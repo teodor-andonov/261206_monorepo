@@ -17,7 +17,7 @@ type Panels={commands:RefObject<PanelImperativeHandle|null>;inspector:RefObject<
 function WorkspaceDivider({id}:{id:string}){return <ResizableHandle id={id} className="w-2 bg-muted hover:bg-border focus-visible:ring-2 dark:bg-background dark:hover:bg-border aria-[orientation=horizontal]:h-2"/>}
 
 
-export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly:(visible:boolean)=>void;onSourceTab:(graph:boolean)=>void;panels:Panels}){
+export function WorkspaceShell({onVisibleOnly,onExplorerTab,panels}:{onVisibleOnly:(visible:boolean)=>void;onExplorerTab:(graph:boolean)=>void;panels:Panels}){
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:720px)').matches);
  useEffect(()=>{const m=matchMedia('(max-width:720px)');const change=()=>setMobile(m.matches);m.addEventListener('change',change);return()=>m.removeEventListener('change',change)},[]);
  return <>
@@ -54,38 +54,46 @@ export function WorkspaceShell({onVisibleOnly,onSourceTab,panels}:{onVisibleOnly
     <ResizablePanel id="source-panel" panelRef={panels.source} defaultSize={mobile?'0%':'35%'} minSize="85px" collapsible className="min-w-0 min-h-0">
     <div id="source" className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-card">
      <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b p-2">
-      <Tabs defaultValue="script" onValueChange={v=>onSourceTab(v==='graph')}><TabsList><TabsTrigger id="script-tab" value="script">Script</TabsTrigger><TabsTrigger id="graph-tab" value="graph">Graph</TabsTrigger></TabsList></Tabs>
+      <Button id="script-tab" variant="ghost" size="sm">Script</Button>
       <NativeSelect id="file-select" aria-label="Source file" className="min-w-0 flex-1"/>
       <Button variant="outline" size="sm" id="download-file">Download file</Button>
      </div>
      <div id="code" aria-label="Project source"/>
-     <div id="graph-panel" hidden>
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b p-2">
-       <NativeSelect id="graph-scope" aria-label="Graph scope" size="sm" className="max-w-52"/>
-       <Button variant="outline" size="icon-sm" id="graph-minus" aria-label="Zoom graph out">−</Button><Button variant="outline" size="icon-sm" id="graph-plus" aria-label="Zoom graph in">+</Button><Button variant="outline" size="sm" id="graph-fit">Fit</Button>
-       <span id="graph-hint" className="min-w-0 flex-1 truncate text-xs text-muted-foreground"/>
-       <Button size="sm" id="graph-apply" hidden>Apply wire</Button><Button variant="ghost" size="sm" id="graph-cancel" hidden>Cancel wire</Button>
-      </div>
-      <div id="graph-scroll" aria-label="Computational graph"/>
-     </div>
+
     </div></ResizablePanel>
    </ResizablePanelGroup></ResizablePanel>
    <WorkspaceDivider id="right-resize"/>
    <ResizablePanel id="inspector-panel" panelRef={panels.inspector} defaultSize={mobile?'46%':'310px'} minSize={mobile?'95px':'200px'} collapsible className="min-h-0 min-w-0">
    <aside id="model-sidebar" className="h-full min-h-0 min-w-0"><ResizablePanelGroup orientation="vertical">
-    <ResizablePanel id="explorer-panel" defaultSize={mobile?'56%':'36%'} minSize="75px" className="min-h-0"><div className="index flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-lg bg-card p-3">
+    <ResizablePanel id="explorer-panel" defaultSize={mobile?'56%':'48%'} minSize="75px" className="min-h-0"><div className="index flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-lg bg-card p-3">
      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Explorer</h2><span className="flex items-center gap-2"><Checkbox id="visible-only" aria-label="Visible only" onCheckedChange={onVisibleOnly}/><Label htmlFor="visible-only">Visible only</Label></span></div>
-     <p id="explorer-mode-note" className="text-[11px] leading-tight text-muted-foreground">Calls and data · saved visibility</p><Input id="explorer-filter" placeholder="Find data or address" aria-label="Find data"/>
+     <div className="flex items-center gap-1">
+      <Tabs defaultValue="list" onValueChange={v=>onExplorerTab(v==='graph')}><TabsList><TabsTrigger id="list-tab" value="list">List</TabsTrigger><TabsTrigger id="graph-tab" value="graph">Graph</TabsTrigger></TabsList></Tabs>
+      <Button variant="outline" size="sm" id="related" aria-pressed="false">Related</Button>
+     </div>
+     <div className="flex min-w-0 items-center gap-1">
+      <Input id="explorer-filter" className="min-w-0 flex-1" placeholder="Find" aria-label="Find data"/>
+      <NativeSelect id="graph-scope" aria-label="Graph scope" size="sm" className="max-w-36"/>
+     </div>
+     <p id="explorer-mode-note" className="sr-only">Calls and data · saved visibility</p>
+     <div id="graph-panel" hidden>
+      <div className="flex items-center gap-1 overflow-x-auto border-b pb-1">
+       <Button variant="outline" size="icon-sm" id="graph-minus" aria-label="Zoom graph out">−</Button><Button variant="outline" size="icon-sm" id="graph-plus" aria-label="Zoom graph in">+</Button><Button variant="outline" size="sm" id="graph-fit">Fit</Button>
+       <span id="graph-hint" className="min-w-0 flex-1 truncate text-xs text-muted-foreground"/>
+       <Button variant="ghost" size="sm" id="graph-cancel" hidden>Cancel wire</Button>
+      </div>
+      <div id="graph-scroll" aria-label="Computational graph"/>
+     </div>
      <div id="entry-list" role="listbox" aria-multiselectable="true" className="grid min-h-0 flex-1 content-start gap-3 overflow-auto pr-0.5"/>
     </div></ResizablePanel><WorkspaceDivider id="explorer-resize"/>
-    <ResizablePanel id="properties-panel" defaultSize="64%" minSize="100px" className="min-h-0"><div id="inspect" className="h-full space-y-3 overflow-auto rounded-lg bg-card p-3"/></ResizablePanel>
+    <ResizablePanel id="properties-panel" defaultSize="52%" minSize="100px" className="min-h-0"><div id="inspect" className="h-full space-y-3 overflow-auto rounded-lg bg-card p-3"/></ResizablePanel>
    </ResizablePanelGroup></aside></ResizablePanel>
   </ResizablePanelGroup>
   <footer className="flex min-w-0 items-center gap-2 bg-muted px-3 text-xs dark:bg-background text-muted-foreground"><span className="font-medium">Project</span><span id="status" role="status" className="truncate"/><span className="grow"/><span id="attached-folder" className="truncate" aria-label="Project folder">No folder</span></footer>
   <div id="sync-host" hidden/><div id="publish-host" hidden/>
  </>
 }
-export function mountWorkspace(root:HTMLElement,onVisibleOnly:(visible:boolean)=>void,onSourceTab:(graph:boolean)=>void){const panels:Panels={commands:createRef(),inspector:createRef(),source:createRef()};renderRegion(root,<WorkspaceShell panels={panels} onVisibleOnly={onVisibleOnly} onSourceTab={onSourceTab}/>);return panels}
+export function mountWorkspace(root:HTMLElement,onVisibleOnly:(visible:boolean)=>void,onExplorerTab:(graph:boolean)=>void){const panels:Panels={commands:createRef(),inspector:createRef(),source:createRef()};renderRegion(root,<WorkspaceShell panels={panels} onVisibleOnly={onVisibleOnly} onExplorerTab={onExplorerTab}/>);return panels}
 export function showSyncDialog(host:HTMLElement):Promise<string>{
  return new Promise(resolve=>{
   let done=false;const finish=(value:string)=>{if(done)return;done=true;renderRegion(host,null);resolve(value)};

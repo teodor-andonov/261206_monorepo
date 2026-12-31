@@ -36,7 +36,7 @@ try{
  assert.equal(await source(),inserted);assert.equal(await page.getByLabel('Second curve',{exact:true}).inputValue(),'move1');
  assert.equal(await page.locator('#code').getAttribute('data-selected-address'),'movedLoft');
  await page.getByRole('tab',{name:'Graph'}).click();assert.match(await page.getByRole('button',{name:'movedLoft input Second curve',exact:true}).innerText(),/move1/);
- await page.getByRole('tab',{name:'Script'}).click();
+ await page.getByRole('tab',{name:'List'}).click();
  await click('Undo');await status(/Valid executable/);assert.equal(await source(),replaced);
  await click('Redo');await status(/Valid executable/);assert.equal(await source(),inserted);
  console.log('Exact replacement, insert, cancel, graph, atomic undo and redo passed');

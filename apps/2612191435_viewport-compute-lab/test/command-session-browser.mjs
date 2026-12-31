@@ -19,7 +19,7 @@ try{
  await click('Move Ordered sections 3 up');assert.deepEqual(await list(),['line3','line2','line1']);await click('Remove Ordered sections 3');
  await click('Pick Ordered sections');await row('line1').click();assert.deepEqual(await list(),['line3','line2','line1']);await click('Undo last pick');assert.deepEqual(await list(),['line3','line2']);
  await row('line1').click();await page.keyboard.press('Escape');assert.deepEqual(await list(),['line3','line2']);assert(await form.isVisible());
- await click('Pick Ordered sections');await page.getByRole('tab',{name:'Graph',exact:true}).click();await click('Graph output line1');assert.deepEqual(await list(),['line3','line2','line1']);await click('Done picking');await page.getByRole('tab',{name:'Script',exact:true}).click();
+ await click('Pick Ordered sections');await page.getByRole('tab',{name:'Graph',exact:true}).click();await click('Graph output line1');assert.deepEqual(await list(),['line3','line2','line1']);await click('Done picking');await page.getByRole('tab',{name:'List',exact:true}).click();
  await field('V stations (empty = uniform)','[0,0.8,0.2]');await page.getByRole('status').filter({hasText:'Stations must'}).waitFor();assert(await form.getByRole('button',{name:'Apply',exact:true}).isDisabled());
  await field('V stations (empty = uniform)','[0,0.4,1]');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();assert.equal(await source(),before);
  await apply();assert.match(await source(),/multiSectionLoft\(\[line3, line2, line1\], \[0,0.4,1\]\)/);await click('Undo');await valid();assert.equal(await source(),before);
