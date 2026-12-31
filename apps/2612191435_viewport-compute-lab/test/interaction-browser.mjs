@@ -20,6 +20,10 @@ const pickable=()=>page.locator('#viewport').evaluate(e=>JSON.parse(e.dataset.pi
 const cvs=page.locator('#viewport canvas');
 try {
  await page.goto(process.argv[2]||'http://127.0.0.1:4383/');await valid();const base=await source();
+ await sel('P1');await row('P2').click({modifiers:['Control']});
+ await eye('P2').click();await valid();
+ for(const name of ['P1','P2'])assert(!await eye(name).isChecked());
+ await click('Undo');await valid();assert.equal(await source(),base);
  // The list header/search never disappears after viewport or Explorer selection.
  await sel('assembly');await click('Zoom');assert(await page.getByRole('heading',{name:'Explorer',exact:true}).isVisible());await shot('after-normal');
  await sel('P1');await click('Zoom');await page.waitForTimeout(150);

@@ -25,12 +25,15 @@ try{
  await page.getByLabel('Graph scope',{exact:true}).selectOption('01 Points and lines');
  assert(await page.locator('.graph-wires path').count()>5);
  await click('Graph node sharedLine');await page.screenshot({path:join(tmpdir(),'bobi143-graph.png')});assert.equal(await page.locator('#inspect h2').innerText(),'sharedLine');
- await click('Graph output P4');await click('sharedLine input End');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();
+ assert.equal(await page.locator('.graph-node:not(.selected) .graph-port').count(),0);
+ await click('Graph node P4');await click('Graph output P4');
+ assert(await page.locator('[data-node=sharedLine] .wireable').count());
+ await click('sharedLine input End');await page.getByRole('status').filter({hasText:'Preview only'}).waitFor();
  assert.equal(await source(),baseline);await click('Apply');await valid();
  await click('Script');assert((await source()).includes('sharedLine=line(P1,P4)'));
  await sourceHistory(page);assert.equal(await source(),baseline);
  await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('02 Curves and collections');
- assert.equal(await page.locator('[data-node=movedCurves] .graph-output').count(),1);
+ assert.equal(await page.locator('[data-node=movedCurves] .graph-output').count(),0);
  await click('Graph node movedCurves');await chooseOutput(page,'0');await click('Graph output movedCurves[0]');assert.equal(await page.locator('#inspect .output-address').innerText(),'movedCurves[0]');
  await click('Cancel wire');await chooseOutputFromRoot();
  async function chooseOutputFromRoot(){
@@ -47,7 +50,7 @@ try{
  await page.mouse.down({button:'middle'});await page.mouse.move(box.x+box.width*.2,box.y+box.height*.2,{steps:6});await page.mouse.up({button:'middle'});assert(await host.evaluate(e=>e.scrollTop||e.scrollLeft));
  await click('Script');assert.equal(await source(),baseline);
  const edited=baseline.replace('sharedLine=line(P1,P2)','sharedLine=line(P3,P2)');await page.locator('.cm-content').focus();await page.keyboard.press('Control+a');await page.keyboard.insertText(edited);await click('Run');await valid();
- await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('01 Points and lines');assert((await page.getByRole('button',{name:'sharedLine input Start',exact:true}).innerText()).includes('P3'));
+ await click('Graph');await page.getByLabel('Graph scope',{exact:true}).selectOption('01 Points and lines');await click('Graph node sharedLine');assert((await page.getByRole('button',{name:'sharedLine input Start',exact:true}).innerText()).includes('P3'));
  await sourceHistory(page);await click('Script');assert.equal(await source(),baseline);
  assert.deepEqual(errors,[]);console.log('source-derived graph connections, nested outputs, rewire/undo and opaque expressions passed');
 }finally{await browser.close()}

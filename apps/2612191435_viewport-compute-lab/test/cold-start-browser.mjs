@@ -66,8 +66,9 @@ try{
  await field('X',-4);await valid();assert.match(await source(),/point1 = point\(-4, 0, 0\)/);await shot('02-upstream-edit');
  await sourceHistory(page);assert.equal(await source(),loftSource);await page.keyboard.press('Escape');
  // This is the only scripted source extension; the initial model was authored by commands.
- await editSource((await source())+'\nfunction offsetPoint(x:number){return point(x,1,2)}\ncommands.push({name:"offsetPoint",label:"Offset point",category:"Project recipes",ports:[{label:"Offset",kind:"number",default:2}]});\nexport const opaquePoint=offsetPoint(2+3);\nexport const bay={kind:"bay",depth:5};\nexport const bays=[bay];\n');
+ await editSource((await source())+'\nfunction offsetPoint(x:number){return point(x,1,2)}\ncommands.push({name:"offsetPoint",label:"Offset point",category:"Project recipes",ports:[{label:"Offset",kind:"number",default:2}]});\nexport const opaquePoint=offsetPoint(2+3);\nexport const bay={kind:"bay",properties:{finish:"glass"},depth:5};\nexport const bays=[bay];\n');
  await create('Offset point',{Offset:7});await row('offsetPoint1').click();await field('Offset',8);await valid();assert.match(await source(),/offsetPoint1 = offsetPoint\(8\)/);
+ await row('bay').click();await chooseOutput(page,'properties');await chooseOutput(page,'finish');assert.match(await inspect.innerText(),/glass/);
  await row('bays').click();await chooseOutput(page,'0');await chooseOutput(page,'depth');assert.match(await inspect.innerText(),/5/);
  await row('opaquePoint').click();assert((await inspect.innerText()).includes('Computed or unsupported expression'));assert(await inspect.getByRole('button',{name:'Open Offset expression in Script',exact:true}).isVisible());
  await graph();assert(await page.locator('[data-node=opaquePoint] .graph-partial').count());await listView();
