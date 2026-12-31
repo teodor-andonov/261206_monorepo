@@ -1,10 +1,11 @@
 import ts from 'typescript';
+import {declaresSmlib,SMLIB_PACKAGE,type Smlib} from './smlib-host.ts';
 import {collectEvaluation,type Evaluation,type ProjectFiles} from '../portable-project/publication-model.ts';
 export type {Evaluation,ProjectFiles} from '../portable-project/publication-model.ts';
 export type Files=Record<string,string>;
 export type CompileCache=Map<string,{source:string;code:string}>;
 const boundaryCaches=new WeakMap<CompileCache,{source:string;cache:Map<string,import('../portable-project/core.ts').Primitive[]>}>();
-export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>={},interactivePreview=false):Evaluation{
+export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:Record<string,import("../portable-project/rhino-reference.ts").RhinoAsset>={},interactivePreview=false,engine?:Smlib):Evaluation{
  const cache=new Map<string,{exports:Record<string,unknown>}>();
  const load=(name:string):Record<string,unknown>=>{
   if(typeof files[name]!=='string'||!name.endsWith('.ts'))throw Error('Missing local module: '+name);
@@ -16,6 +17,7 @@ export function evaluate(files:ProjectFiles,compiledCache?:CompileCache,assets:R
    compiled={source:files[name],code:fresh.outputText};compiledCache?.set(name,compiled);
   }
   const requireLocal=(ref:string)=>{
+   if(ref===SMLIB_PACKAGE){if(!declaresSmlib(files))throw Error('Declare the pinned SMLib dependency in package.json');if(!engine)throw Error('Declared SMLib engine unavailable');return engine}
    if(!/^\.\.?\/[A-Za-z0-9_./-]+\.ts$/.test(ref))throw Error('Use relative local .ts imports: '+ref);
    const parts=name.split('/').slice(0,-1);
    for(const segment of ref.split('/')){if(segment==='.')continue;if(segment==='..'){if(!parts.length)throw Error('Import escapes project: '+ref);parts.pop()}else parts.push(segment)}

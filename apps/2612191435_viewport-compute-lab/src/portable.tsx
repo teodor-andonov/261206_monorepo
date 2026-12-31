@@ -6,7 +6,7 @@ import {decodeAssets,browserRhino} from './rhino-browser.ts';
 import {export3dm,type ExportRequest} from '../portable-project/rhino-export.ts';
 import type {ProjectFiles as Files,Evaluation} from './portable-eval.ts';
 import {validateProject,readFolder,writeFolder,syncDirection,sameFiles,sameFile,type Folder,type Snapshot} from './project-folder.ts';
-import {starterProjectFiles,newProjectFiles,boundaryProjectFiles} from './portable-files.ts';
+import {starterProjectFiles,newProjectFiles,boundaryProjectFiles,smlibProjectFiles} from './portable-files.ts';
 import {makeViewport,pickContains,picksOverlap,type Pick} from './viewport.ts';
 import {definitions,replaceSpan,editArgument,argumentAt,editArgumentPath,editDisplay,editVisibility,overrideMember,uniqueName,appendCommand,type Argument,type PendingPoint} from './portable-source.ts';
 import {viewMarks,viewSettings,markOccurrences,mergeMarks,projectionMetrics,type Mark} from './portable-page.ts';
@@ -1030,4 +1030,4 @@ window.addEventListener('keydown',e=>{
 });
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function theme(){document.documentElement.dataset.theme=localStorage.getItem('testlab-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');viewport.theme()}
-window.addEventListener('testlab:themechange',theme);theme();setFiles(new URLSearchParams(location.search).get('demo')==='boundary'?boundaryProjectFiles():starterProjectFiles);cleanProject={...files};void evaluate(true);
+window.addEventListener('testlab:themechange',theme);theme();setFiles(new URLSearchParams(location.search).get('demo')==='boundary'?boundaryProjectFiles():new URLSearchParams(location.search).get('demo')==='smlib'?smlibProjectFiles():starterProjectFiles);cleanProject={...files};void evaluate(true);

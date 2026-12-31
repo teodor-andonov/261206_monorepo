@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFileSync,writeFileSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {resolve,dirname,extname,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+const prefix='/nested/archbook/',root=resolve('build');
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json'};
+const server=createServer((req,res)=>{try{const route=new URL(req.url,'http://localhost').pathname;if(!route.startsWith(prefix))throw Error('wrong route');const path=resolve(root,decodeURIComponent(route.slice(prefix.length)||'index.html'));if(!path.startsWith(root+String.fromCharCode(92))&&!path.startsWith(root+'/'))throw Error('outside root');res.setHeader('content-type',types[extname(path)]||'application/octet-stream');res.end(readFileSync(path))}catch{res.statusCode=404;res.end('not found')}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const dir=mkdtempSync(join(tmpdir(),'archbook-smlib-'));
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(45000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const failed=[];page.on('response',r=>{if(r.status()>=400)failed.push([r.status(),r.url()])});
+ await page.addInitScript(()=>{
+  const post=Worker.prototype.postMessage;const seen=new WeakSet();
+  Worker.prototype.postMessage=function(input,...rest){if(!seen.has(this)){seen.add(this);this.addEventListener('message',e=>{if(e.data?.result?.values?.sheet)window.qualificationResult=e.data.result;if(e.data?.error)window.qualificationError=e.data.error})}
+  if(input?.['project.ts']||input?.files?.['project.ts'])window.qualificationFiles=input.files??input;
+  if(window.qualificationDelay)setTimeout(()=>post.call(this,input,...rest),500);else return post.call(this,input,...rest)};
+ });
+ const url='http://127.0.0.1:'+server.address().port+prefix;
+ await page.goto(url+'?demo=smlib');await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
+ const result=await page.evaluate(()=>window.qualificationResult);
+ assert.ok(result);assert.ok(Math.abs(result.values.rail.properties.length-6)<1e-9);assert.ok(Math.abs(result.values.sheet.properties.area-24)<1e-9);
+ const files=await page.evaluate(()=>Object.fromEntries(Object.entries(window.qualificationFiles).filter(([_,v])=>typeof v==='string')));
+ for(const [name,value] of Object.entries(files)){const path=join(dir,name);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,value)}
+ const npm=spawnSync(process.platform==='win32'?'npm.cmd':'npm',['install','--offline','--ignore-scripts','--no-audit','--no-fund'],{cwd:dir,encoding:'utf8',shell:process.platform==='win32'});assert.equal(npm.status,0,npm.stderr||npm.error);
+ const node=spawnSync(process.execPath,['run.ts'],{cwd:dir,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(node.status,0,node.stderr);const external=JSON.parse(node.stdout);
+ for(const name of ['rail','sheet']){assert.equal(external[name].properties.units,result.values[name].properties.units);assert.deepEqual(external[name].properties.bounds,result.values[name].properties.bounds);for(const key of ['area','length'])if(key in external[name].properties)assert.ok(Math.abs(external[name].properties[key]-result.values[name].properties[key])<1e-9)}
+ await page.locator('[data-name=sheet] .entry').click();const field=page.getByLabel('Height',{exact:true});await field.fill('5');await field.press('Tab');await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
+ const next=await page.evaluate(()=>window.qualificationResult);assert.ok(Math.abs(next.values.sheet.properties.area-30)<1e-9);
+ await page.evaluate(()=>window.qualificationDelay=true);await field.fill('7');await field.press('Tab');
+ await page.getByRole('status').filter({hasText:'Evaluating edit'}).waitFor();
+ await page.locator('.cm-content').focus();await page.keyboard.press('Control+Home');await page.keyboard.insertText('// new revision\n');
+ await page.getByRole('status').filter({hasText:'newer text retained'}).waitFor();assert.match(await page.locator('.cm-content').textContent(),/new revision/);
+ await page.evaluate(()=>window.qualificationDelay=false);await page.getByRole('button',{name:'Run',exact:true}).click();await page.getByRole('status').filter({hasText:'Valid executable project'}).waitFor();
+ assert.ok(Math.abs((await page.evaluate(()=>window.qualificationResult)).values.sheet.properties.area-30)<1e-9);
+ assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);console.log('SMLib static browser, source edit/race, clean Node parity passed',JSON.stringify({bounds:result.values.sheet.properties.bounds,area:result.values.sheet.properties.area}));
+}finally{await browser.close();await new Promise(r=>server.close(r));rmSync(dir,{force:true,recursive:true})}

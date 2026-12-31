@@ -1,4 +1,7 @@
 import boundaryDemo from '../portable-project/boundary-demo.ts?raw';
+import smlibDemo from '../portable-project/smlib-demo.ts?raw';
+import smlibQualification from '../portable-project/smlib-qualification.ts?raw';
+import {SMLIB_PACKAGE,SMLIB_VERSION} from './smlib-host.ts';
 import publish_pdf from '../portable-project/publish-pdf.ts?raw';
 import publish_set from '../portable-project/publish-set.ts?raw';
 import publish_drawings from '../portable-project/publish-drawings.ts?raw';
@@ -39,4 +42,10 @@ export function newProjectFiles():ProjectFiles{
 
 export function boundaryProjectFiles():ProjectFiles{
  return {...newProjectFiles(),'project.ts':boundaryDemo.replace(/\r\n/g,'\n')};
+}
+
+export function smlibProjectFiles():ProjectFiles{
+ const manifest=JSON.parse(pkg);
+ manifest.dependencies[SMLIB_PACKAGE]=SMLIB_VERSION;
+ return {...starterProjectFiles,'project.ts':smlibDemo,'smlib-qualification.ts':smlibQualification,'package.json':JSON.stringify(manifest,null,2)};
 }
