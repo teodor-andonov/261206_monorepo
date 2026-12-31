@@ -1,4 +1,5 @@
 import {point,definedCurve,cross,sub,length,dot,type CurveDefinition,type V,type Primitive,type Command,type Value,type Member} from './core.ts';
+import type {NativeStudy} from './native-study.ts';
 export type RhinoAsset={path:string;objects:Record<string,RhinoMember>;units:string;factorToMetres:number};
 let assets:Record<string,RhinoAsset>={};
 export function setRhinoAssets(next:Record<string,RhinoAsset>){assets=next}
@@ -10,7 +11,7 @@ export function reference3dm(path:string,guids:string[]):Value{
 }
 
 export type RhinoConversion={kind:'point';point:V}|{kind:'curve';definition:CurveDefinition}|{kind:'mesh';faces:Primitive[]};
-export type RhinoMember=Member&{conversion?:RhinoConversion};
+export type RhinoMember=Member&{conversion?:RhinoConversion;nativeStudy?:NativeStudy};
 const finite=(p:V)=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite);
 function provenance(metadata:Record<string,unknown>={}){return {name:metadata.name,layer:metadata.layer,rhino:{...metadata}}}
 export function importedPoint(x:number,y:number,z:number,metadata:Record<string,unknown>={}){
