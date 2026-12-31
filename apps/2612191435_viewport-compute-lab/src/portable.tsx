@@ -26,7 +26,7 @@ import type {DataReference} from './data-references.ts';
 import {renderGraph as drawGraph} from './ui/graph-view';
 import {upstreamFocus,contextOccurrences,type ContextRole,type FocusPlan} from './focus-model.ts';
 import {editableOrange} from './focus-colors.ts';
-import {listReferences,referenceList,appendList,reorderList,portReady,draftReady} from './command-session.ts';
+import {assignmentPlan,listReferences,referenceList,appendList,reorderList,portReady,draftReady} from './command-session.ts';
 import {actionEntry,designEntry,matchesQuery,matchesShortcut,commandTitle,type ActionCommand,type CatalogueEntry} from './command-catalogue.ts';
 import {worldWorkplane,localCoordinates,worldCoordinates,constrainLocal,snapParameters,type AxisLock,type PointSnap,type PointPlacement,type PlacementHit} from './point-placement.ts';
 import {beginActivity,escapeAction,type Activity} from './interaction-state.ts';
@@ -76,7 +76,7 @@ function captureReference(target:PickTarget){
 function startReference(target:PickTarget){if(target.edit&&target.index===0&&target.path?.length===1&&descriptor(target.edit)?.name==='discoverPatches'){startPatchEdit(target.edit);return}if(!activity)activity=beginActivity('reference',captureInteraction());captureReference(target);movePoint=false;render()}
 function finishActivity(){placementAnchor=undefined;pointLastReason='';activity=undefined;referenceBefore=undefined;referenceArgBefore=undefined;referencePendingBefore=undefined}
 function cancelActivity(){const before=activity?.before;finishActivity();if(before)restoreInteraction(before)}
-function cancelReference(){if(!draft){cancel();return}if(pickTarget?.port.ordered&&referenceArgBefore!==undefined){draft.args[pickTarget.index]=referenceArgBefore;if(referencePendingBefore)draft.pending=referencePendingBefore;preview=undefined;draftError=undefined}placementAnchor=referenceAnchorBefore;pickTarget=undefined;if(referenceBefore)viewport.restoreCamera(referenceBefore);referenceBefore=undefined;render();queuePreview()}
+function cancelReference(){if(!draft){cancel();return}if(pickTarget?.port.kind==='objects'&&referenceArgBefore!==undefined){draft.args[pickTarget.index]=referenceArgBefore;if(referencePendingBefore)draft.pending=referencePendingBefore;preview=undefined;draftError=undefined}placementAnchor=referenceAnchorBefore;pickTarget=undefined;if(referenceBefore)viewport.restoreCamera(referenceBefore);referenceBefore=undefined;render();queuePreview()}
 function escapeInteraction(){switch(escapeAction({reference:!!pickTarget||activity?.kind==='reference',draft:!!draft,drag:!!dragPlan,exploring:!!trail.length})){
  case 'cancel-reference':cancelReference();break;case 'cancel-command':cancel();break;case 'cancel-drag':viewport.cancel();break;case 'back':restoreSession(trail.pop()!);render();break;case 'clear-selection':viewport.cancel();clearSelection();break
 }}
@@ -421,8 +421,8 @@ function onPickReference(name:string){
  if(target.edit){pickTarget=undefined;try{if(target.port.kind==='reference'&&(target.path?.length??1)===1){cancelActivity();replaceInput(target.edit,target.index,name);render();return}void commitReference(editRelatedArgument(source(),target.edit,target.path??[target.index],name),target.edit)}catch(e){status(String(e),true)}}
  else if(draft){updateDraftArg(draft,target.index,name)}
 }
-function donePicking(){if(!draft||!pickTarget?.port.ordered)return;if(!portReady(pickTarget.port,draft.args[pickTarget.index])){status('Pick at least '+(pickTarget.port.minItems??1)+' '+pickTarget.port.label.toLowerCase(),true);return}pickTarget=undefined;nextPick();render();queuePreview()}
-function undoLastListPick(){if(!draft||!pickTarget?.port.ordered)return;const i=pickTarget.index;updateDraftArg(draft,i,referenceList(listReferences(draft.args[i]).slice(0,-1)))}
+function donePicking(){if(!draft||pickTarget?.port.kind!=='objects')return;if(!portReady(pickTarget.port,draft.args[pickTarget.index])){status('Pick at least '+(pickTarget.port.minItems??1)+' '+pickTarget.port.label.toLowerCase(),true);return}pickTarget=undefined;nextPick();render();queuePreview()}
+function undoLastListPick(){if(!draft||pickTarget?.port.kind!=='objects')return;const i=pickTarget.index;updateDraftArg(draft,i,referenceList(listReferences(draft.args[i]).slice(0,-1)))}
 function alignSettings(before:string,after:string,rules:string,kind:'corner'|'edge'):string{
  let values:unknown[]=[];try{values=JSON.parse(rules)}catch{}
  if(!Array.isArray(values))return rules;
@@ -435,14 +435,14 @@ function editRelatedArgument(text:string,name:string,path:number[],value:string)
  for(const [i,port] of cmd.ports.entries())if(port.perReference&&def.args[i]?.editable)next=editArgument(next,name,i,alignSettings(def.args[0].text,value,def.args[i].text,port.perReference));
  return next
 }
-function updateDraftArg(d:Draft,i:number,value:string){if(i===0)for(const [j,p] of d.descriptor.ports.entries())if(p.perReference)d.args[j]=alignSettings(d.args[0],value,d.args[j],p.perReference);d.args[i]=value;preview=undefined;draftError=undefined;if(!pickTarget?.port.ordered)nextPick();render();queuePreview()}
+function updateDraftArg(d:Draft,i:number,value:string){if(busy)return;if(i===0)for(const [j,p] of d.descriptor.ports.entries())if(p.perReference)d.args[j]=alignSettings(d.args[0],value,d.args[j],p.perReference);d.args[i]=value;preview=undefined;draftError=undefined;if(pickTarget?.port.kind!=='objects'||i!==pickTarget.index)nextPick();render();queuePreview()}
 async function commitReference(text:string,name:string){
  const transaction=activity;
  if(text===source()){cancelActivity();render();return}
  const ok=await commit(text,{name},()=>{if(activity!==transaction)return false;cancelActivity();return true});
  if(!ok&&activity===transaction){cancelActivity();render()}
 }
-function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>(p.kind==='reference'||p.ordered)&&!portReady(p,draft!.args[i]));if(i>=0)captureReference({port:draft.descriptor.ports[i],index:i});else{pickTarget=undefined;referenceBefore=undefined;referenceArgBefore=undefined;referencePendingBefore=undefined}}
+function nextPick(){if(!draft)return;const i=draft.descriptor.ports.findIndex((p,i)=>(p.kind==='reference'||p.kind==='objects')&&!portReady(p,draft!.args[i]));if(i>=0)captureReference({port:draft.descriptor.ports[i],index:i});else{pickTarget=undefined;referenceBefore=undefined;referenceArgBefore=undefined;referencePendingBefore=undefined}}
 let previewTimer=0,previewGeneration=0,draftError:string|undefined;
 function invalidatePreviews(){draftError=undefined;cancelActivity();clearTimeout(previewTimer);previewGeneration++;draft=undefined;pickTarget=undefined;preview=undefined;dragGeneration++;dragPending=undefined;dragPlan=undefined;dragPreview=undefined}
 type SourceRevision={revision:number;files:Files};
@@ -466,11 +466,19 @@ function startPatchEdit(name:string,value?:string){
  else captureReference({port:cmd.ports[0],index:0});
  render();queuePreview();
 }
-function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;if(matchMedia('(max-width:720px)').matches)workspacePanels.commands.current?.collapse();workspacePanels.inspector.current?.expand();const picks=selectedPicks();activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:c.ports.map(p=>p.kind==='objects'?'['+selectedPicks().map(refForPick).filter((x):x is string=>!!x&&compatible(x,p)).join(', ')+']':p.kind==='reference'?'':p.default===undefined?'':JSON.stringify(p.default)),pending:{}};
- if(repeatDefaults)for(const [i,port] of c.ports.entries())if((port.kind==='number'||port.kind==='string')&&repeatDefaults[i]!==undefined)draft.args[i]=repeatDefaults[i];
- {const used=new Set<string>();for(const [i,port] of c.ports.entries())if(port.kind==='reference'){const ref=picks.map(refForPick).find((x):x is string=>!!x&&!used.has(x)&&compatible(x,port));if(ref){draft.args[i]=ref;used.add(ref)}}for(const [i,port] of c.ports.entries())if(port.kind==='objects')draft.args[i]=referenceList(picks.map(refForPick).filter((x):x is string=>!!x&&!used.has(x)&&compatible(x,port)))}
+function planCommand(c:Command){
+ const picks=selectedPicks(),refs=picks.flatMap(q=>refForPick(q)??[]);
+ const plan=assignmentPlan(c.ports,refs,compatible);
  const keys=c.ports.findIndex(p=>p.kind==='memberKeys');
- if(keys>=0&&selection.name&&compatible(selection.name,c.ports[0])){draft.args[0]=selection.name;draft.args[keys]=JSON.stringify(selectedPicks().filter(p=>p.name===selection.name&&p.member).map(p=>keyPath(p.member!)))}
+ if(keys>=0&&selection.name&&compatible(selection.name,c.ports[0])){
+  const own=picks.filter(q=>q.name===selection.name);
+  plan.args[0]=selection.name;plan.args[keys]=JSON.stringify(own.flatMap(q=>q.member?[keyPath(q.member)]:[]));
+  plan.unused=refs.filter(r=>rootForRef(r)!==selection.name);plan.used=own.length;plan.rank=plan.unused.length?1:3;
+ }
+ return plan
+}
+function start(c:Command,repeatDefaults?:Record<number,string>){if(!ready||busy||activity)return;if(matchMedia('(max-width:720px)').matches)workspacePanels.commands.current?.collapse();workspacePanels.inspector.current?.expand();const plan=planCommand(c);activity=beginActivity('draft',captureInteraction());placementAnchor=undefined;pointLastReason='';graphOutput=undefined;graphWire=undefined;movePoint=false;draft={descriptor:c,name:uniqueName(source(),c.name),args:plan.args,pending:{}};
+ if(repeatDefaults)for(const [i,port] of c.ports.entries())if((port.kind==='number'||port.kind==='string')&&repeatDefaults[i]!==undefined)draft.args[i]=repeatDefaults[i];
  const previousPoint=draftAddresses().map(name=>current(name) as Point|undefined).filter(p=>p?.kind==='point').at(-1);if(previousPoint)placementAnchor=previousPoint.p;
  preview=undefined;draftError=undefined;nextPick();render();queuePreview()
 }
@@ -555,7 +563,7 @@ function insertMove(consumer:string,index:number,reference:string){
 }
 function replaceInput(name:string,index:number,ref:string){
  const text=connectedSource(source(),model,name,index,ref);
- previewChange(text,name+' · '+descriptor(name)!.ports[index].label+' ← '+ref,{name})
+ previewChange(text,name+' · '+descriptor(name)!.ports[index].label+' · '+definitions(source()).get(name)!.args[index].text+' → '+ref,{name})
 }
 function inspectorArgument(name:string,port:Port,arg:Argument,path:number[],disabled:boolean,isView=false,memberRoot?:string):ReactNode{
  if(isView&&port.kind==='references')return <p className="text-sm text-muted-foreground">Displayed objects: use Explorer visibility checkboxes.</p>;
@@ -570,6 +578,14 @@ function previewChange(text:string,label:string,pick:Pick){
  draft={change:{text,label,pick},descriptor:{...descriptor(pick.name)!,ports:[]},name:pick.name,args:[],pending:{}};
  render();queuePreview()
 }
+function unusedPicks(){
+ const assigned=new Set(draftAddresses());
+ if(draft?.descriptor.ports.some(p=>p.kind==='memberKeys')){
+  const index=draft.descriptor.ports.findIndex(p=>p.kind==='memberKeys');
+  for(const path of JSON.parse(draft.args[index]||'[]'))assigned.add(refForPick({name:draft.args[0],member:pathKey(path)})??'');
+ }
+ return selectedPicks().flatMap(q=>refForPick(q)??[]).filter(r=>!assigned.has(r))
+}
 function inspectorContent(){
  if(draft?.change)return <div id="command-form" className="grid gap-2">
   <code className="break-all text-xs">{refForPick(draft.change.pick)}</code>
@@ -577,7 +593,7 @@ function inspectorContent(){
   {draftError&&<p role="alert">{draftError}</p>}
   <Action disabled={!preview||busy} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action>
  </div>;
- if(draft){const d=draft;return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.edit?'Edit '+d.descriptor.label:d.descriptor.label}</h2>{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}{d.edit?<code>{d.name}</code>:<><Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/></>}{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,cornerClosed:d.args[1]===JSON.stringify('closed')||d.args[1]==="'closed'",memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}{d.descriptor.name==='discoverPatches'&&preview&&<span className="text-xs text-muted-foreground">{preview.values[d.name]?.members?.length??0} patches found</span>}<Action variant="default" disabled={busy||!!draftError||(!!d.insert||d.descriptor.name==='discoverPatches')&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
+ if(draft){const d=draft,unused=unusedPicks();return <div id="command-form" className="grid gap-3" key={d.descriptor.name}><h2 className="text-base font-medium break-words">{d.edit?'Edit '+d.descriptor.label:d.descriptor.label}</h2>{!!unused.length&&<p className="break-all text-xs text-muted-foreground">Unused selection · {unused.join(", ")}</p>}{d.insert&&<p className="break-all text-xs">{d.args[0]} → {d.name} → {d.insert.consumer}</p>}{placementControls()}{!pickTarget&&pointLastReason&&<p className="text-xs text-muted-foreground">{pointLastReason}</p>}{d.edit?<code>{d.name}</code>:<><Label>Name</Label><Field aria-label="Object name" value={d.name} commit={s=>{if(busy)return;d.name=s;preview=undefined;draftError=undefined;render();queuePreview()}}/></>}{d.descriptor.ports.map((p,i)=>d.insert&&i===0?null:<Fragment key={i}>{inputControl(p,d.args[i],v=>updateDraftArg(d,i,v),{editable:true,related:p.perReference?listReferences(d.args[0]):undefined,cornerClosed:d.args[1]===JSON.stringify('closed')||d.args[1]==="'closed'",memberRoot:p.kind==='memberKeys'?d.args[0]:undefined,pick:()=>startReference({port:p,index:i}),pending:p.accept?.includes('point')?Object.keys(d.pending):[]})}</Fragment>)}<div className="flex flex-wrap gap-1.5">{draftError&&<p role="alert" className="text-sm text-destructive">{draftError}</p>}{d.descriptor.name==='discoverPatches'&&preview&&<span className="text-xs text-muted-foreground">{preview.values[d.name]?.members?.length??0} patches found</span>}<Action variant="default" disabled={busy||!!draftError||(!!d.insert||d.descriptor.name==='discoverPatches')&&!preview||!draftReady(d.descriptor.ports,d.args)||!!pickTarget?.port.ordered} onClick={()=>void applyDraft()}>Apply</Action><Action onClick={cancel}>Cancel</Action></div></div>}
  if(multi.length)return batchInspector();
  const v=current(selection.name);if(!v)return <p className="text-sm text-muted-foreground">Select geometry or a definition to inspect its inputs.</p>;
  const member=memberFor(selection),def=definitions(source()).get(selection.name),cmd=descriptor(selection.name),path=selection.member?keyPath(selection.member):[];
@@ -733,11 +749,15 @@ function runCatalogueEntry(entry:CatalogueEntry){
 }
 function commandGroups():[string,CatalogueEntry[]][]{
  const entries=[...designCommands().map(c=>designEntry(c,ready&&!busy&&!activity)),...actions.map(actionEntry)].filter(c=>matchesQuery(c,commandSearch.value));
- const categories=new Map<string,CatalogueEntry[]>(),suggested=!commandSearch.value.trim()&&selection.name&&!activity?entries.filter(e=>{
-  const c=e.kind==='design'?designCommands().find(c=>c.name===e.name):undefined;return c?.ports.some(p=>(p.kind==='reference'||p.kind==='objects')&&selectedPicks().some(q=>{const ref=refForPick(q);return ref&&compatible(ref,p)}))
- }).slice(0,4):[];
- if(suggested.length)categories.set('Suggested for selection',suggested);
- for(const c of entries.filter(c=>!suggested.includes(c))){
+ const categories=new Map<string,CatalogueEntry[]>();
+ if(selection.name&&!activity){
+  const plans=new Map(designCommands().map(c=>[c.name,planCommand(c)]));
+  const suggested=entries.filter(e=>e.kind==='design'&&plans.get(e.name)?.used)
+   .sort((a,b)=>plans.get(b.name)!.rank-plans.get(a.name)!.rank||plans.get(b.name)!.used-plans.get(a.name)!.used)
+   .slice(0,4).map(e=>({...e,accessibleLabel:'Suggested '+e.label}));
+  if(suggested.length)categories.set('Suggested for selection',suggested);
+ }
+ for(const c of entries){
   const category=c.kind==='design'?'Design · '+c.category:c.category;
   const a=categories.get(category)??[];a.push(c);categories.set(category,a)
  }
@@ -758,6 +778,13 @@ commandSearch.onkeydown=e=>{
  if(e.key===' '||e.key==='Enter'){e.preventDefault();const cmd=commandGroups().flatMap(([,items])=>items)[commandCursor];if(cmd?.enabled){commandSearch.blur();runCatalogueEntry(cmd)}return}
  if(e.key==='Escape'){commandSearch.blur();e.stopPropagation()}
 };
+function transactionPrompt(){
+ if(!draft)return pickTarget?.edit??'';
+ const d=draft,refs=draftAddresses(),scope=d.change?.label??(d.insert?'Insert before '+d.insert.consumer:d.edit?'Edit '+d.name:'Create '+d.name);
+ const replaced=replacedPicks(d).map(refForPick);
+ const effect=replaced.length?'Replaces '+replaced.join(', ')+' in view':preview&&!d.edit&&!d.insert&&!d.change&&preview.values[d.name]&&hasGeometry(preview.values[d.name])?'Adds result to view':'';
+ return [scope,refs.length?refs.slice(-3).join(', '):'',pickTarget?.port.accept?.includes('point')?pointPlane+' · m':'',effect].filter(Boolean).join(' · ')
+}
 function render(){
  const rep=$<HTMLSelectElement>('#representation');rep.replaceChildren();const free=el('option','Model');free.value='';rep.append(free);
  for(const [name,v] of Object.entries(model.values))if(v.kind==='view'||v.kind==='page'){const o=el('option',v.kind+' · '+name);o.value=name;rep.append(o)}
@@ -792,7 +819,7 @@ function render(){
  reportFocusMarks(draw);
  $('#viewport').dataset.revealedInputs=JSON.stringify([...revealed]);
  $('#viewport-hint').textContent=pickTarget?'Esc cancels reference pick':draft?'Esc cancels command':trail.length?'Inputs shown · Esc goes back':revealed.size?'Temporary preview · clear selection to hide':'Click result · Alt for overlap · Tab to show inputs';
- const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="text-sm">{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.ordered&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'}</span><span className="grow"/>{draft&&pickTarget?.port.ordered&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}<Action onClick={cancel}>Cancel</Action></>);
+ const bar=$('#pickbar');bar.hidden=!pickTarget&&!draft;renderRegion(bar,bar.hidden?null:<><span className="min-w-0 truncate text-sm" title={transactionPrompt()}>{pickTarget?'Pick '+pickTarget.port.label+' ('+(pickTarget.port.accept?.join('/')??'compatible value')+')'+(pickTarget.port.kind==='objects'&&draft?' · '+listReferences(draft.args[pickTarget.index]).length+' picked':'')+(pickTarget.port.accept?.includes('point')?' or click workplane':''):preview?'Preview ready · Apply to commit':draftError?'Invalid inputs — correct before Apply':draft&&draftReady(draft.descriptor.ports,draft.args)?'All required inputs entered - Apply to commit':'Select required inputs to continue'} · {transactionPrompt()}</span><span className="grow"/>{draft&&pickTarget?.port.kind==='objects'&&<><Action disabled={!listReferences(draft.args[pickTarget.index]).length} onClick={undoLastListPick}>Undo last pick</Action><Action disabled={!portReady(pickTarget.port,draft.args[pickTarget.index])} onClick={donePicking}>Done picking</Action></>}<Action onClick={cancel}>Cancel</Action></>);
 }
 let workerStarts=0,workerMs=0;function noteWorker(){$('#viewport').dataset.workerStarts=String(++workerStarts);const start=performance.now();let ended=false;return ()=>{if(ended)return;ended=true;workerMs+=performance.now()-start;$('#viewport').dataset.workerMs=String(workerMs)}}
 function runFiles(next:Files):Promise<Evaluation>{
@@ -826,12 +853,12 @@ function draftSource(){
  return d.change?.text??appendCommand(source(),d.name,d.descriptor.name,d.args,usedPending(d))}
 function usedPending(d:Draft){const refs=new Set(d.args.flatMap((text,i)=>d.descriptor.ports[i].kind==='reference'?[text]:d.descriptor.ports[i].kind==='objects'?listReferences(text):[]));return Object.fromEntries(Object.entries(d.pending).filter(([name])=>refs.has(name)))}
 async function previewDraft(generation=previewGeneration){if(!ready||!draft||busy||!draftReady(draft.descriptor.ports,draft.args))return;const d=draft,submitted=captureSource();try{const candidate=await runFiles({...submitted.files,'project.ts':draftSource()});if(submitted.revision!==sourceRevision||generation!==previewGeneration||draft!==d||busy)return;preview=candidate;draftError=undefined;render();status('Preview only – source unchanged')}catch(e){if(generation===previewGeneration&&draft===d){preview=undefined;draftError=String(e);render();status(String(e),true)}}}
-async function applyDraft(){if(!draft||busy||draftError||draft.descriptor.name==='discoverPatches'&&!preview||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change||draft.insert||draft.edit){
+async function applyDraft(){if(!draft||busy||!ready||draftError||draft.descriptor.name==='discoverPatches'&&!preview||!draftReady(draft.descriptor.ports,draft.args)||pickTarget?.port.ordered)return;if(draft.change||draft.insert||draft.edit){
   if(!preview)return;
-  const d=draft,pick=d.change?.pick??{name:d.edit?d.name:d.insert!.consumer};
-  await commit(draftSource(),pick,()=>{if(draft!==d)return false;finishActivity();return true});return
+  const d=draft,generation=previewGeneration,pick=d.change?.pick??{name:d.edit?d.name:d.insert!.consumer};
+  await commit(draftSource(),pick,()=>{if(draft!==d||generation!==previewGeneration)return false;finishActivity();return true});return
  }
- try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);previewGeneration++;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=replacedPicks(d);const names=[...shownNames().filter(n=>!replaced.some(p=>pickContains(p,pickForRef(n)))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced.length||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
+ try{const d=draft,raw=draftSource(),submitted=captureSource();clearTimeout(previewTimer);const generation=++previewGeneration;busy=true;status('Preparing command…');const trial=await runFiles({...submitted.files,'project.ts':raw});requireCurrent(submitted);if(draft!==d||generation!==previewGeneration){busy=false;render();return}busy=false;const newObject=trial.values[d.name];const geometry=!!newObject&&!isMemberSelection(newObject)&&hasGeometry(newObject);const replaced=replacedPicks(d);const names=[...shownNames().filter(n=>!replaced.some(p=>pickContains(p,pickForRef(n)))),...Object.keys(usedPending(d)),...(geometry?[d.name]:[])];const next=geometry||replaced.length||Object.keys(usedPending(d)).length?changeVisible(raw,names):raw;const transaction=activity;await commit(next,{name:d.name},()=>{if(draft!==d||generation!==previewGeneration||activity!==transaction)return false;lastCommand={name:d.descriptor.name,scalars:Object.fromEntries(d.descriptor.ports.flatMap((p,i)=>p.kind==='number'||p.kind==='string'?[[i,d.args[i]]]:[]))};finishActivity();revealed.clear();return true})}catch(e){busy=false;if(draft){draftError=String(e);preview=undefined}status(String(e),true);render()}}
 async function history(back:boolean){if(busy||activity||dragPlan)return;const from=back?undoStack:redoStack,to=back?redoStack:undoStack;if(!from.length)return;
  const submitted=captureSource(),next=from.at(-1)!;
  busy=true;invalidatePreviews();status(back?'Evaluating undo.':'Evaluating redo.');
